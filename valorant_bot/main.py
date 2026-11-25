@@ -1,5 +1,6 @@
 """Orquestracao: busca a loja de cada conta e envia as skins ao grupo."""
 import logging
+import os
 import time
 from datetime import datetime, timedelta, timezone
 
@@ -38,11 +39,9 @@ def _processar_conta(conta: dict, cat: dict, wpp: Wuzapi, grupo: str) -> None:
         storefront, ssid_atual = riot.buscar_loja(conta["ssid"])
     except riot.CookieExpirado:
         log.warning("Cookie expirado para %s", nome)
-        wpp.texto(
-            grupo,
-            f"⚠️ O login de {nome} expirou. Faça login em https://auth.riotgames.com "
-            "e mande o novo cookie ssid.",
-        )
+        url = os.environ.get("PAINEL_URL")
+        sufixo = f": {url}" if url else ""
+        wpp.texto(grupo, f"⚠️ O login de {nome} expirou. Troque o cookie dessa conta no painel{sufixo}.")
         raise
     # Persistir o ssid renovado mesmo que o envio falhe depois.
     conta["ssid"] = ssid_atual

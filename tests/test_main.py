@@ -115,11 +115,12 @@ def test_rodar_envia_uma_grade_por_conta(monkeypatch):
 
 
 def test_cookie_expirado_avisa_e_continua_outra_conta(monkeypatch):
+    monkeypatch.delenv("PAINEL_URL", raising=False)
     setup(monkeypatch, {"a": (riot.CookieExpirado("x"), "a"), "b": ([Oferta("s1", 875)], "b")})
     repo = FakeRepo([{"nome": "A", "ssid": "a"}, {"nome": "B", "ssid": "b"}])
     wpp = FakeWpp()
     assert main.rodar(repo, wpp, GRUPO) == 1
-    assert ("texto", GRUPO, "⚠️ O login de A expirou. Faça login em https://auth.riotgames.com e mande o novo cookie ssid.") in wpp.chamadas
+    assert ("texto", GRUPO, "⚠️ O login de A expirou. Troque o cookie dessa conta no painel.") in wpp.chamadas
     assert ("imagem_bytes", GRUPO, b"JPG", LEGENDA_B) in wpp.chamadas
 
 
@@ -262,6 +263,14 @@ def test_falha_ao_listar_avisa_e_retorna_1(monkeypatch):
     assert chamou == []
 
 
+def test_cookie_expirado_inclui_url_do_painel(monkeypatch):
+    monkeypatch.setenv("PAINEL_URL", "https://painel.exemplo.com")
+    setup(monkeypatch, {"a": (riot.CookieExpirado("x"), "a")})
+    wpp = FakeWpp()
+    assert main.rodar(FakeRepo([{"nome": "A", "ssid": "a"}]), wpp, GRUPO) == 1
+    assert ("texto", GRUPO, "⚠️ O login de A expirou. Troque o cookie dessa conta no painel: https://painel.exemplo.com.") in wpp.chamadas
+
+
 def test_sem_contas_ativas_retorna_0_sem_enviar(monkeypatch):
     setup(monkeypatch, {})
     wpp = FakeWpp()
@@ -275,3 +284,12 @@ def test_migrar_insere_contas_do_json(tmp_path):
     repo = FakeRepo([])
     assert migrar.migrar(p, repo) == 2
     assert repo.inseridas == [("Irmão", "a"), ("B", "b")]
+
+
+def test_migrar_nao_faz_nada_se_tabela_ja_tem_contas(tmp_path, capsys):
+    p = tmp_path / "contas.json"
+    p.write_text(json.dumps([{"nome": "B", "ssid": "b"}]), encoding="utf-8")
+    repo = FakeRepo([{"id": "x", "nome": "A", "ssid": "a"}])
+    assert migrar.migrar(p, repo) == 0
+    assert repo.inseridas == []
+    assert "A tabela já tem contas; nada feito." in capsys.readouterr().out

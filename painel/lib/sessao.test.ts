@@ -11,7 +11,7 @@ describe("sessao", () => {
   it("token adulterado é inválido", () => {
     const [exp, sig] = criarToken(SEGREDO).split(".");
     expect(tokenValido(`${Number(exp) + 1000}.${sig}`, SEGREDO)).toBe(false);
-    expect(tokenValido(`${exp}.${sig.slice(0, -1)}0`, SEGREDO)).toBe(false);
+    expect(tokenValido(`${exp}.${sig.slice(0, -1) + (sig.endsWith("0") ? "1" : "0")}`, SEGREDO)).toBe(false);
     expect(tokenValido("lixo", SEGREDO)).toBe(false);
     expect(tokenValido(undefined, SEGREDO)).toBe(false);
     expect(tokenValido("", SEGREDO)).toBe(false);

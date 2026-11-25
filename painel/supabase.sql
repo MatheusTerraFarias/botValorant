@@ -11,3 +11,5 @@ create table if not exists public.contas (
 
 alter table public.contas enable row level security;
 -- Sem políticas: só a chave service_role acessa.
+
+grant select, insert, update, delete on public.contas to service_role;

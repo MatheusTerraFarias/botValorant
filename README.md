@@ -21,7 +21,7 @@ Todo dia às 21:05 (Brasília) manda no grupo do WhatsApp uma imagem por conta c
 
 ## Quando o login expirar
 
-O bot avisa no grupo ("⚠️ O login de ... expirou"). Repita o passo a passo acima e troque o cookie da conta no painel.
+O bot avisa no grupo ("⚠️ O login de ... expirou. Troque o cookie dessa conta no painel", com o link se `PAINEL_URL` estiver definida). Repita o passo a passo acima e troque o cookie da conta no painel.
 
 ## Comandos úteis (no servidor)
 

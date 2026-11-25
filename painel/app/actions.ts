@@ -10,6 +10,7 @@ import {
   criarToken,
   senhaCorreta,
 } from "@/lib/sessao";
+import { normalizarSsid } from "@/lib/ssid";
 import { exigirSessao } from "@/lib/exigir-sessao";
 import {
   adicionarConta,
@@ -28,7 +29,13 @@ export async function entrar(formData: FormData): Promise<void> {
   const segredo = process.env.PAINEL_SEGREDO;
   const v = formData.get("senha");
   const tentativa = typeof v === "string" ? v : "";
-  if (!configuracaoOk(senha, segredo) || !senhaCorreta(tentativa, senha as string)) {
+  if (!configuracaoOk(senha, segredo)) {
+    console.error(
+      "Painel mal configurado: defina PAINEL_SENHA e PAINEL_SEGREDO (>= 32 caracteres).",
+    );
+    redirect("/login?erro=1");
+  }
+  if (!senhaCorreta(tentativa, senha as string)) {
     redirect("/login?erro=1");
   }
   const jar = await cookies();
@@ -51,7 +58,7 @@ export async function sair(): Promise<void> {
 export async function adicionar(formData: FormData): Promise<void> {
   await exigirSessao();
   const nome = texto(formData, "nome");
-  const ssid = texto(formData, "ssid");
+  const ssid = normalizarSsid(texto(formData, "ssid"));
   if (!nome || !ssid) return;
   await adicionarConta(nome, ssid);
   revalidatePath("/");
@@ -60,7 +67,7 @@ export async function adicionar(formData: FormData): Promise<void> {
 export async function trocar(formData: FormData): Promise<void> {
   await exigirSessao();
   const id = texto(formData, "id");
-  const ssid = texto(formData, "ssid");
+  const ssid = normalizarSsid(texto(formData, "ssid"));
   if (!id || !ssid) return;
   await trocarCookie(id, ssid);
   revalidatePath("/");

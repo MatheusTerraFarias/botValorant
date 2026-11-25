@@ -11,6 +11,9 @@ from valorant_bot.contas import RepoContas
 
 
 def migrar(contas_path: Path, repo) -> int:
+    if repo.listar_ativas():
+        print("A tabela já tem contas; nada feito.")
+        return 0
     contas = json.loads(Path(contas_path).read_text(encoding="utf-8"))
     for c in contas:
         repo.inserir(c["nome"], c["ssid"])
