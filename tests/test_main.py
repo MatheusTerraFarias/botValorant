@@ -1,8 +1,9 @@
 import json
+from datetime import datetime, timezone
 
 import pytest
 
-from valorant_bot import grade, main, riot, skins
+from valorant_bot import grade, main, migrar, riot, skins
 from valorant_bot.skins import Oferta, Skin
 
 GRUPO = "grupo@g.us"
@@ -40,10 +41,26 @@ CAT = {
 }
 
 
-def contas_json(tmp_path, contas):
-    p = tmp_path / "contas.json"
-    p.write_text(json.dumps(contas, ensure_ascii=False), encoding="utf-8")
-    return p
+class FakeRepo:
+    def __init__(self, contas, falha_listar=False, falha_atualizar_em=None):
+        self.contas = [{"id": f"id-{c['nome']}", **c} for c in contas]
+        self.falha_listar = falha_listar
+        self.falha_atualizar_em = falha_atualizar_em
+        self.atualizacoes = []
+        self.inseridas = []
+
+    def listar_ativas(self):
+        if self.falha_listar:
+            raise RuntimeError("supabase caiu")
+        return [dict(c) for c in self.contas]
+
+    def atualizar(self, id, campos):
+        if self.falha_atualizar_em == id:
+            raise RuntimeError("patch falhou")
+        self.atualizacoes.append((id, campos))
+
+    def inserir(self, nome, ssid):
+        self.inseridas.append((nome, ssid))
 
 
 GRADES = []
@@ -80,12 +97,12 @@ def test_formatar_legenda():
 LEGENDA_B = "🛒 Loja do B\n• Vandal Prime — 875 VP"
 
 
-def test_rodar_envia_uma_grade_por_conta(tmp_path, monkeypatch):
+def test_rodar_envia_uma_grade_por_conta(monkeypatch):
     ofertas = [Oferta("s1", 1775), Oferta("s2", 875), Oferta("s1", 10000), Oferta("s2", 100)]
     setup(monkeypatch, {"a": (ofertas, "a")})
-    p = contas_json(tmp_path, [{"nome": "Matheus", "ssid": "a"}])
+    repo = FakeRepo([{"nome": "Matheus", "ssid": "a"}])
     wpp = FakeWpp()
-    assert main.rodar(p, wpp, GRUPO) == 0
+    assert main.rodar(repo, wpp, GRUPO) == 0
     assert wpp.chamadas == [(
         "imagem_bytes", GRUPO, b"JPG",
         "🛒 Loja do Matheus\n• Vandal Prime — 1.775 VP\n• Phantom Oni — 875 VP\n"
@@ -97,37 +114,37 @@ def test_rodar_envia_uma_grade_por_conta(tmp_path, monkeypatch):
     assert len(itens) == 4
 
 
-def test_cookie_expirado_avisa_e_continua_outra_conta(tmp_path, monkeypatch):
+def test_cookie_expirado_avisa_e_continua_outra_conta(monkeypatch):
     setup(monkeypatch, {"a": (riot.CookieExpirado("x"), "a"), "b": ([Oferta("s1", 875)], "b")})
-    p = contas_json(tmp_path, [{"nome": "A", "ssid": "a"}, {"nome": "B", "ssid": "b"}])
+    repo = FakeRepo([{"nome": "A", "ssid": "a"}, {"nome": "B", "ssid": "b"}])
     wpp = FakeWpp()
-    assert main.rodar(p, wpp, GRUPO) == 1
+    assert main.rodar(repo, wpp, GRUPO) == 1
     assert ("texto", GRUPO, "⚠️ O login de A expirou. Faça login em https://auth.riotgames.com e mande o novo cookie ssid.") in wpp.chamadas
     assert ("imagem_bytes", GRUPO, b"JPG", LEGENDA_B) in wpp.chamadas
 
 
-def test_erro_inesperado_nao_para_outras_contas_e_retorna_1(tmp_path, monkeypatch, caplog):
+def test_erro_inesperado_nao_para_outras_contas_e_retorna_1(monkeypatch, caplog):
     setup(monkeypatch, {"a": (ValueError("boom"), "a"), "b": ([Oferta("s1", 875)], "b")})
-    p = contas_json(tmp_path, [{"nome": "A", "ssid": "a"}, {"nome": "B", "ssid": "b"}])
+    repo = FakeRepo([{"nome": "A", "ssid": "a"}, {"nome": "B", "ssid": "b"}])
     wpp = FakeWpp()
-    assert main.rodar(p, wpp, GRUPO) == 1
+    assert main.rodar(repo, wpp, GRUPO) == 1
     assert ("imagem_bytes", GRUPO, b"JPG", LEGENDA_B) in wpp.chamadas
     assert "A" in caplog.text and "ValueError" in caplog.text and "boom" in caplog.text
 
 
-def test_erro_wuzapi_nao_para_outras_contas(tmp_path, monkeypatch):
+def test_erro_wuzapi_nao_para_outras_contas(monkeypatch):
     setup(monkeypatch, {"a": ([Oferta("s1", 875)], "a"), "b": ([Oferta("s1", 875)], "b")})
-    p = contas_json(tmp_path, [{"nome": "A", "ssid": "a"}, {"nome": "B", "ssid": "b"}])
+    repo = FakeRepo([{"nome": "A", "ssid": "a"}, {"nome": "B", "ssid": "b"}])
     wpp = FakeWpp(falha_em="Loja do A")
-    assert main.rodar(p, wpp, GRUPO) == 1
+    assert main.rodar(repo, wpp, GRUPO) == 1
     assert ("imagem_bytes", GRUPO, b"JPG", LEGENDA_B) in wpp.chamadas
 
 
-def test_skin_desconhecida_entra_na_grade_e_legenda(tmp_path, monkeypatch):
+def test_skin_desconhecida_entra_na_grade_e_legenda(monkeypatch):
     setup(monkeypatch, {"a": ([Oferta("zzz", 1775), Oferta("s3", 875)], "a")})
-    p = contas_json(tmp_path, [{"nome": "A", "ssid": "a"}])
+    repo = FakeRepo([{"nome": "A", "ssid": "a"}])
     wpp = FakeWpp()
-    assert main.rodar(p, wpp, GRUPO) == 0
+    assert main.rodar(repo, wpp, GRUPO) == 0
     assert wpp.chamadas[0][3] == (
         "🛒 Loja do A\n• Skin nova (sem nome ainda) — 1.775 VP\n• Sem Imagem — 875 VP"
     )
@@ -138,48 +155,30 @@ def test_skin_desconhecida_entra_na_grade_e_legenda(tmp_path, monkeypatch):
     ]
 
 
-def test_falha_na_grade_manda_so_texto(tmp_path, monkeypatch, caplog):
+def test_falha_na_grade_manda_so_texto(monkeypatch, caplog):
     setup(monkeypatch, {"a": ([Oferta("s1", 875)], "a")})
 
     def quebra(titulo, itens):
         raise OSError("fonte")
 
     monkeypatch.setattr(grade, "montar_grade", quebra)
-    p = contas_json(tmp_path, [{"nome": "B", "ssid": "a"}])
+    repo = FakeRepo([{"nome": "B", "ssid": "a"}])
     wpp = FakeWpp()
-    assert main.rodar(p, wpp, GRUPO) == 0
+    assert main.rodar(repo, wpp, GRUPO) == 0
     assert wpp.chamadas == [("texto", GRUPO, LEGENDA_B)]
     assert "OSError" in caplog.text
 
 
-def test_ssid_novo_e_salvo_no_json(tmp_path, monkeypatch):
-    setup(monkeypatch, {"a": ([Oferta("s1", 875)], "novo"), "b": ([Oferta("s1", 875)], "b")})
-    p = contas_json(tmp_path, [{"nome": "Irmão", "ssid": "a", "extra": 1}, {"nome": "B", "ssid": "b"}])
-    main.rodar(p, FakeWpp(), GRUPO)
-    dados = json.loads(p.read_text(encoding="utf-8"))
-    assert dados == [{"nome": "Irmão", "ssid": "novo", "extra": 1}, {"nome": "B", "ssid": "b"}]
-    assert "Irmão" in p.read_text(encoding="utf-8")
-    assert [f.name for f in tmp_path.iterdir()] == ["contas.json"]
-
-
-def test_sem_mudanca_nao_reescreve(tmp_path, monkeypatch):
-    setup(monkeypatch, {"a": ([Oferta("s1", 875)], "a")})
-    p = contas_json(tmp_path, [{"nome": "A", "ssid": "a"}])
-    antes = p.stat().st_mtime_ns
-    main.rodar(p, FakeWpp(), GRUPO)
-    assert p.stat().st_mtime_ns == antes
-
-
-def test_catalogo_falha_avisa_e_retorna_1(tmp_path, monkeypatch):
+def test_catalogo_falha_avisa_e_retorna_1(monkeypatch):
     def falha():
         raise RuntimeError("sem rede")
 
     monkeypatch.setattr(skins, "catalogo", falha)
     chamou = []
     monkeypatch.setattr(riot, "buscar_loja", lambda s: chamou.append(s))
-    p = contas_json(tmp_path, [{"nome": "A", "ssid": "a"}])
+    repo = FakeRepo([{"nome": "A", "ssid": "a"}])
     wpp = FakeWpp()
-    assert main.rodar(p, wpp, GRUPO) == 1
+    assert main.rodar(repo, wpp, GRUPO) == 1
     assert wpp.chamadas == [("texto", GRUPO, MSG_CATALOGO)]
     assert chamou == []
 
@@ -188,12 +187,91 @@ def test_main_importavel():
     import valorant_bot.__main__  # noqa: F401
 
 
-def test_pausa_entre_envios(tmp_path, monkeypatch):
+def test_pausa_entre_envios(monkeypatch):
     ofertas = [Oferta("s1", 1775), Oferta("s2", 875)]
     setup(monkeypatch, {"a": (ofertas, "a")})
     pausas = []
     monkeypatch.setattr(main.time, "sleep", pausas.append)
-    p = contas_json(tmp_path, [{"nome": "Matheus", "ssid": "a"}])
+    repo = FakeRepo([{"nome": "Matheus", "ssid": "a"}])
     wpp = FakeWpp()
-    assert main.rodar(p, wpp, GRUPO) == 0
+    assert main.rodar(repo, wpp, GRUPO) == 0
     assert len(pausas) == 1  # uma pausa depois da mensagem de cada conta
+
+
+def test_sucesso_grava_status_ok_e_ssid(monkeypatch):
+    setup(monkeypatch, {"a": ([Oferta("s1", 875)], "novo")})
+    repo = FakeRepo([{"nome": "A", "ssid": "a"}])
+    antes = datetime.now(timezone.utc)
+    assert main.rodar(repo, FakeWpp(), GRUPO) == 0
+    assert len(repo.atualizacoes) == 1
+    id_, campos = repo.atualizacoes[0]
+    assert id_ == "id-A"
+    assert set(campos) == {"ssid", "status", "status_msg", "ultimo_envio"}
+    assert campos["ssid"] == "novo"
+    assert campos["status"] == "ok" and campos["status_msg"] is None
+    assert datetime.fromisoformat(campos["ultimo_envio"]) >= antes
+
+
+def test_expirado_grava_status_expirado(monkeypatch):
+    setup(monkeypatch, {"a": (riot.CookieExpirado("x"), "a")})
+    repo = FakeRepo([{"nome": "A", "ssid": "a"}])
+    assert main.rodar(repo, FakeWpp(), GRUPO) == 1
+    assert repo.atualizacoes == [("id-A", {"status": "expirado", "status_msg": "Login expirou"})]
+
+
+def test_erro_grava_status_erro_com_msg(monkeypatch):
+    setup(monkeypatch, {"a": (ValueError("boom"), "a")})
+    repo = FakeRepo([{"nome": "A", "ssid": "a"}])
+    assert main.rodar(repo, FakeWpp(), GRUPO) == 1
+    assert repo.atualizacoes == [("id-A", {"status": "erro", "status_msg": "ValueError: boom"})]
+
+
+def test_erro_apos_renovar_ssid_inclui_ssid(monkeypatch):
+    setup(monkeypatch, {"a": ([Oferta("s1", 875)], "novo")})
+    repo = FakeRepo([{"nome": "A", "ssid": "a"}])
+    wpp = FakeWpp(falha_em="Loja do A")
+    assert main.rodar(repo, wpp, GRUPO) == 1
+    id_, campos = repo.atualizacoes[0]
+    assert campos["status"] == "erro" and campos["ssid"] == "novo"
+
+
+def test_erro_msg_truncada_em_300(monkeypatch):
+    setup(monkeypatch, {"a": (ValueError("x" * 1000), "a")})
+    repo = FakeRepo([{"nome": "A", "ssid": "a"}])
+    main.rodar(repo, FakeWpp(), GRUPO)
+    assert len(repo.atualizacoes[0][1]["status_msg"]) == 300
+
+
+def test_falha_ao_gravar_status_nao_para_outras(monkeypatch, caplog):
+    setup(monkeypatch, {"a": ([Oferta("s1", 875)], "a"), "b": ([Oferta("s1", 875)], "b")})
+    repo = FakeRepo([{"nome": "A", "ssid": "a"}, {"nome": "B", "ssid": "b"}], falha_atualizar_em="id-A")
+    wpp = FakeWpp()
+    assert main.rodar(repo, wpp, GRUPO) == 1
+    assert ("imagem_bytes", GRUPO, b"JPG", LEGENDA_B) in wpp.chamadas
+    assert [i for i, _ in repo.atualizacoes] == ["id-B"]
+    assert "A" in caplog.text and "RuntimeError" in caplog.text and "patch falhou" in caplog.text
+
+
+def test_falha_ao_listar_avisa_e_retorna_1(monkeypatch):
+    chamou = []
+    monkeypatch.setattr(skins, "catalogo", lambda: chamou.append(1) or CAT)
+    repo = FakeRepo([], falha_listar=True)
+    wpp = FakeWpp()
+    assert main.rodar(repo, wpp, GRUPO) == 1
+    assert wpp.chamadas == [("texto", GRUPO, "⚠️ Não consegui ler as contas hoje.")]
+    assert chamou == []
+
+
+def test_sem_contas_ativas_retorna_0_sem_enviar(monkeypatch):
+    setup(monkeypatch, {})
+    wpp = FakeWpp()
+    assert main.rodar(FakeRepo([]), wpp, GRUPO) == 0
+    assert wpp.chamadas == []
+
+
+def test_migrar_insere_contas_do_json(tmp_path):
+    p = tmp_path / "contas.json"
+    p.write_text(json.dumps([{"nome": "Irmão", "ssid": "a"}, {"nome": "B", "ssid": "b"}], ensure_ascii=False), encoding="utf-8")
+    repo = FakeRepo([])
+    assert migrar.migrar(p, repo) == 2
+    assert repo.inseridas == [("Irmão", "a"), ("B", "b")]

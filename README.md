@@ -10,18 +10,18 @@ Todo dia às 21:05 (Brasília) manda no grupo do WhatsApp uma imagem por conta c
 2. Depois do login, abra de novo `https://auth.riotgames.com` e aperte **F12**.
 3. Vá em **Application** (ou "Aplicativo") → **Cookies** → `https://auth.riotgames.com`.
 4. Copie o **valor** do cookie `ssid` (um texto longo começando com `ey...`).
-5. Cole no `contas.json`, no campo `"ssid"` da sua conta.
+5. Cole no painel de contas (link a definir), no campo do cookie da sua conta.
 
-> O `ssid` dá acesso à sua conta Riot. Não mande em chat/grupo; coloque só no `contas.json`.
+> O `ssid` dá acesso à sua conta Riot. Não mande em chat/grupo; cole só no painel.
 
-## Arquivos de configuração (no servidor, em `/home/ubuntu/botValorant`)
+## Configuração (no servidor, em `/home/ubuntu/botValorant`)
 
-- `.env` — copie de `.env.example` e preencha `WUZAPI_TOKEN` e `GRUPO_ID`.
-- `contas.json` — copie de `contas.example.json` e cole os cookies.
+- `.env` — copie de `.env.example` e preencha `WUZAPI_TOKEN`, `GRUPO_ID`, `SUPABASE_URL` e `SUPABASE_KEY`.
+- As contas ficam no Supabase e são gerenciadas pelo painel (link a definir). Para migrar uma única vez o `contas.json` antigo: `.venv/bin/python -m valorant_bot.migrar`.
 
 ## Quando o login expirar
 
-O bot avisa no grupo ("⚠️ O login de ... expirou"). Repita o passo a passo acima e troque o `ssid` no `contas.json`.
+O bot avisa no grupo ("⚠️ O login de ... expirou"). Repita o passo a passo acima e troque o cookie da conta no painel.
 
 ## Comandos úteis (no servidor)
 

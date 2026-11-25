@@ -1,11 +1,7 @@
 """Orquestracao: busca a loja de cada conta e envia as skins ao grupo."""
-import json
 import logging
-import os
-import tempfile
 import time
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 
 from valorant_bot import grade, riot, skins
 from valorant_bot.skins import Skin
@@ -17,6 +13,7 @@ log = logging.getLogger(__name__)
 PAUSA_ENTRE_ENVIOS = 1.0
 
 MSG_CATALOGO = "⚠️ Não consegui carregar o catálogo de skins hoje. Tento de novo amanhã."
+MSG_CONTAS = "⚠️ Não consegui ler as contas hoje."
 
 
 BRASILIA = timezone(timedelta(hours=-3))
@@ -33,20 +30,6 @@ def _hoje() -> str:
 def formatar_legenda(skin: Skin | None, preco: int) -> str:
     nome = skin.nome if skin is not None else "Skin nova (sem nome ainda)"
     return f"{nome} — {_preco(preco)} VP"
-
-
-def _salvar_contas(path: Path, contas: list) -> None:
-    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=path.name + ".", suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(contas, f, ensure_ascii=False, indent=2)
-        os.replace(tmp, path)
-    except BaseException:
-        try:
-            os.unlink(tmp)
-        except OSError:
-            pass
-        raise
 
 
 def _processar_conta(conta: dict, cat: dict, wpp: Wuzapi, grupo: str) -> None:
@@ -87,34 +70,55 @@ def _processar_conta(conta: dict, cat: dict, wpp: Wuzapi, grupo: str) -> None:
     time.sleep(PAUSA_ENTRE_ENVIOS)
 
 
-def rodar(contas_path: Path, wpp: Wuzapi, grupo: str) -> int:
-    contas_path = Path(contas_path)
-    contas = json.loads(contas_path.read_text(encoding="utf-8"))
+def _avisar(wpp: Wuzapi, grupo: str, msg: str) -> None:
+    try:
+        wpp.texto(grupo, msg)
+    except Exception as e:
+        log.error("Falha ao avisar o grupo: %s: %s", type(e).__name__, e)
+
+
+def rodar(repo, wpp: Wuzapi, grupo: str) -> int:
+    try:
+        contas = repo.listar_ativas()
+    except Exception as e:
+        log.error("Falha ao ler as contas: %s: %s", type(e).__name__, e)
+        _avisar(wpp, grupo, MSG_CONTAS)
+        return 1
+    if not contas:
+        log.info("Nenhuma conta ativa.")
+        return 0
 
     try:
         cat = skins.catalogo()
     except Exception as e:
         log.error("Falha ao carregar catalogo: %s: %s", type(e).__name__, e)
-        try:
-            wpp.texto(grupo, MSG_CATALOGO)
-        except Exception as e2:
-            log.error("Falha ao avisar o grupo: %s: %s", type(e2).__name__, e2)
+        _avisar(wpp, grupo, MSG_CATALOGO)
         return 1
 
     codigo = 0
-    mudou = False
     for conta in contas:
         ssid_antigo = conta.get("ssid")
         try:
             _processar_conta(conta, cat, wpp, grupo)
         except riot.CookieExpirado:
+            campos = {"status": "expirado", "status_msg": "Login expirou"}
             codigo = 1
         except Exception as e:
             log.error("Erro na conta %s: %s: %s", conta.get("nome"), type(e).__name__, e)
+            campos = {"status": "erro", "status_msg": f"{type(e).__name__}: {e}"[:300]}
+            if conta.get("ssid") != ssid_antigo:
+                campos["ssid"] = conta["ssid"]
             codigo = 1
-        if conta.get("ssid") != ssid_antigo:
-            mudou = True
-
-    if mudou:
-        _salvar_contas(contas_path, contas)
+        else:
+            campos = {
+                "ssid": conta["ssid"],
+                "status": "ok",
+                "status_msg": None,
+                "ultimo_envio": datetime.now(timezone.utc).isoformat(),
+            }
+        try:
+            repo.atualizar(conta["id"], campos)
+        except Exception as e:
+            log.error("Falha ao gravar status de %s: %s: %s", conta.get("nome"), type(e).__name__, e)
+            codigo = 1
     return codigo
