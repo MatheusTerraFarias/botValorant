@@ -1,0 +1,41 @@
+# Bot da Loja do Valorant
+
+Todo dia às 21:05 (Brasília) manda no grupo do WhatsApp as 4 skins da loja diária de cada conta.
+
+## Como pegar o cookie `ssid` (cada pessoa faz na própria conta)
+
+1. Abra no navegador (Chrome/Edge) este link e faça login na Riot:
+   https://auth.riotgames.com/authorize?redirect_uri=https%3A%2F%2Fplayvalorant.com%2Fopt_in&client_id=play-valorant-web-prod&response_type=token%20id_token&nonce=1&scope=account%20openid
+   Marque **"Manter conectado"**.
+2. Depois do login, abra de novo `https://auth.riotgames.com` e aperte **F12**.
+3. Vá em **Application** (ou "Aplicativo") → **Cookies** → `https://auth.riotgames.com`.
+4. Copie o **valor** do cookie `ssid` (um texto longo começando com `ey...`).
+5. Cole no `contas.json`, no campo `"ssid"` da sua conta.
+
+> O `ssid` dá acesso à sua conta Riot. Não mande em chat/grupo; coloque só no `contas.json`.
+
+## Arquivos de configuração (no servidor, em `/home/ubuntu/botValorant`)
+
+- `.env` — copie de `.env.example` e preencha `WUZAPI_TOKEN` e `GRUPO_ID`.
+- `contas.json` — copie de `contas.example.json` e cole os cookies.
+
+## Quando o login expirar
+
+O bot avisa no grupo ("⚠️ O login de ... expirou"). Repita o passo a passo acima e troque o `ssid` no `contas.json`.
+
+## Comandos úteis (no servidor)
+
+```bash
+cd ~/botValorant
+.venv/bin/python -m valorant_bot   # rodar agora, à mão
+tail -n 50 bot.log                 # ver o que aconteceu nas últimas execuções
+crontab -l                         # ver o agendamento
+```
+
+## Desenvolvimento
+
+```bash
+python -m venv .venv
+.venv/bin/pip install -r requirements-dev.txt   # Windows: .venv\Scripts\pip
+.venv/bin/python -m pytest -q
+```
