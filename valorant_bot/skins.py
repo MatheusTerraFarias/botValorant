@@ -32,3 +32,28 @@ def parse_loja(storefront: dict) -> list[Oferta]:
     return [
         Oferta(o["Rewards"][0]["ItemID"].lower(), o["Cost"][VP]) for o in ofertas
     ]
+
+
+@dataclass
+class OfertaNoturna:
+    skin_id: str
+    preco: int  # com desconto
+    preco_original: int
+    desconto: int  # percentual
+
+
+def parse_mercado(storefront: dict) -> tuple[list[OfertaNoturna], int] | None:
+    """Ofertas do Mercado noturno e segundos restantes; None se nao estiver ativo."""
+    bonus = storefront.get("BonusStore")
+    if not bonus or not bonus.get("BonusStoreOffers"):
+        return None
+    ofertas = [
+        OfertaNoturna(
+            o["Offer"]["Rewards"][0]["ItemID"].lower(),
+            o["DiscountCosts"][VP],
+            o["Offer"]["Cost"][VP],
+            o["DiscountPercent"],
+        )
+        for o in bonus["BonusStoreOffers"]
+    ]
+    return ofertas, int(bonus.get("BonusStoreRemainingDurationInSeconds", 0))

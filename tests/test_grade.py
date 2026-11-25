@@ -35,3 +35,21 @@ def test_foto_que_falha_nao_quebra_a_grade():
     ]
     img = Image.open(io.BytesIO(grade.montar_grade("Loja do A · 01/01", itens)))
     assert img.size == (grade.LARGURA, grade.ALTURA_TITULO + 2 * grade.TILE_H)
+
+
+@responses.activate
+def test_grade_tres_colunas_tamanho():
+    responses.get("http://img/1.png", body=_png(512, 128), content_type="image/png")
+    itens = [
+        grade.ItemGrade(f"Skin {i}", "1.154 VP", "http://img/1.png", "1.775 VP", "-35%")
+        for i in range(6)
+    ]
+    dados = grade.montar_grade("Mercado noturno · A · até 27/11", itens, colunas=3)
+    img = Image.open(io.BytesIO(dados))
+    assert img.size == (grade.LARGURA, grade.ALTURA_TITULO + 2 * grade.TILE_H)
+
+
+def test_item_com_preco_antigo_e_desconto_sem_foto_nao_quebra():
+    itens = [grade.ItemGrade("Skin nova", "1.154 VP", None, "1.775 VP", "-35%")]
+    img = Image.open(io.BytesIO(grade.montar_grade("T", itens, colunas=3)))
+    assert img.size == (grade.LARGURA, grade.ALTURA_TITULO + grade.TILE_H)

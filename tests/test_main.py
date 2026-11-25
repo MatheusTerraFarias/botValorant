@@ -1,10 +1,10 @@
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
 from valorant_bot import grade, main, migrar, riot, skins
-from valorant_bot.skins import Oferta, Skin
+from valorant_bot.skins import Oferta, OfertaNoturna, Skin
 
 GRUPO = "grupo@g.us"
 MSG_CATALOGO = "⚠️ Não consegui carregar o catálogo de skins hoje. Tento de novo amanhã."
@@ -66,12 +66,14 @@ class FakeRepo:
 GRADES = []
 
 
-def setup(monkeypatch, lojas, cat=CAT):
-    """lojas: ssid -> (lista de ofertas | Exception, ssid_novo)"""
+def setup(monkeypatch, lojas, cat=CAT, mercados=None):
+    """lojas: ssid -> (lista de ofertas | Exception, ssid_novo)
+    mercados: ssid -> (lista, segundos) | Exception (sem a chave = sem mercado)"""
+    mercados = mercados or {}
     GRADES.clear()
 
-    def fake_grade(titulo, itens):
-        GRADES.append((titulo, itens))
+    def fake_grade(titulo, itens, colunas=2):
+        GRADES.append((titulo, itens) if colunas == 2 else (titulo, itens, colunas))
         return b"JPG"
 
     monkeypatch.setattr(grade, "montar_grade", fake_grade)
@@ -81,10 +83,17 @@ def setup(monkeypatch, lojas, cat=CAT):
         r, novo = lojas[ssid]
         if isinstance(r, Exception):
             raise r
-        return {"ofertas": r}, novo
+        return {"ofertas": r, "mercado": mercados.get(ssid)}, novo
+
+    def fake_mercado(sf):
+        m = sf["mercado"]
+        if isinstance(m, Exception):
+            raise m
+        return m
 
     monkeypatch.setattr(riot, "buscar_loja", fake_buscar)
     monkeypatch.setattr(skins, "parse_loja", lambda sf: sf["ofertas"])
+    monkeypatch.setattr(skins, "parse_mercado", fake_mercado)
 
 
 def test_formatar_legenda():
@@ -199,6 +208,15 @@ def test_pausa_entre_envios(monkeypatch):
     assert len(pausas) == 1  # uma pausa depois da mensagem de cada conta
 
 
+def test_pausa_extra_com_mercado(monkeypatch):
+    setup(monkeypatch, {"a": ([Oferta("s1", 875)], "a")},
+          mercados={"a": ([OfertaNoturna("s1", 1154, 1775, 35)], 3600)})
+    pausas = []
+    monkeypatch.setattr(main.time, "sleep", pausas.append)
+    assert main.rodar(FakeRepo([{"nome": "A", "ssid": "a"}]), FakeWpp(), GRUPO) == 0
+    assert len(pausas) == 2
+
+
 def test_sucesso_grava_status_ok_e_ssid(monkeypatch):
     setup(monkeypatch, {"a": ([Oferta("s1", 875)], "novo")})
     repo = FakeRepo([{"nome": "A", "ssid": "a"}])
@@ -293,3 +311,82 @@ def test_migrar_nao_faz_nada_se_tabela_ja_tem_contas(tmp_path, capsys):
     assert migrar.migrar(p, repo) == 0
     assert repo.inseridas == []
     assert "A tabela já tem contas; nada feito." in capsys.readouterr().out
+
+
+MERCADO = [OfertaNoturna("s1", 1154, 1775, 35), OfertaNoturna("zzz", 600, 1000, 40)]
+LEGENDA_A = "🛒 Loja do A\n• Vandal Prime — 875 VP"
+
+
+def _ate(segundos):
+    return (datetime.now(main.BRASILIA) + timedelta(seconds=segundos)).strftime("%d/%m")
+
+
+def test_formatar_legenda_mercado():
+    assert main.formatar_legenda_mercado(Skin("Vandal Prime", None), MERCADO[0]) == (
+        "Vandal Prime — 1.775 → 1.154 VP (-35%)"
+    )
+    assert main.formatar_legenda_mercado(None, MERCADO[1]) == (
+        "Skin nova (sem nome ainda) — 1.000 → 600 VP (-40%)"
+    )
+
+
+def test_mercado_ativo_envia_segunda_imagem(monkeypatch):
+    setup(monkeypatch, {"a": ([Oferta("s1", 875)], "a")}, mercados={"a": (MERCADO, 172800)})
+    wpp = FakeWpp()
+    assert main.rodar(FakeRepo([{"nome": "A", "ssid": "a"}]), wpp, GRUPO) == 0
+    ate = _ate(172800)
+    assert len(wpp.chamadas) == 2
+    assert wpp.chamadas[0] == ("imagem_bytes", GRUPO, b"JPG", LEGENDA_A)
+    assert wpp.chamadas[1] == (
+        "imagem_bytes", GRUPO, b"JPG",
+        f"🌙 Mercado noturno de A (até {ate})\n"
+        "• Vandal Prime — 1.775 → 1.154 VP (-35%)\n"
+        "• Skin nova (sem nome ainda) — 1.000 → 600 VP (-40%)",
+    )
+    titulo, itens, colunas = GRADES[1]
+    assert titulo == f"Mercado noturno · A · até {ate}"
+    assert colunas == 3
+    assert itens == [
+        grade.ItemGrade("Vandal Prime", "1.154 VP", "http://img/1.png", "1.775 VP", "-35%"),
+        grade.ItemGrade("Skin nova", "600 VP", None, "1.000 VP", "-40%"),
+    ]
+
+
+def test_sem_mercado_envia_uma_imagem(monkeypatch):
+    setup(monkeypatch, {"a": ([Oferta("s1", 875)], "a")})
+    wpp = FakeWpp()
+    assert main.rodar(FakeRepo([{"nome": "A", "ssid": "a"}]), wpp, GRUPO) == 0
+    assert len(wpp.chamadas) == 1
+
+
+def test_erro_no_mercado_nao_marca_conta_erro(monkeypatch, caplog):
+    setup(monkeypatch, {"a": ([Oferta("s1", 875)], "a")}, mercados={"a": KeyError("BonusStoreOffers")})
+    repo = FakeRepo([{"nome": "A", "ssid": "a"}])
+    wpp = FakeWpp()
+    assert main.rodar(repo, wpp, GRUPO) == 0
+    assert len(wpp.chamadas) == 1
+    assert repo.atualizacoes[0][1]["status"] == "ok"
+    assert "KeyError" in caplog.text
+
+
+def test_falha_na_grade_do_mercado_manda_legenda_em_texto(monkeypatch, caplog):
+    setup(monkeypatch, {"a": ([Oferta("s1", 875)], "a")}, mercados={"a": (MERCADO, 3600)})
+
+    def quebra(titulo, itens, colunas=2):
+        if colunas == 3:
+            raise OSError("fonte")
+        return b"JPG"
+
+    monkeypatch.setattr(grade, "montar_grade", quebra)
+    repo = FakeRepo([{"nome": "A", "ssid": "a"}])
+    wpp = FakeWpp()
+    assert main.rodar(repo, wpp, GRUPO) == 0
+    assert wpp.chamadas[1][0] == "texto" and wpp.chamadas[1][2].startswith("🌙 Mercado noturno de A")
+    assert "OSError" in caplog.text
+
+
+def test_wuzapi_falha_no_mercado_marca_erro(monkeypatch):
+    setup(monkeypatch, {"a": ([Oferta("s1", 875)], "a")}, mercados={"a": (MERCADO, 3600)})
+    repo = FakeRepo([{"nome": "A", "ssid": "a"}])
+    assert main.rodar(repo, FakeWpp(falha_em="Mercado noturno"), GRUPO) == 1
+    assert repo.atualizacoes[0][1]["status"] == "erro"

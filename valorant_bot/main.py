@@ -33,6 +33,51 @@ def formatar_legenda(skin: Skin | None, preco: int) -> str:
     return f"{nome} — {_preco(preco)} VP"
 
 
+def formatar_legenda_mercado(skin: Skin | None, oferta: skins.OfertaNoturna) -> str:
+    nome = skin.nome if skin is not None else "Skin nova (sem nome ainda)"
+    return (
+        f"{nome} — {_preco(oferta.preco_original)} → {_preco(oferta.preco)} VP "
+        f"(-{oferta.desconto}%)"
+    )
+
+
+def _enviar_mercado(conta: dict, storefront: dict, cat: dict, wpp: Wuzapi, grupo: str) -> None:
+    """Segunda imagem (3x2) com o Mercado noturno, se ativo. Falhas de leitura/montagem nao propagam."""
+    nome = conta["nome"]
+    try:
+        mercado = skins.parse_mercado(storefront)
+        if mercado is None:
+            return
+        ofertas, restante = mercado
+        ate = (datetime.now(BRASILIA) + timedelta(seconds=restante)).strftime("%d/%m")
+        linhas = [f"🌙 Mercado noturno de {nome} (até {ate})"]
+        itens = []
+        for oferta in ofertas:
+            skin = cat.get(oferta.skin_id)
+            linhas.append("• " + formatar_legenda_mercado(skin, oferta))
+            itens.append(
+                grade.ItemGrade(
+                    nome=skin.nome if skin is not None else "Skin nova",
+                    preco=f"{_preco(oferta.preco)} VP",
+                    imagem=skin.imagem if skin is not None else None,
+                    preco_antigo=f"{_preco(oferta.preco_original)} VP",
+                    desconto=f"-{oferta.desconto}%",
+                )
+            )
+        legenda = "\n".join(linhas)
+    except Exception as e:
+        log.error("Falha ao ler o mercado noturno de %s: %s: %s", nome, type(e).__name__, e)
+        return
+    try:
+        foto = grade.montar_grade(f"Mercado noturno · {nome} · até {ate}", itens, colunas=3)
+    except Exception as e:
+        log.error("Falha ao montar a grade do mercado de %s: %s: %s", nome, type(e).__name__, e)
+        wpp.texto(grupo, legenda)
+    else:
+        wpp.imagem_bytes(grupo, foto, legenda)
+    time.sleep(PAUSA_ENTRE_ENVIOS)
+
+
 def _processar_conta(conta: dict, cat: dict, wpp: Wuzapi, grupo: str) -> None:
     nome = conta["nome"]
     try:
@@ -67,6 +112,7 @@ def _processar_conta(conta: dict, cat: dict, wpp: Wuzapi, grupo: str) -> None:
     else:
         wpp.imagem_bytes(grupo, foto, legenda)
     time.sleep(PAUSA_ENTRE_ENVIOS)
+    _enviar_mercado(conta, storefront, cat, wpp, grupo)
 
 
 def _avisar(wpp: Wuzapi, grupo: str, msg: str) -> None:

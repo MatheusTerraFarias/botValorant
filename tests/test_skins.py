@@ -1,6 +1,6 @@
 import responses
 
-from valorant_bot.skins import VP, Oferta, catalogo, parse_loja
+from valorant_bot.skins import VP, Oferta, OfertaNoturna, catalogo, parse_loja, parse_mercado
 
 URL = "https://valorant-api.com/v1/weapons/skinlevels?language=pt-BR"
 
@@ -38,3 +38,32 @@ def test_catalogo_indexa_por_uuid_minusculo():
     skins = catalogo()
     assert skins["abc"].nome == "Vandal Prime"
     assert skins["abc"].imagem == "http://img/x.png"
+
+
+def _bonus(item_id, original, desconto, pct):
+    return {
+        "BonusOfferID": "x",
+        "Offer": {"OfferID": "o", "Cost": {VP: original}, "Rewards": [{"ItemID": item_id}]},
+        "DiscountPercent": pct,
+        "DiscountCosts": {VP: desconto},
+        "IsSeen": False,
+    }
+
+
+def test_parse_mercado_le_seis_ofertas():
+    loja = {
+        "BonusStore": {
+            "BonusStoreOffers": [_bonus(f"ID{i}", 1775, 1154, 35) for i in range(6)],
+            "BonusStoreRemainingDurationInSeconds": 86400,
+        }
+    }
+    ofertas, restante = parse_mercado(loja)
+    assert restante == 86400
+    assert len(ofertas) == 6
+    assert ofertas[0] == OfertaNoturna("id0", 1154, 1775, 35)
+
+
+def test_parse_mercado_sem_bonus_store_none():
+    assert parse_mercado({"SkinsPanelLayout": {}}) is None
+    assert parse_mercado({"BonusStore": None}) is None
+    assert parse_mercado({"BonusStore": {"BonusStoreOffers": []}}) is None
