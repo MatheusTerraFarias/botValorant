@@ -63,11 +63,15 @@ class RepoPedidos:
 
 
 def processar(repo_pedidos, executar: Callable[[], int]) -> bool:
-    pedido = repo_pedidos.proximo_pendente()
-    if pedido is None:
-        return False
-    id = pedido["id"]
-    if not repo_pedidos.reivindicar(id):
+    try:
+        pedido = repo_pedidos.proximo_pendente()
+        if pedido is None:
+            return False
+        id = pedido["id"]
+        if not repo_pedidos.reivindicar(id):
+            return False
+    except Exception as e:
+        log.warning("Falha ao consultar pedidos: %s", type(e).__name__)
         return False
     log.info("Pedido %s: iniciando envio.", id)
     try:
@@ -90,8 +94,7 @@ def main() -> int:
     cfg = carregar()
     if cfg is None:
         return 2
-    wpp, repo, grupo, sb_url, sb_key = cfg
-    processar(RepoPedidos(sb_url, sb_key), lambda: rodar(repo, wpp, grupo))
+    processar(RepoPedidos(cfg.sb_url, cfg.sb_key), lambda: rodar(cfg.repo, cfg.wpp, cfg.grupo))
     return 0
 
 

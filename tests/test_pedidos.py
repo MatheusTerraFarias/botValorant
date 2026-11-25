@@ -62,14 +62,19 @@ def test_concluir():
 
 
 class FakeRepo:
-    def __init__(self, pedido=None, ganha=True, falha_concluir=False):
+    def __init__(self, pedido=None, ganha=True, falha_concluir=False, falha_em=None):
         self.pedido, self.ganha, self.falha_concluir = pedido, ganha, falha_concluir
+        self.falha_em = falha_em
         self.concluidos = []
 
     def proximo_pendente(self):
+        if self.falha_em == 'proximo':
+            raise ConnectionError('segredo')
         return self.pedido
 
     def reivindicar(self, id):
+        if self.falha_em == 'reivindicar':
+            raise ConnectionError('segredo')
         return self.ganha
 
     def concluir(self, id, ok, msg):
@@ -119,3 +124,18 @@ def test_processar_excecao():
 def test_processar_concluir_falha_nao_propaga():
     repo = FakeRepo({"id": 1}, falha_concluir=True)
     assert processar(repo, lambda: 0) is True
+
+
+import pytest
+
+
+@pytest.mark.parametrize("onde", ["proximo", "reivindicar"])
+def test_processar_tolera_falha_do_supabase(onde, caplog):
+    chamado = []
+    repo = FakeRepo({"id": 1}, falha_em=onde)
+    with caplog.at_level("INFO"):
+        assert processar(repo, lambda: chamado.append(1) or 0) is False
+    assert not chamado and not repo.concluidos
+    assert len(caplog.records) == 1
+    assert caplog.records[0].levelname == "WARNING"
+    assert "ConnectionError" in caplog.text and "segredo" not in caplog.text

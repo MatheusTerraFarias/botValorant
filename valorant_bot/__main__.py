@@ -9,8 +9,7 @@ def main() -> int:
     cfg = carregar()
     if cfg is None:
         return 2
-    wpp, repo, grupo, _, _ = cfg
-    return rodar(repo, wpp, grupo)
+    return rodar(cfg.repo, cfg.wpp, cfg.grupo)
 
 
 if __name__ == "__main__":
