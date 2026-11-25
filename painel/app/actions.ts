@@ -18,6 +18,7 @@ import {
   removerConta,
   trocarCookie,
 } from "@/lib/contas";
+import { criarPedido, pedidoEmAndamento, ultimoPedido } from "@/lib/pedidos";
 
 function texto(fd: FormData, campo: string): string {
   const v = fd.get(campo);
@@ -86,5 +87,11 @@ export async function remover(formData: FormData): Promise<void> {
   const id = texto(formData, "id");
   if (!id) return;
   await removerConta(id);
+  revalidatePath("/");
+}
+
+export async function enviarAgora(): Promise<void> {
+  await exigirSessao();
+  if (!pedidoEmAndamento(await ultimoPedido())) await criarPedido();
   revalidatePath("/");
 }

@@ -26,3 +26,6 @@ input { background:#0b121a; color:var(--texto); border:1px solid var(--borda); b
 .erro { color:#ff8a94; margin:0; }
 .erro-box { border-color:var(--vermelho); color:#ffb4ba; }
 .ajuda summary { cursor:pointer; } .ajuda ol { margin:10px 0 0; padding-left:20px; }
+.enviar { display:grid; gap:6px; justify-items:start; }
+.enviar .meta { margin:0; }
+.btn:disabled { opacity:.5; cursor:not-allowed; }

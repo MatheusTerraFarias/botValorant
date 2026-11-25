@@ -1,6 +1,7 @@
-import { adicionar, alternar, remover, sair, trocar } from "./actions";
+import { adicionar, alternar, enviarAgora, remover, sair, trocar } from "./actions";
 import { exigirSessao } from "@/lib/exigir-sessao";
 import { listarContas, type Conta } from "@/lib/contas";
+import { pedidoEmAndamento, ultimoPedido, type Pedido } from "@/lib/pedidos";
 import BotaoRemover from "./components/botao-remover";
 
 export const dynamic = "force-dynamic";
@@ -24,6 +25,20 @@ function formatarEnvio(v: string | null): string {
   });
 }
 
+function estadoPedido(p: Pedido | null, andamento: boolean): string | null {
+  if (!p) return null;
+  if (p.status === "pendente" || p.status === "rodando") {
+    if (!andamento) return "⚠️ O servidor não respondeu a tempo. Tente de novo.";
+    return p.status === "pendente"
+      ? "⏳ Na fila — chega em até 1 minuto."
+      : "🔄 Enviando…";
+  }
+  if (p.status === "feito") {
+    return `✅ Enviado às ${formatarEnvio(p.terminado_em ?? p.criado_em)}.`;
+  }
+  return `❌ Deu erro: ${p.msg || "sem detalhes"}`;
+}
+
 export default async function Home() {
   await exigirSessao();
   let contas: Conta[] = [];
@@ -34,6 +49,15 @@ export default async function Home() {
     falhou = true;
   }
 
+  let pedido: Pedido | null = null;
+  try {
+    pedido = await ultimoPedido();
+  } catch {
+    pedido = null;
+  }
+  const andamento = pedidoEmAndamento(pedido);
+  const estado = estadoPedido(pedido, andamento);
+
   return (
     <main className="pagina">
       <header className="topo">
@@ -42,6 +66,23 @@ export default async function Home() {
           <button type="submit" className="btn">Sair</button>
         </form>
       </header>
+
+      <form action={enviarAgora} className="cartao enviar">
+        <button type="submit" className="btn primario" disabled={andamento}>
+          Enviar loja agora
+        </button>
+        {estado && (
+          <p className="meta">
+            {estado}
+            {andamento && (
+              <>
+                {" "}
+                <a href="/">Atualizar</a>
+              </>
+            )}
+          </p>
+        )}
+      </form>
 
       <details className="cartao ajuda">
         <summary>Como pegar o cookie (ssid)</summary>
