@@ -1,6 +1,7 @@
 import json
 from urllib.parse import parse_qs, urlparse
 
+import pytest
 import responses
 
 from valorant_bot.pedidos import RepoPedidos, processar
@@ -11,32 +12,28 @@ BASE = f"{URL}/rest/v1/pedidos_envio"
 
 
 @responses.activate
-def test_proximo_pendente_consulta_mais_antigo():
-    responses.add(responses.GET, BASE, json=[{"id": 7, "status": "pendente"}])
-    assert RepoPedidos(URL, KEY).proximo_pendente() == {"id": 7, "status": "pendente"}
+def test_expirar_antigos():
+    responses.add(responses.PATCH, BASE, status=204)
+    RepoPedidos(URL, KEY).expirar_antigos("2026-01-01T00:00:00+00:00")
     req = responses.calls[0].request
     q = parse_qs(urlparse(req.url).query)
     assert q["status"] == ["eq.pendente"]
-    assert q["order"] == ["criado_em.asc"]
-    assert q["limit"] == ["1"]
-    assert req.headers["apikey"] == KEY
-    assert req.headers["Authorization"] == f"Bearer {KEY}"
+    assert q["criado_em"][0].startswith("lt.2026-01-01T00:00:00")
+    assert req.headers["Prefer"] == "return=minimal"
+    body = json.loads(req.body)
+    assert body["status"] == "erro"
+    assert body["terminado_em"]
+    assert body["msg"] == "Expirou: o servidor não pegou o pedido a tempo."
 
 
 @responses.activate
-def test_proximo_pendente_vazio():
-    responses.add(responses.GET, BASE, json=[])
-    assert RepoPedidos(URL, KEY).proximo_pendente() is None
-
-
-@responses.activate
-def test_reivindicar_condicional():
-    responses.add(responses.PATCH, BASE, json=[{"id": 7}])
-    assert RepoPedidos(URL, KEY).reivindicar(7) is True
+def test_reivindicar_todos_devolve_ids():
+    responses.add(responses.PATCH, BASE, json=[{"id": 7}, {"id": 8}, {"id": 9}])
+    assert RepoPedidos(URL, KEY).reivindicar_todos() == [7, 8, 9]
     req = responses.calls[0].request
     q = parse_qs(urlparse(req.url).query)
-    assert q["id"] == ["eq.7"]
     assert q["status"] == ["eq.pendente"]
+    assert "id" not in q
     assert req.headers["Prefer"] == "return=representation"
     body = json.loads(req.body)
     assert body["status"] == "rodando"
@@ -44,9 +41,9 @@ def test_reivindicar_condicional():
 
 
 @responses.activate
-def test_reivindicar_perdida():
+def test_reivindicar_todos_vazio():
     responses.add(responses.PATCH, BASE, json=[])
-    assert RepoPedidos(URL, KEY).reivindicar(7) is False
+    assert RepoPedidos(URL, KEY).reivindicar_todos() == []
 
 
 @responses.activate
@@ -62,20 +59,20 @@ def test_concluir():
 
 
 class FakeRepo:
-    def __init__(self, pedido=None, ganha=True, falha_concluir=False, falha_em=None):
-        self.pedido, self.ganha, self.falha_concluir = pedido, ganha, falha_concluir
-        self.falha_em = falha_em
+    def __init__(self, ids=(), falha_concluir=False, falha_em=None):
+        self.ids, self.falha_concluir, self.falha_em = list(ids), falha_concluir, falha_em
         self.concluidos = []
+        self.limites = []
 
-    def proximo_pendente(self):
-        if self.falha_em == 'proximo':
-            raise ConnectionError('segredo')
-        return self.pedido
+    def expirar_antigos(self, limite_iso):
+        if self.falha_em == "expirar":
+            raise ConnectionError("segredo")
+        self.limites.append(limite_iso)
 
-    def reivindicar(self, id):
-        if self.falha_em == 'reivindicar':
-            raise ConnectionError('segredo')
-        return self.ganha
+    def reivindicar_todos(self):
+        if self.falha_em == "reivindicar":
+            raise ConnectionError("segredo")
+        return self.ids
 
     def concluir(self, id, ok, msg):
         if self.falha_concluir:
@@ -89,32 +86,35 @@ def test_processar_sem_pendente(caplog):
     with caplog.at_level("INFO"):
         assert processar(repo, lambda: chamado.append(1) or 0) is False
     assert not chamado and not caplog.records
+    assert len(repo.limites) == 1
 
 
-def test_processar_reivindicacao_perdida():
+def test_processar_agrupa_varios_pedidos():
     chamado = []
-    repo = FakeRepo({"id": 1}, ganha=False)
-    assert processar(repo, lambda: chamado.append(1) or 0) is False
-    assert not chamado and not repo.concluidos
+    repo = FakeRepo([1, 2, 3])
+    assert processar(repo, lambda: chamado.append(1) or 0) is True
+    assert len(chamado) == 1
+    assert repo.concluidos == [(1, True, None), (2, True, None), (3, True, None)]
 
 
 def test_processar_sucesso():
-    repo = FakeRepo({"id": 1})
+    repo = FakeRepo([1])
     assert processar(repo, lambda: 0) is True
     assert repo.concluidos == [(1, True, None)]
 
 
 def test_processar_rc_erro():
-    repo = FakeRepo({"id": 1})
+    repo = FakeRepo([1, 2])
     assert processar(repo, lambda: 1) is True
-    assert repo.concluidos == [(1, False, "Alguma conta falhou — veja o painel.")]
+    msg = "Alguma conta falhou — veja o painel."
+    assert repo.concluidos == [(1, False, msg), (2, False, msg)]
 
 
 def test_processar_excecao():
     def boom():
         raise ValueError("x" * 500)
 
-    repo = FakeRepo({"id": 1})
+    repo = FakeRepo([1])
     assert processar(repo, boom) is True
     (id, ok, msg), = repo.concluidos
     assert id == 1 and ok is False
@@ -122,17 +122,14 @@ def test_processar_excecao():
 
 
 def test_processar_concluir_falha_nao_propaga():
-    repo = FakeRepo({"id": 1}, falha_concluir=True)
+    repo = FakeRepo([1, 2], falha_concluir=True)
     assert processar(repo, lambda: 0) is True
 
 
-import pytest
-
-
-@pytest.mark.parametrize("onde", ["proximo", "reivindicar"])
+@pytest.mark.parametrize("onde", ["expirar", "reivindicar"])
 def test_processar_tolera_falha_do_supabase(onde, caplog):
     chamado = []
-    repo = FakeRepo({"id": 1}, falha_em=onde)
+    repo = FakeRepo([1], falha_em=onde)
     with caplog.at_level("INFO"):
         assert processar(repo, lambda: chamado.append(1) or 0) is False
     assert not chamado and not repo.concluidos

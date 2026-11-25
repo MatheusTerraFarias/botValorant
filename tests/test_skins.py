@@ -63,6 +63,13 @@ def test_parse_mercado_le_seis_ofertas():
     assert ofertas[0] == OfertaNoturna("id0", 1154, 1775, 35)
 
 
+def test_parse_mercado_desconto_float_vira_int():
+    loja = {"BonusStore": {"BonusStoreOffers": [_bonus("ID", 1775, 1154, 35.0)]}}
+    ofertas, _ = parse_mercado(loja)
+    assert ofertas[0].desconto == 35
+    assert isinstance(ofertas[0].desconto, int)
+
+
 def test_parse_mercado_sem_bonus_store_none():
     assert parse_mercado({"SkinsPanelLayout": {}}) is None
     assert parse_mercado({"BonusStore": None}) is None

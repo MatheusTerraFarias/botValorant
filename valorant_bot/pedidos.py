@@ -1,7 +1,7 @@
 """Pedidos de envio imediato feitos pelo painel (tabela pedidos_envio)."""
 import logging
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Callable
 
 import requests
@@ -13,6 +13,8 @@ log = logging.getLogger(__name__)
 
 TIMEOUT = 15
 MSG_FALHA = "Alguma conta falhou — veja o painel."
+MSG_EXPIROU = "Expirou: o servidor não pegou o pedido a tempo."
+EXPIRA_APOS = timedelta(minutes=10)
 
 
 def _agora() -> str:
@@ -29,27 +31,28 @@ class RepoPedidos:
             "Content-Type": "application/json",
         })
 
-    def proximo_pendente(self) -> dict | None:
-        r = self._s.get(
+    def expirar_antigos(self, limite_iso: str) -> None:
+        """Marca como erro os pedidos pendentes criados antes do limite."""
+        r = self._s.patch(
             self._base,
-            params={"status": "eq.pendente", "order": "criado_em.asc", "limit": "1"},
+            params={"status": "eq.pendente", "criado_em": f"lt.{limite_iso}"},
+            json={"status": "erro", "terminado_em": _agora(), "msg": MSG_EXPIROU},
+            headers={"Prefer": "return=minimal"},
             timeout=TIMEOUT,
         )
         r.raise_for_status()
-        linhas = r.json()
-        return linhas[0] if linhas else None
 
-    def reivindicar(self, id: int) -> bool:
-        """Marca como rodando só se ainda estiver pendente (evita execução dupla)."""
+    def reivindicar_todos(self) -> list[int]:
+        """Marca todos os pendentes como rodando (atômico) e devolve os ids."""
         r = self._s.patch(
             self._base,
-            params={"id": f"eq.{id}", "status": "eq.pendente"},
+            params={"status": "eq.pendente"},
             json={"status": "rodando", "iniciado_em": _agora()},
             headers={"Prefer": "return=representation"},
             timeout=TIMEOUT,
         )
         r.raise_for_status()
-        return len(r.json()) == 1
+        return [linha["id"] for linha in r.json()]
 
     def concluir(self, id: int, ok: bool, msg: str | None) -> None:
         r = self._s.patch(
@@ -64,28 +67,26 @@ class RepoPedidos:
 
 def processar(repo_pedidos, executar: Callable[[], int]) -> bool:
     try:
-        pedido = repo_pedidos.proximo_pendente()
-        if pedido is None:
-            return False
-        id = pedido["id"]
-        if not repo_pedidos.reivindicar(id):
-            return False
+        repo_pedidos.expirar_antigos((datetime.now(timezone.utc) - EXPIRA_APOS).isoformat())
+        ids = repo_pedidos.reivindicar_todos()
     except Exception as e:
         log.warning("Falha ao consultar pedidos: %s", type(e).__name__)
         return False
-    log.info("Pedido %s: iniciando envio.", id)
+    if not ids:
+        return False
+    log.info("Pedidos %s: iniciando envio.", ids)
     try:
         rc = executar()
         ok, msg = (True, None) if rc == 0 else (False, MSG_FALHA)
     except Exception as e:
-        log.error("Pedido %s: erro ao executar: %s", id, type(e).__name__)
+        log.error("Pedidos %s: erro ao executar: %s", ids, type(e).__name__)
         ok, msg = False, f"{type(e).__name__}: {e}"[:300]
-    try:
-        repo_pedidos.concluir(id, ok, msg)
-    except Exception as e:
-        log.error("Pedido %s: não consegui registrar o resultado: %s", id, type(e).__name__)
-        return True
-    log.info("Pedido %s: %s.", id, "feito" if ok else "erro")
+    for id in ids:
+        try:
+            repo_pedidos.concluir(id, ok, msg)
+        except Exception as e:
+            log.error("Pedido %s: não consegui registrar o resultado: %s", id, type(e).__name__)
+    log.info("Pedidos %s: %s.", ids, "feito" if ok else "erro")
     return True
 
 

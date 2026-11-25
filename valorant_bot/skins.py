@@ -52,7 +52,7 @@ def parse_mercado(storefront: dict) -> tuple[list[OfertaNoturna], int] | None:
             o["Offer"]["Rewards"][0]["ItemID"].lower(),
             o["DiscountCosts"][VP],
             o["Offer"]["Cost"][VP],
-            o["DiscountPercent"],
+            int(round(float(o["DiscountPercent"]))),
         )
         for o in bonus["BonusStoreOffers"]
     ]
