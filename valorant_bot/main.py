@@ -3,6 +3,7 @@ import json
 import logging
 import os
 import tempfile
+import time
 from pathlib import Path
 
 from valorant_bot import riot, skins
@@ -10,6 +11,9 @@ from valorant_bot.skins import Skin
 from valorant_bot.whatsapp import Wuzapi
 
 log = logging.getLogger(__name__)
+
+# Pausa entre envios para o WhatsApp preservar a ordem das mensagens.
+PAUSA_ENTRE_ENVIOS = 1.0
 
 MSG_CATALOGO = "⚠️ Não consegui carregar o catálogo de skins hoje. Tento de novo amanhã."
 
@@ -53,6 +57,7 @@ def _processar_conta(conta: dict, cat: dict, wpp: Wuzapi, grupo: str) -> None:
     conta["ssid"] = ssid_atual
     ofertas = skins.parse_loja(storefront)
     wpp.texto(grupo, f"🛒 Loja do {nome}")
+    time.sleep(PAUSA_ENTRE_ENVIOS)
     for oferta in ofertas:
         skin = cat.get(oferta.skin_id)
         legenda = formatar_legenda(skin, oferta.preco)
@@ -60,6 +65,7 @@ def _processar_conta(conta: dict, cat: dict, wpp: Wuzapi, grupo: str) -> None:
             wpp.imagem(grupo, skin.imagem, legenda)
         else:
             wpp.texto(grupo, legenda)
+        time.sleep(PAUSA_ENTRE_ENVIOS)
 
 
 def rodar(contas_path: Path, wpp: Wuzapi, grupo: str) -> int:

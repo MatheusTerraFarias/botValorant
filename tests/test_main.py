@@ -9,6 +9,11 @@ GRUPO = "grupo@g.us"
 MSG_CATALOGO = "⚠️ Não consegui carregar o catálogo de skins hoje. Tento de novo amanhã."
 
 
+@pytest.fixture(autouse=True)
+def _sem_pausa(monkeypatch):
+    monkeypatch.setattr(main, "PAUSA_ENTRE_ENVIOS", 0)
+
+
 class FakeWpp:
     def __init__(self, falha_em=None):
         self.chamadas = []
@@ -138,3 +143,14 @@ def test_catalogo_falha_avisa_e_retorna_1(tmp_path, monkeypatch):
 
 def test_main_importavel():
     import valorant_bot.__main__  # noqa: F401
+
+
+def test_pausa_entre_envios(tmp_path, monkeypatch):
+    pausas = []
+    monkeypatch.setattr(main.time, "sleep", pausas.append)
+    ofertas = [Oferta("s1", 1775), Oferta("s2", 875)]
+    setup(monkeypatch, {"a": (ofertas, "a")})
+    p = contas_json(tmp_path, [{"nome": "Matheus", "ssid": "a"}])
+    wpp = FakeWpp()
+    assert main.rodar(p, wpp, GRUPO) == 0
+    assert len(pausas) >= len(wpp.chamadas) - 1

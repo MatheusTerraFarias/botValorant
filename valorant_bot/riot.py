@@ -30,6 +30,10 @@ class CookieExpirado(Exception):
     """O cookie ssid não é mais válido; é preciso gerar um novo."""
 
 
+class RiotBloqueou(Exception):
+    """A Riot respondeu sem redirecionamento (2xx); possível bloqueio."""
+
+
 def reauth(ssid: str) -> tuple[str, str]:
     """Troca o ssid por (access_token, ssid_atual)."""
     resp = requests.get(
@@ -42,7 +46,9 @@ def reauth(ssid: str) -> tuple[str, str]:
         resp.raise_for_status()
     location = resp.headers.get("Location")
     if not location:
-        raise CookieExpirado("Resposta sem redirecionamento: cookie ssid expirado.")
+        raise RiotBloqueou(
+            f"Riot respondeu sem redirecionamento (status {resp.status_code}) — possível bloqueio"
+        )
     fragmento = urlparse(location).fragment
     tokens = parse_qs(fragmento).get("access_token")
     if not tokens:

@@ -5,7 +5,7 @@ import requests
 import responses
 
 from valorant_bot import riot
-from valorant_bot.riot import CookieExpirado, buscar_loja, reauth
+from valorant_bot.riot import CookieExpirado, RiotBloqueou, buscar_loja, reauth
 
 AUTHORIZE = "https://auth.riotgames.com/authorize"
 ENTITLEMENTS = "https://entitlements.auth.riotgames.com/api/token/v1"
@@ -47,9 +47,9 @@ def test_reauth_sem_token_levanta_cookie_expirado():
 
 
 @responses.activate
-def test_reauth_2xx_sem_location_levanta_cookie_expirado():
+def test_reauth_2xx_sem_location_levanta_riot_bloqueou():
     responses.add(responses.GET, AUTHORIZE, status=200, body="ok")
-    with pytest.raises(CookieExpirado):
+    with pytest.raises(RiotBloqueou, match="status 200"):
         reauth("X")
 
 
