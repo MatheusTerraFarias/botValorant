@@ -1,0 +1,11 @@
+import { defineConfig } from "vitest/config";
+import { fileURLToPath } from "node:url";
+
+export default defineConfig({
+  test: { environment: "node", include: ["lib/**/*.test.ts"] },
+  resolve: {
+    alias: {
+      "server-only": fileURLToPath(new URL("./lib/vazio.ts", import.meta.url)),
+    },
+  },
+});

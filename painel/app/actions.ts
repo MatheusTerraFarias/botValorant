@@ -1,0 +1,83 @@
+"use server";
+
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import {
+  NOME_COOKIE,
+  VALIDADE_MS,
+  configuracaoOk,
+  criarToken,
+  senhaCorreta,
+} from "@/lib/sessao";
+import { exigirSessao } from "@/lib/exigir-sessao";
+import {
+  adicionarConta,
+  alternarAtivo,
+  removerConta,
+  trocarCookie,
+} from "@/lib/contas";
+
+function texto(fd: FormData, campo: string): string {
+  const v = fd.get(campo);
+  return typeof v === "string" ? v.trim() : "";
+}
+
+export async function entrar(formData: FormData): Promise<void> {
+  const senha = process.env.PAINEL_SENHA;
+  const segredo = process.env.PAINEL_SEGREDO;
+  const v = formData.get("senha");
+  const tentativa = typeof v === "string" ? v : "";
+  if (!configuracaoOk(senha, segredo) || !senhaCorreta(tentativa, senha as string)) {
+    redirect("/login?erro=1");
+  }
+  const jar = await cookies();
+  jar.set(NOME_COOKIE, criarToken(segredo as string), {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: VALIDADE_MS / 1000,
+  });
+  redirect("/");
+}
+
+export async function sair(): Promise<void> {
+  const jar = await cookies();
+  jar.delete(NOME_COOKIE);
+  redirect("/login");
+}
+
+export async function adicionar(formData: FormData): Promise<void> {
+  await exigirSessao();
+  const nome = texto(formData, "nome");
+  const ssid = texto(formData, "ssid");
+  if (!nome || !ssid) return;
+  await adicionarConta(nome, ssid);
+  revalidatePath("/");
+}
+
+export async function trocar(formData: FormData): Promise<void> {
+  await exigirSessao();
+  const id = texto(formData, "id");
+  const ssid = texto(formData, "ssid");
+  if (!id || !ssid) return;
+  await trocarCookie(id, ssid);
+  revalidatePath("/");
+}
+
+export async function alternar(formData: FormData): Promise<void> {
+  await exigirSessao();
+  const id = texto(formData, "id");
+  if (!id) return;
+  await alternarAtivo(id, texto(formData, "ativo") === "true");
+  revalidatePath("/");
+}
+
+export async function remover(formData: FormData): Promise<void> {
+  await exigirSessao();
+  const id = texto(formData, "id");
+  if (!id) return;
+  await removerConta(id);
+  revalidatePath("/");
+}

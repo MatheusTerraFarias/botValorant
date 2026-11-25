@@ -1,0 +1,101 @@
+import { adicionar, alternar, remover, sair, trocar } from "./actions";
+import { exigirSessao } from "@/lib/exigir-sessao";
+import { listarContas, type Conta } from "@/lib/contas";
+import BotaoRemover from "./components/botao-remover";
+
+export const dynamic = "force-dynamic";
+
+const URL_RIOT =
+  "https://auth.riotgames.com/authorize?redirect_uri=https%3A%2F%2Fplayvalorant.com%2Fopt_in&client_id=play-valorant-web-prod&response_type=token%20id_token&nonce=1&scope=account%20openid";
+
+const SELOS: Record<Conta["status"], string> = {
+  ok: "✅ ok",
+  expirado: "⚠️ expirado",
+  erro: "❌ erro",
+  novo: "🕓 novo",
+};
+
+function formatarEnvio(v: string | null): string {
+  if (!v) return "nunca";
+  return new Date(v).toLocaleString("pt-BR", {
+    timeZone: "America/Sao_Paulo",
+    dateStyle: "short",
+    timeStyle: "short",
+  });
+}
+
+export default async function Home() {
+  await exigirSessao();
+  let contas: Conta[] = [];
+  let falhou = false;
+  try {
+    contas = await listarContas();
+  } catch {
+    falhou = true;
+  }
+
+  return (
+    <main className="pagina">
+      <header className="topo">
+        <h1>Contas</h1>
+        <form action={sair}>
+          <button type="submit" className="btn">Sair</button>
+        </form>
+      </header>
+
+      <details className="cartao ajuda">
+        <summary>Como pegar o cookie (ssid)</summary>
+        <ol>
+          <li>Entre na sua conta Riot pelo navegador, marcando &quot;Manter conectado&quot;.</li>
+          <li>
+            Abra{" "}
+            <a href={URL_RIOT} target="_blank" rel="noreferrer">auth.riotgames.com</a>.
+          </li>
+          <li>Aperte F12 e vá em Application → Cookies → auth.riotgames.com.</li>
+          <li>Copie o valor do cookie <code>ssid</code> e cole aqui.</li>
+        </ol>
+      </details>
+
+      {falhou ? (
+        <div className="cartao erro-box">Não consegui falar com o banco.</div>
+      ) : contas.length === 0 ? (
+        <p className="vazio">Nenhuma conta ainda.</p>
+      ) : (
+        contas.map((c) => (
+          <section key={c.id} className="cartao conta">
+            <div className="linha">
+              <strong>{c.nome}</strong>
+              <span className={`selo ${c.status}`}>{SELOS[c.status] ?? c.status}</span>
+              {!c.ativo && <span className="selo pausada">⏸ pausada</span>}
+            </div>
+            {c.status_msg && <p className="msg">{c.status_msg}</p>}
+            <p className="meta">Último envio: {formatarEnvio(c.ultimo_envio)}</p>
+            <div className="acoes">
+              <form action={alternar}>
+                <input type="hidden" name="id" value={c.id} />
+                <input type="hidden" name="ativo" value={String(!c.ativo)} />
+                <button type="submit" className="btn">{c.ativo ? "Pausar" : "Ativar"}</button>
+              </form>
+              <form action={remover}>
+                <input type="hidden" name="id" value={c.id} />
+                <BotaoRemover nome={c.nome} />
+              </form>
+            </div>
+            <form action={trocar} className="inline">
+              <input type="hidden" name="id" value={c.id} />
+              <input name="ssid" type="password" placeholder="Novo cookie (ssid)" autoComplete="off" required />
+              <button type="submit" className="btn">Trocar cookie</button>
+            </form>
+          </section>
+        ))
+      )}
+
+      <form action={adicionar} className="cartao adicionar">
+        <h2>Adicionar conta</h2>
+        <input name="nome" type="text" placeholder="Nome" autoComplete="off" required />
+        <input name="ssid" type="password" placeholder="Cookie (ssid)" autoComplete="off" required />
+        <button type="submit" className="btn primario">Adicionar</button>
+      </form>
+    </main>
+  );
+}
