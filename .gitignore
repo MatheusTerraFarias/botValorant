@@ -4,3 +4,5 @@ contas.json
 .venv/
 __pycache__/
 .pytest_cache/
+supabase.env
+.claude/
