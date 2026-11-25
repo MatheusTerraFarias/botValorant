@@ -13,3 +13,17 @@ alter table public.contas enable row level security;
 -- Sem políticas: só a chave service_role acessa.
 
 grant select, insert, update, delete on public.contas to service_role;
+
+create table if not exists public.pedidos_envio (
+  id bigint generated always as identity primary key,
+  criado_em timestamptz not null default now(),
+  status text not null default 'pendente' check (status in ('pendente','rodando','feito','erro')),
+  iniciado_em timestamptz,
+  terminado_em timestamptz,
+  msg text
+);
+
+alter table public.pedidos_envio enable row level security;
+-- Sem políticas: só a chave service_role acessa.
+
+grant select, insert, update, delete on public.pedidos_envio to service_role;
