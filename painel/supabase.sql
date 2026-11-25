@@ -1,0 +1,13 @@
+create table if not exists public.contas (
+  id uuid primary key default gen_random_uuid(),
+  nome text not null,
+  ssid text not null,
+  ativo boolean not null default true,
+  status text not null default 'novo' check (status in ('novo','ok','expirado','erro')),
+  status_msg text,
+  ultimo_envio timestamptz,
+  criado_em timestamptz not null default now()
+);
+
+alter table public.contas enable row level security;
+-- Sem políticas: só a chave service_role acessa.
