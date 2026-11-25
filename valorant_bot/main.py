@@ -4,9 +4,10 @@ import logging
 import os
 import tempfile
 import time
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from valorant_bot import riot, skins
+from valorant_bot import grade, riot, skins
 from valorant_bot.skins import Skin
 from valorant_bot.whatsapp import Wuzapi
 
@@ -18,8 +19,15 @@ PAUSA_ENTRE_ENVIOS = 1.0
 MSG_CATALOGO = "⚠️ Não consegui carregar o catálogo de skins hoje. Tento de novo amanhã."
 
 
+BRASILIA = timezone(timedelta(hours=-3))
+
+
 def _preco(preco: int) -> str:
     return f"{preco:,}".replace(",", ".")
+
+
+def _hoje() -> str:
+    return datetime.now(BRASILIA).strftime("%d/%m")
 
 
 def formatar_legenda(skin: Skin | None, preco: int) -> str:
@@ -56,16 +64,27 @@ def _processar_conta(conta: dict, cat: dict, wpp: Wuzapi, grupo: str) -> None:
     # Persistir o ssid renovado mesmo que o envio falhe depois.
     conta["ssid"] = ssid_atual
     ofertas = skins.parse_loja(storefront)
-    wpp.texto(grupo, f"🛒 Loja do {nome}")
-    time.sleep(PAUSA_ENTRE_ENVIOS)
+    itens = []
+    linhas = [f"🛒 Loja do {nome}"]
     for oferta in ofertas:
         skin = cat.get(oferta.skin_id)
-        legenda = formatar_legenda(skin, oferta.preco)
-        if skin is not None and skin.imagem:
-            wpp.imagem(grupo, skin.imagem, legenda)
-        else:
-            wpp.texto(grupo, legenda)
-        time.sleep(PAUSA_ENTRE_ENVIOS)
+        linhas.append("• " + formatar_legenda(skin, oferta.preco))
+        itens.append(
+            grade.ItemGrade(
+                nome=skin.nome if skin is not None else "Skin nova",
+                preco=f"{_preco(oferta.preco)} VP",
+                imagem=skin.imagem if skin is not None else None,
+            )
+        )
+    legenda = "\n".join(linhas)
+    try:
+        foto = grade.montar_grade(f"Loja do {nome} · {_hoje()}", itens)
+    except Exception as e:
+        log.error("Falha ao montar a grade de %s: %s: %s", nome, type(e).__name__, e)
+        wpp.texto(grupo, legenda)
+    else:
+        wpp.imagem_bytes(grupo, foto, legenda)
+    time.sleep(PAUSA_ENTRE_ENVIOS)
 
 
 def rodar(contas_path: Path, wpp: Wuzapi, grupo: str) -> int:

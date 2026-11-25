@@ -40,7 +40,12 @@ class Wuzapi:
         mime = r.headers.get("Content-Type", "").split(";")[0].strip()
         if not mime.startswith("image/"):
             mime = "image/png"
-        b64 = base64.b64encode(r.content).decode()
+        self.imagem_bytes(destino, r.content, legenda, mime)
+
+    def imagem_bytes(
+        self, destino: str, dados: bytes, legenda: str, mime: str = "image/jpeg"
+    ) -> None:
+        b64 = base64.b64encode(dados).decode()
         self._post(
             "/chat/send/image",
             {"Phone": destino, "Image": f"data:{mime};base64,{b64}", "Caption": legenda},

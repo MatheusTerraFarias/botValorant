@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from valorant_bot import main, riot, skins
+from valorant_bot import grade, main, riot, skins
 from valorant_bot.skins import Oferta, Skin
 
 GRUPO = "grupo@g.us"
@@ -27,6 +27,11 @@ class FakeWpp:
     def imagem(self, destino, url, legenda):
         self.chamadas.append(("imagem", destino, url, legenda))
 
+    def imagem_bytes(self, destino, dados, legenda):
+        self.chamadas.append(("imagem_bytes", destino, dados, legenda))
+        if self.falha_em and self.falha_em in legenda:
+            raise RuntimeError("wuzapi caiu")
+
 
 CAT = {
     "s1": Skin("Vandal Prime", "http://img/1.png"),
@@ -41,8 +46,18 @@ def contas_json(tmp_path, contas):
     return p
 
 
+GRADES = []
+
+
 def setup(monkeypatch, lojas, cat=CAT):
     """lojas: ssid -> (lista de ofertas | Exception, ssid_novo)"""
+    GRADES.clear()
+
+    def fake_grade(titulo, itens):
+        GRADES.append((titulo, itens))
+        return b"JPG"
+
+    monkeypatch.setattr(grade, "montar_grade", fake_grade)
     monkeypatch.setattr(skins, "catalogo", lambda: cat)
 
     def fake_buscar(ssid):
@@ -62,16 +77,24 @@ def test_formatar_legenda():
     assert main.formatar_legenda(None, 1775) == "Skin nova (sem nome ainda) — 1.775 VP"
 
 
-def test_rodar_envia_cabecalho_e_quatro_skins(tmp_path, monkeypatch):
+LEGENDA_B = "🛒 Loja do B\n• Vandal Prime — 875 VP"
+
+
+def test_rodar_envia_uma_grade_por_conta(tmp_path, monkeypatch):
     ofertas = [Oferta("s1", 1775), Oferta("s2", 875), Oferta("s1", 10000), Oferta("s2", 100)]
     setup(monkeypatch, {"a": (ofertas, "a")})
     p = contas_json(tmp_path, [{"nome": "Matheus", "ssid": "a"}])
     wpp = FakeWpp()
     assert main.rodar(p, wpp, GRUPO) == 0
-    assert wpp.chamadas[0] == ("texto", GRUPO, "🛒 Loja do Matheus")
-    assert len(wpp.chamadas) == 5
-    assert wpp.chamadas[1] == ("imagem", GRUPO, "http://img/1.png", "Vandal Prime — 1.775 VP")
-    assert all(c[0] == "imagem" for c in wpp.chamadas[1:])
+    assert wpp.chamadas == [(
+        "imagem_bytes", GRUPO, b"JPG",
+        "🛒 Loja do Matheus\n• Vandal Prime — 1.775 VP\n• Phantom Oni — 875 VP\n"
+        "• Vandal Prime — 10.000 VP\n• Phantom Oni — 100 VP",
+    )]
+    titulo, itens = GRADES[0]
+    assert titulo.startswith("Loja do Matheus · ")
+    assert itens[0] == grade.ItemGrade("Vandal Prime", "1.775 VP", "http://img/1.png")
+    assert len(itens) == 4
 
 
 def test_cookie_expirado_avisa_e_continua_outra_conta(tmp_path, monkeypatch):
@@ -80,7 +103,7 @@ def test_cookie_expirado_avisa_e_continua_outra_conta(tmp_path, monkeypatch):
     wpp = FakeWpp()
     assert main.rodar(p, wpp, GRUPO) == 1
     assert ("texto", GRUPO, "⚠️ O login de A expirou. Faça login em https://auth.riotgames.com e mande o novo cookie ssid.") in wpp.chamadas
-    assert ("texto", GRUPO, "🛒 Loja do B") in wpp.chamadas
+    assert ("imagem_bytes", GRUPO, b"JPG", LEGENDA_B) in wpp.chamadas
 
 
 def test_erro_inesperado_nao_para_outras_contas_e_retorna_1(tmp_path, monkeypatch, caplog):
@@ -88,7 +111,7 @@ def test_erro_inesperado_nao_para_outras_contas_e_retorna_1(tmp_path, monkeypatc
     p = contas_json(tmp_path, [{"nome": "A", "ssid": "a"}, {"nome": "B", "ssid": "b"}])
     wpp = FakeWpp()
     assert main.rodar(p, wpp, GRUPO) == 1
-    assert ("texto", GRUPO, "🛒 Loja do B") in wpp.chamadas
+    assert ("imagem_bytes", GRUPO, b"JPG", LEGENDA_B) in wpp.chamadas
     assert "A" in caplog.text and "ValueError" in caplog.text and "boom" in caplog.text
 
 
@@ -97,16 +120,36 @@ def test_erro_wuzapi_nao_para_outras_contas(tmp_path, monkeypatch):
     p = contas_json(tmp_path, [{"nome": "A", "ssid": "a"}, {"nome": "B", "ssid": "b"}])
     wpp = FakeWpp(falha_em="Loja do A")
     assert main.rodar(p, wpp, GRUPO) == 1
-    assert ("texto", GRUPO, "🛒 Loja do B") in wpp.chamadas
+    assert ("imagem_bytes", GRUPO, b"JPG", LEGENDA_B) in wpp.chamadas
 
 
-def test_skin_desconhecida_vira_texto(tmp_path, monkeypatch):
+def test_skin_desconhecida_entra_na_grade_e_legenda(tmp_path, monkeypatch):
     setup(monkeypatch, {"a": ([Oferta("zzz", 1775), Oferta("s3", 875)], "a")})
     p = contas_json(tmp_path, [{"nome": "A", "ssid": "a"}])
     wpp = FakeWpp()
     assert main.rodar(p, wpp, GRUPO) == 0
-    assert wpp.chamadas[1] == ("texto", GRUPO, "Skin nova (sem nome ainda) — 1.775 VP")
-    assert wpp.chamadas[2] == ("texto", GRUPO, "Sem Imagem — 875 VP")
+    assert wpp.chamadas[0][3] == (
+        "🛒 Loja do A\n• Skin nova (sem nome ainda) — 1.775 VP\n• Sem Imagem — 875 VP"
+    )
+    _, itens = GRADES[0]
+    assert itens == [
+        grade.ItemGrade("Skin nova", "1.775 VP", None),
+        grade.ItemGrade("Sem Imagem", "875 VP", None),
+    ]
+
+
+def test_falha_na_grade_manda_so_texto(tmp_path, monkeypatch, caplog):
+    setup(monkeypatch, {"a": ([Oferta("s1", 875)], "a")})
+
+    def quebra(titulo, itens):
+        raise OSError("fonte")
+
+    monkeypatch.setattr(grade, "montar_grade", quebra)
+    p = contas_json(tmp_path, [{"nome": "B", "ssid": "a"}])
+    wpp = FakeWpp()
+    assert main.rodar(p, wpp, GRUPO) == 0
+    assert wpp.chamadas == [("texto", GRUPO, LEGENDA_B)]
+    assert "OSError" in caplog.text
 
 
 def test_ssid_novo_e_salvo_no_json(tmp_path, monkeypatch):
@@ -146,11 +189,11 @@ def test_main_importavel():
 
 
 def test_pausa_entre_envios(tmp_path, monkeypatch):
-    pausas = []
-    monkeypatch.setattr(main.time, "sleep", pausas.append)
     ofertas = [Oferta("s1", 1775), Oferta("s2", 875)]
     setup(monkeypatch, {"a": (ofertas, "a")})
+    pausas = []
+    monkeypatch.setattr(main.time, "sleep", pausas.append)
     p = contas_json(tmp_path, [{"nome": "Matheus", "ssid": "a"}])
     wpp = FakeWpp()
     assert main.rodar(p, wpp, GRUPO) == 0
-    assert len(pausas) >= len(wpp.chamadas) - 1
+    assert len(pausas) == 1  # uma pausa depois da mensagem de cada conta

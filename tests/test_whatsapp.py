@@ -70,3 +70,18 @@ def test_success_false_com_status_200_levanta():
                   json={"success": False, "error": "boom"}, status=200)
     with pytest.raises(RuntimeError):
         cliente().texto(GRUPO, "ola")
+
+
+@responses.activate
+def test_imagem_bytes_envia_jpeg_base64():
+    import base64 as b64
+    import json as js
+
+    responses.post(BASE + "/chat/send/image", json={"success": True})
+    Wuzapi(BASE, "tok").imagem_bytes("g@g.us", b"\xff\xd8abc", "legenda")
+    corpo = js.loads(responses.calls[0].request.body)
+    assert corpo == {
+        "Phone": "g@g.us",
+        "Image": "data:image/jpeg;base64," + b64.b64encode(b"\xff\xd8abc").decode(),
+        "Caption": "legenda",
+    }
