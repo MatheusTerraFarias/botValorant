@@ -93,27 +93,37 @@ def _selo(draw, x1: int, y0: int, texto: str, fonte) -> None:
     draw.text((sx0 + 12, sy0 + 6), texto, font=fonte, fill=(255, 255, 255))
 
 
-def montar_grade(titulo: str, itens: list[ItemGrade], colunas: int = COLUNAS) -> bytes:
-    """Devolve um JPEG com o titulo no topo e os itens em grade de `colunas` colunas."""
-    tile_w = LARGURA // colunas
+@dataclass
+class Secao:
+    titulo: str
+    itens: list[ItemGrade]
+    colunas: int = COLUNAS
+
+
+def _linhas(secao: Secao) -> int:
+    return max(1, (len(secao.itens) + secao.colunas - 1) // secao.colunas)
+
+
+def _desenhar_secao(img: Image.Image, draw, x: int, y: int, largura: int, secao: Secao, extra: int = 0) -> None:
+    """Desenha titulo e tiles de uma secao no retangulo que comeca em (x, y) com `largura`.
+
+    `extra` aumenta as fontes de nome/preco (versao larga do painel)."""
+    colunas = secao.colunas
+    tile_w = largura // colunas
     compacto = colunas > 2
-    linhas = max(1, (len(itens) + colunas - 1) // colunas)
-    altura = ALTURA_TITULO + linhas * TILE_H
-    img = Image.new("RGB", (LARGURA, altura), FUNDO)
-    draw = ImageDraw.Draw(img)
 
     f_titulo = _fonte(48)
-    f_nome = _fonte(26 if compacto else 32)
-    f_preco = _fonte(32 if compacto else 38)
+    f_nome = _fonte((26 if compacto else 32) + extra)
+    f_preco = _fonte((32 if compacto else 38) + extra)
     f_antigo = _fonte(24)
     f_selo = _fonte(24)
 
-    titulo = _ajustar_texto(draw, titulo.upper(), f_titulo, LARGURA - 2 * MARGEM)
-    _centralizar(draw, LARGURA // 2, 30, titulo, f_titulo, VERMELHO)
+    titulo = _ajustar_texto(draw, secao.titulo.upper(), f_titulo, largura - 2 * MARGEM)
+    _centralizar(draw, x + largura // 2, y + 30, titulo, f_titulo, VERMELHO)
 
-    for i, item in enumerate(itens):
-        x0 = (i % colunas) * tile_w + MARGEM
-        y0 = ALTURA_TITULO + (i // colunas) * TILE_H + MARGEM
+    for i, item in enumerate(secao.itens):
+        x0 = x + (i % colunas) * tile_w + MARGEM
+        y0 = y + ALTURA_TITULO + (i // colunas) * TILE_H + MARGEM
         x1 = x0 + tile_w - 2 * MARGEM
         y1 = y0 + TILE_H - 2 * MARGEM
         draw.rounded_rectangle((x0, y0, x1, y1), radius=18, fill=TILE)
@@ -135,6 +145,31 @@ def montar_grade(titulo: str, itens: list[ItemGrade], colunas: int = COLUNAS) ->
         if item.selo:
             _selo(draw, x1, y0, item.selo, f_selo)
 
+
+def _jpeg(img: Image.Image) -> bytes:
     saida = io.BytesIO()
     img.save(saida, format="JPEG", quality=90)
     return saida.getvalue()
+
+
+def montar_grade(titulo: str, itens: list[ItemGrade], colunas: int = COLUNAS) -> bytes:
+    """Devolve um JPEG com o titulo no topo e os itens em grade de `colunas` colunas."""
+    return montar_painel([Secao(titulo, itens, colunas)], None)
+
+
+def montar_painel(cima: list[Secao], baixo: Secao | None = None) -> bytes:
+    """Um JPEG com 1 ou 2 secoes lado a lado (cada uma numa coluna de LARGURA) e,
+    opcionalmente, uma secao embaixo ocupando a largura toda."""
+    if not 1 <= len(cima) <= 2:
+        raise ValueError("o painel aceita 1 ou 2 secoes em cima")
+    largura = LARGURA * len(cima)
+    extra = 4 if len(cima) == 2 else 0
+    altura_cima = ALTURA_TITULO + max(_linhas(s) for s in cima) * TILE_H
+    altura = altura_cima + (ALTURA_TITULO + _linhas(baixo) * TILE_H if baixo else 0)
+    img = Image.new("RGB", (largura, altura), FUNDO)
+    draw = ImageDraw.Draw(img)
+    for i, secao in enumerate(cima):
+        _desenhar_secao(img, draw, i * LARGURA, 0, LARGURA, secao, extra)
+    if baixo is not None:
+        _desenhar_secao(img, draw, 0, altura_cima, largura, baixo, extra)
+    return _jpeg(img)

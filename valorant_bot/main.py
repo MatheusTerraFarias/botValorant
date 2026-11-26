@@ -41,13 +41,13 @@ def formatar_legenda_mercado(skin: Skin | None, oferta: skins.OfertaNoturna) -> 
     )
 
 
-def _enviar_mercado(conta: dict, storefront: dict, cat: dict, wpp: Wuzapi, grupo: str) -> None:
-    """Segunda imagem (3x2) com o Mercado noturno, se ativo. Falhas de leitura/montagem nao propagam."""
+def _secao_mercado(conta: dict, storefront: dict, cat: dict) -> tuple[grade.Secao, str] | None:
+    """Secao (3 colunas) e bloco de legenda do Mercado noturno, se ativo. Falhas de leitura nao propagam."""
     nome = conta["nome"]
     try:
         mercado = skins.parse_mercado(storefront)
         if mercado is None:
-            return
+            return None
         ofertas, restante = mercado
         ate = (datetime.now(BRASILIA) + timedelta(seconds=restante)).strftime("%d/%m")
         linhas = [f"🌙 Mercado noturno de {nome} (até {ate})"]
@@ -64,27 +64,19 @@ def _enviar_mercado(conta: dict, storefront: dict, cat: dict, wpp: Wuzapi, grupo
                     selo=f"-{oferta.desconto}%",
                 )
             )
-        legenda = "\n".join(linhas)
+        secao = grade.Secao(f"Mercado noturno · {nome} · até {ate}", itens, colunas=3)
+        return secao, "\n".join(linhas)
     except Exception as e:
         log.error("Falha ao ler o mercado noturno de %s: %s: %s", nome, type(e).__name__, e)
-        return
-    try:
-        foto = grade.montar_grade(f"Mercado noturno · {nome} · até {ate}", itens, colunas=3)
-    except Exception as e:
-        log.error("Falha ao montar a grade do mercado de %s: %s: %s", nome, type(e).__name__, e)
-        wpp.texto(grupo, legenda)
-    else:
-        wpp.imagem_bytes(grupo, foto, legenda)
-    time.sleep(PAUSA_ENTRE_ENVIOS)
+        return None
 
 
-def _enviar_acessorios(
-    conta: dict, storefront: dict, cat_ac: dict | None, wpp: Wuzapi, grupo: str, forcar: bool
-) -> str | None:
-    """Terceira imagem (2x2) com a loja de acessorios, so se mudou (ou se forcar).
+def _secao_acessorios(
+    conta: dict, storefront: dict, cat_ac: dict | None, forcar: bool
+) -> tuple[grade.Secao, str, str] | None:
+    """Secao (2x2), bloco de legenda e assinatura da loja de acessorios, so se mudou (ou se forcar).
 
-    Devolve a assinatura enviada, ou None se nada foi enviado. Falhas de leitura/montagem nao propagam.
-    """
+    Falhas de leitura nao propagam."""
     if cat_ac is None:
         return None
     nome = conta["nome"]
@@ -113,25 +105,17 @@ def _enviar_acessorios(
                     selo=tipo,
                 )
             )
-        legenda = "\n".join(linhas)
+        secao = grade.Secao(f"Acessórios · {nome} · até {ate}", itens)
+        return secao, "\n".join(linhas), assinatura
     except Exception as e:
         log.error("Falha ao ler os acessórios de %s: %s: %s", nome, type(e).__name__, e)
         return None
-    try:
-        foto = grade.montar_grade(f"Acessórios · {nome} · até {ate}", itens)
-    except Exception as e:
-        log.error("Falha ao montar a grade de acessórios de %s: %s: %s", nome, type(e).__name__, e)
-        wpp.texto(grupo, legenda)
-    else:
-        wpp.imagem_bytes(grupo, foto, legenda)
-    time.sleep(PAUSA_ENTRE_ENVIOS)
-    return assinatura
 
 
 def _processar_conta(
     conta: dict, cat: dict, cat_ac: dict | None, wpp: Wuzapi, grupo: str, forcar_acessorios: bool = False
 ) -> str | None:
-    """Envia as lojas da conta; devolve a assinatura dos acessorios se eles foram enviados."""
+    """Envia UMA mensagem da conta (imagem unica + legenda); devolve a assinatura dos acessorios se incluidos."""
     nome = conta["nome"]
     try:
         storefront, ssid_atual = riot.buscar_loja(conta["ssid"])
@@ -156,17 +140,32 @@ def _processar_conta(
                 imagem=skin.imagem if skin is not None else None,
             )
         )
-    legenda = "\n".join(linhas)
+    blocos = ["\n".join(linhas)]
+    cima = [grade.Secao(f"Loja do {nome} · {_hoje()}", itens)]
+    baixo = None
+    assinatura = None
+
+    acessorios = _secao_acessorios(conta, storefront, cat_ac, forcar_acessorios)
+    if acessorios is not None:
+        secao, bloco, assinatura = acessorios
+        cima.append(secao)
+        blocos.append(bloco)
+    mercado = _secao_mercado(conta, storefront, cat)
+    if mercado is not None:
+        baixo, bloco = mercado
+        baixo.colunas = 6 if len(cima) == 2 else 3
+        blocos.append(bloco)
+
+    legenda = "\n\n".join(blocos)
     try:
-        foto = grade.montar_grade(f"Loja do {nome} · {_hoje()}", itens)
+        foto = grade.montar_painel(cima, baixo)
     except Exception as e:
-        log.error("Falha ao montar a grade de %s: %s: %s", nome, type(e).__name__, e)
+        log.error("Falha ao montar a imagem de %s: %s: %s", nome, type(e).__name__, e)
         wpp.texto(grupo, legenda)
     else:
         wpp.imagem_bytes(grupo, foto, legenda)
     time.sleep(PAUSA_ENTRE_ENVIOS)
-    _enviar_mercado(conta, storefront, cat, wpp, grupo)
-    return _enviar_acessorios(conta, storefront, cat_ac, wpp, grupo, forcar_acessorios)
+    return assinatura
 
 
 def _avisar(wpp: Wuzapi, grupo: str, msg: str) -> None:

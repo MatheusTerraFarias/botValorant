@@ -84,11 +84,11 @@ def setup(monkeypatch, lojas, cat=CAT, mercados=None, acessorios=None, cat_ac=CA
     acessorios = acessorios or {}
     GRADES.clear()
 
-    def fake_grade(titulo, itens, colunas=2):
-        GRADES.append((titulo, itens) if colunas == 2 else (titulo, itens, colunas))
+    def fake_painel(cima, baixo=None):
+        GRADES.append((list(cima), baixo))
         return b"JPG"
 
-    monkeypatch.setattr(grade, "montar_grade", fake_grade)
+    monkeypatch.setattr(grade, "montar_painel", fake_painel)
     monkeypatch.setattr(skins, "catalogo", lambda: cat)
 
     def fake_buscar(ssid):
@@ -142,10 +142,12 @@ def test_rodar_envia_uma_grade_por_conta(monkeypatch):
         "🛒 Loja do Matheus\n• Vandal Prime — 1.775 VP\n• Phantom Oni — 875 VP\n"
         "• Vandal Prime — 10.000 VP\n• Phantom Oni — 100 VP",
     )]
-    titulo, itens = GRADES[0]
-    assert titulo.startswith("Loja do Matheus · ")
-    assert itens[0] == grade.ItemGrade("Vandal Prime", "1.775 VP", "http://img/1.png")
-    assert len(itens) == 4
+    (cima, baixo), = GRADES
+    assert baixo is None and len(cima) == 1
+    assert cima[0].titulo.startswith("Loja do Matheus · ")
+    assert cima[0].colunas == 2
+    assert cima[0].itens[0] == grade.ItemGrade("Vandal Prime", "1.775 VP", "http://img/1.png")
+    assert len(cima[0].itens) == 4
 
 
 def test_cookie_expirado_avisa_e_continua_outra_conta(monkeypatch):
@@ -183,8 +185,7 @@ def test_skin_desconhecida_entra_na_grade_e_legenda(monkeypatch):
     assert wpp.chamadas[0][3] == (
         "🛒 Loja do A\n• Skin nova (sem nome ainda) — 1.775 VP\n• Sem Imagem — 875 VP"
     )
-    _, itens = GRADES[0]
-    assert itens == [
+    assert GRADES[0][0][0].itens == [
         grade.ItemGrade("Skin nova", "1.775 VP", None),
         grade.ItemGrade("Sem Imagem", "875 VP", None),
     ]
@@ -193,10 +194,10 @@ def test_skin_desconhecida_entra_na_grade_e_legenda(monkeypatch):
 def test_falha_na_grade_manda_so_texto(monkeypatch, caplog):
     setup(monkeypatch, {"a": ([Oferta("s1", 875)], "a")})
 
-    def quebra(titulo, itens):
+    def quebra(cima, baixo=None):
         raise OSError("fonte")
 
-    monkeypatch.setattr(grade, "montar_grade", quebra)
+    monkeypatch.setattr(grade, "montar_painel", quebra)
     repo = FakeRepo([{"nome": "B", "ssid": "a"}])
     wpp = FakeWpp()
     assert main.rodar(repo, wpp, GRUPO) == 0
@@ -230,16 +231,17 @@ def test_pausa_entre_envios(monkeypatch):
     repo = FakeRepo([{"nome": "Matheus", "ssid": "a"}])
     wpp = FakeWpp()
     assert main.rodar(repo, wpp, GRUPO) == 0
-    assert len(pausas) == 1  # uma pausa depois da mensagem de cada conta
+    assert len(pausas) == 1  # uma pausa por conta
 
 
-def test_pausa_extra_com_mercado(monkeypatch):
+def test_uma_pausa_por_conta_mesmo_com_mercado_e_acessorios(monkeypatch):
     setup(monkeypatch, {"a": ([Oferta("s1", 875)], "a")},
-          mercados={"a": ([OfertaNoturna("s1", 1154, 1775, 35)], 3600)})
+          mercados={"a": ([OfertaNoturna("s1", 1154, 1775, 35)], 3600)},
+          acessorios={"a": (OFERTAS_AC, 3600)})
     pausas = []
     monkeypatch.setattr(main.time, "sleep", pausas.append)
     assert main.rodar(FakeRepo([{"nome": "A", "ssid": "a"}]), FakeWpp(), GRUPO) == 0
-    assert len(pausas) == 2
+    assert len(pausas) == 1
 
 
 def test_sucesso_grava_status_ok_e_ssid(monkeypatch):
@@ -355,23 +357,23 @@ def test_formatar_legenda_mercado():
     )
 
 
-def test_mercado_ativo_envia_segunda_imagem(monkeypatch):
+def test_mercado_ativo_vai_na_mesma_imagem_e_legenda(monkeypatch):
     setup(monkeypatch, {"a": ([Oferta("s1", 875)], "a")}, mercados={"a": (MERCADO, 172800)})
     wpp = FakeWpp()
     assert main.rodar(FakeRepo([{"nome": "A", "ssid": "a"}]), wpp, GRUPO) == 0
     ate = _ate(172800)
-    assert len(wpp.chamadas) == 2
-    assert wpp.chamadas[0] == ("imagem_bytes", GRUPO, b"JPG", LEGENDA_A)
-    assert wpp.chamadas[1] == (
+    assert wpp.chamadas == [(
         "imagem_bytes", GRUPO, b"JPG",
+        LEGENDA_A + "\n\n"
         f"🌙 Mercado noturno de A (até {ate})\n"
         "• Vandal Prime — 1.775 → 1.154 VP (-35%)\n"
         "• Skin nova (sem nome ainda) — 1.000 → 600 VP (-40%)",
-    )
-    titulo, itens, colunas = GRADES[1]
-    assert titulo == f"Mercado noturno · A · até {ate}"
-    assert colunas == 3
-    assert itens == [
+    )]
+    (cima, baixo), = GRADES
+    assert len(cima) == 1
+    assert baixo.titulo == f"Mercado noturno · A · até {ate}"
+    assert baixo.colunas == 3
+    assert baixo.itens == [
         grade.ItemGrade("Vandal Prime", "1.154 VP", "http://img/1.png", "1.775 VP", "-35%"),
         grade.ItemGrade("Skin nova", "600 VP", None, "1.000 VP", "-40%"),
     ]
@@ -382,35 +384,21 @@ def test_sem_mercado_envia_uma_imagem(monkeypatch):
     wpp = FakeWpp()
     assert main.rodar(FakeRepo([{"nome": "A", "ssid": "a"}]), wpp, GRUPO) == 0
     assert len(wpp.chamadas) == 1
+    assert GRADES[0][1] is None
 
 
-def test_erro_no_mercado_nao_marca_conta_erro(monkeypatch, caplog):
+def test_erro_no_mercado_omite_secao_e_nao_marca_conta_erro(monkeypatch, caplog):
     setup(monkeypatch, {"a": ([Oferta("s1", 875)], "a")}, mercados={"a": KeyError("BonusStoreOffers")})
     repo = FakeRepo([{"nome": "A", "ssid": "a"}])
     wpp = FakeWpp()
     assert main.rodar(repo, wpp, GRUPO) == 0
-    assert len(wpp.chamadas) == 1
+    assert wpp.chamadas == [("imagem_bytes", GRUPO, b"JPG", LEGENDA_A)]
+    assert GRADES[0][1] is None
     assert repo.atualizacoes[0][1]["status"] == "ok"
     assert "KeyError" in caplog.text
 
 
-def test_falha_na_grade_do_mercado_manda_legenda_em_texto(monkeypatch, caplog):
-    setup(monkeypatch, {"a": ([Oferta("s1", 875)], "a")}, mercados={"a": (MERCADO, 3600)})
-
-    def quebra(titulo, itens, colunas=2):
-        if colunas == 3:
-            raise OSError("fonte")
-        return b"JPG"
-
-    monkeypatch.setattr(grade, "montar_grade", quebra)
-    repo = FakeRepo([{"nome": "A", "ssid": "a"}])
-    wpp = FakeWpp()
-    assert main.rodar(repo, wpp, GRUPO) == 0
-    assert wpp.chamadas[1][0] == "texto" and wpp.chamadas[1][2].startswith("🌙 Mercado noturno de A")
-    assert "OSError" in caplog.text
-
-
-def test_wuzapi_falha_no_mercado_marca_erro(monkeypatch):
+def test_wuzapi_falha_com_mercado_marca_erro(monkeypatch):
     setup(monkeypatch, {"a": ([Oferta("s1", 875)], "a")}, mercados={"a": (MERCADO, 3600)})
     repo = FakeRepo([{"nome": "A", "ssid": "a"}])
     assert main.rodar(repo, FakeWpp(falha_em="Mercado noturno"), GRUPO) == 1
@@ -430,23 +418,26 @@ def _setup_ac(monkeypatch, **kw):
     setup(monkeypatch, {"a": ([Oferta("s1", 875)], "a")}, acessorios={"a": (OFERTAS_AC, 604800)}, **kw)
 
 
-def test_acessorios_primeira_vez_envia_e_grava_assinatura(monkeypatch):
+def test_acessorios_primeira_vez_vao_ao_lado_da_loja_e_gravam_assinatura(monkeypatch):
     _setup_ac(monkeypatch)
     repo = FakeRepo([{"nome": "A", "ssid": "a"}])
     wpp = FakeWpp()
     assert main.rodar(repo, wpp, GRUPO) == 0
     ate = _ate(604800)
-    assert len(wpp.chamadas) == 2
-    assert wpp.chamadas[1] == (
+    assert wpp.chamadas == [(
         "imagem_bytes", GRUPO, b"JPG",
+        LEGENDA_A + "\n\n"
         f"🎁 Loja de acessórios de A (até {ate}) — preços em Créditos do Reino\n"
         "• Spray — Spray Fogo — 2.000 CR\n"
         "• Chaveiro — Chaveiro Lua — 4.000 CR\n"
         "• Título — Mestre — 6.500 CR\n"
         "• Item — Item novo — 1.000 CR",
-    )
-    titulo, itens = GRADES[1]
-    assert titulo == f"Acessórios · A · até {ate}"
+    )]
+    (cima, baixo), = GRADES
+    assert baixo is None and len(cima) == 2
+    assert cima[1].titulo == f"Acessórios · A · até {ate}"
+    assert cima[1].colunas == 2
+    itens = cima[1].itens
     assert itens[1] == grade.ItemGrade("Chaveiro Lua", "4.000 CR", "http://img/b1.png", selo="Chaveiro")
     assert itens[2] == grade.ItemGrade("Mestre", "6.500 CR", None, selo="Título")
     assert itens[3] == grade.ItemGrade("Item novo", "1.000 CR", None, selo="Item")
@@ -467,7 +458,7 @@ def test_acessorios_mudaram_reenvia(monkeypatch):
     repo = FakeRepo([{"nome": "A", "ssid": "a", "acessorios_enviados": "x,y"}])
     wpp = FakeWpp()
     assert main.rodar(repo, wpp, GRUPO) == 0
-    assert len(wpp.chamadas) == 2
+    assert len(wpp.chamadas) == 1 and "🎁" in wpp.chamadas[0][3]
     assert repo.atualizacoes[0][1]["acessorios_enviados"] == ASSINATURA
 
 
@@ -476,17 +467,22 @@ def test_acessorios_iguais_reenvia_com_forcar(monkeypatch):
     repo = FakeRepo([{"nome": "A", "ssid": "a", "acessorios_enviados": ASSINATURA}])
     wpp = FakeWpp()
     assert main.rodar(repo, wpp, GRUPO, forcar_acessorios=True) == 0
-    assert len(wpp.chamadas) == 2
+    assert len(wpp.chamadas) == 1 and "🎁" in wpp.chamadas[0][3]
     assert repo.atualizacoes[0][1]["acessorios_enviados"] == ASSINATURA
 
 
-def test_acessorios_vem_depois_do_mercado(monkeypatch):
+def test_tudo_numa_imagem_legenda_loja_acessorios_mercado(monkeypatch):
     setup(monkeypatch, {"a": ([Oferta("s1", 875)], "a")}, mercados={"a": (MERCADO, 3600)},
           acessorios={"a": (OFERTAS_AC, 3600)})
     wpp = FakeWpp()
     assert main.rodar(FakeRepo([{"nome": "A", "ssid": "a"}]), wpp, GRUPO) == 0
-    legendas = [c[3] for c in wpp.chamadas]
-    assert legendas[0].startswith("🛒") and legendas[1].startswith("🌙") and legendas[2].startswith("🎁")
+    assert len(wpp.chamadas) == 1
+    blocos = wpp.chamadas[0][3].split("\n\n")
+    assert len(blocos) == 3
+    assert blocos[0] == LEGENDA_A
+    assert blocos[1].startswith("🎁") and blocos[2].startswith("🌙")
+    (cima, baixo), = GRADES
+    assert len(cima) == 2 and baixo.colunas == 6
 
 
 def test_sem_loja_de_acessorios_nada_e_coluna_intacta(monkeypatch):
@@ -521,24 +517,25 @@ def test_erro_ao_ler_acessorios_nao_marca_erro(monkeypatch, caplog):
     assert "KeyError" in caplog.text
 
 
-def test_falha_na_grade_de_acessorios_manda_texto_e_grava(monkeypatch, caplog):
-    _setup_ac(monkeypatch)
+def test_falha_ao_montar_painel_manda_legenda_completa_e_grava_assinatura(monkeypatch, caplog):
+    setup(monkeypatch, {"a": ([Oferta("s1", 875)], "a")}, mercados={"a": (MERCADO, 3600)},
+          acessorios={"a": (OFERTAS_AC, 3600)})
 
-    def quebra(titulo, itens, colunas=2):
-        if titulo.startswith("Acessórios"):
-            raise OSError("fonte")
-        return b"JPG"
+    def quebra(cima, baixo=None):
+        raise OSError("fonte")
 
-    monkeypatch.setattr(grade, "montar_grade", quebra)
+    monkeypatch.setattr(grade, "montar_painel", quebra)
     repo = FakeRepo([{"nome": "A", "ssid": "a"}])
     wpp = FakeWpp()
     assert main.rodar(repo, wpp, GRUPO) == 0
-    assert wpp.chamadas[1][0] == "texto" and wpp.chamadas[1][2].startswith("🎁 Loja de acessórios de A")
+    (tipo, _, legenda), = wpp.chamadas
+    assert tipo == "texto"
+    assert legenda.startswith(LEGENDA_A) and "🎁" in legenda and "🌙" in legenda
     assert repo.atualizacoes[0][1]["acessorios_enviados"] == ASSINATURA
     assert "OSError" in caplog.text
 
 
-def test_wuzapi_falha_nos_acessorios_marca_erro_sem_gravar_assinatura(monkeypatch):
+def test_wuzapi_falha_com_acessorios_marca_erro_sem_gravar_assinatura(monkeypatch):
     _setup_ac(monkeypatch)
     repo = FakeRepo([{"nome": "A", "ssid": "a"}])
     assert main.rodar(repo, FakeWpp(falha_em="Loja de acessórios"), GRUPO) == 1
