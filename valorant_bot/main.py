@@ -103,6 +103,7 @@ def _secao_acessorios(
                     preco=preco,
                     imagem=item.imagem if item is not None else None,
                     selo=tipo,
+                    imagem_vertical=item.imagem_vertical if item is not None else None,
                 )
             )
         secao = grade.Secao(f"Acessórios · {nome} · até {ate}", itens)

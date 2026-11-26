@@ -101,3 +101,34 @@ def test_painel_completo_mercado_6x1_embaixo():
 def test_painel_secao_curta_em_cima_nao_quebra():
     dados = grade.montar_painel([_secao("Loja", 4), _secao("Acessorios", 1)], None)
     assert _tamanho(dados) == (2 * grade.LARGURA, grade.ALTURA_TITULO + 2 * grade.TILE_H)
+
+
+def _png_cor(w, h, cor):
+    buf = io.BytesIO()
+    Image.new("RGBA", (w, h), cor).save(buf, format="PNG")
+    return buf.getvalue()
+
+
+@responses.activate
+def test_card_mostra_arte_em_pe_e_deitada_lado_a_lado():
+    responses.get("http://img/deitado.png", body=_png_cor(452, 128, (0, 0, 255, 255)), content_type="image/png")
+    responses.get("http://img/empe.png", body=_png_cor(268, 640, (0, 255, 0, 255)), content_type="image/png")
+    item = grade.ItemGrade("Card X", "4.500 CR", "http://img/deitado.png", selo="Card",
+                           imagem_vertical="http://img/empe.png")
+    img = Image.open(io.BytesIO(grade.montar_grade("Acessórios", [item])))
+    meio_y = grade.ALTURA_TITULO + grade.MARGEM + 30 + 110
+    linha = [img.getpixel((x, meio_y)) for x in range(grade.MARGEM, grade.TILE_W - grade.MARGEM)]
+    xs_verde = [i for i, (r, g, b) in enumerate(linha) if g > 200 and r < 80 and b < 80]
+    xs_azul = [i for i, (r, g, b) in enumerate(linha) if b > 200 and r < 80 and g < 80]
+    assert xs_verde and xs_azul
+    assert max(xs_verde) < min(xs_azul)  # em pe a esquerda, deitado a direita
+
+
+@responses.activate
+def test_card_sem_banner_deitado_mostra_so_em_pe():
+    responses.get("http://img/empe.png", body=_png_cor(268, 640, (0, 255, 0, 255)), content_type="image/png")
+    item = grade.ItemGrade("Card Y", "4.500 CR", None, imagem_vertical="http://img/empe.png")
+    img = Image.open(io.BytesIO(grade.montar_grade("Acessórios", [item])))
+    meio_y = grade.ALTURA_TITULO + grade.MARGEM + 30 + 110
+    r, g, b = img.getpixel((grade.TILE_W // 2, meio_y))
+    assert g > 200 and r < 80

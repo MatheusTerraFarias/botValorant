@@ -139,7 +139,7 @@ def test_catalogo_acessorios_indexa_os_quatro_tipos():
                                   "fullTransparentIcon": None}]})
     responses.add(responses.GET, base + "playercards?language=pt-BR",
                   json={"data": [{"uuid": "CC", "displayName": "Card", "displayIcon": "http://i/c",
-                                  "wideArt": "http://i/cw"}]})
+                                  "wideArt": "http://i/cw", "largeArt": "http://i/cl"}]})
     responses.add(responses.GET, base + "playertitles?language=pt-BR",
                   json={"data": [{"uuid": "DD", "displayName": "Tit", "titleText": "Titulo Texto"},
                                  {"uuid": "DE", "displayName": "Tit2", "titleText": None}]})
@@ -147,7 +147,7 @@ def test_catalogo_acessorios_indexa_os_quatro_tipos():
     assert cat["aa"] == Acessorio("Chav", "http://i/b", "Chaveiro")
     assert cat["bb"] == Acessorio("Spr", "http://i/sf", "Spray")
     assert cat["bc"].imagem == "http://i/s2"
-    assert cat["cc"] == Acessorio("Card", "http://i/cw", "Card")
+    assert cat["cc"] == Acessorio("Card", "http://i/cw", "Card", "http://i/cl")
     assert cat["dd"] == Acessorio("Titulo Texto", None, "Título")
     assert cat["de"].nome == "Tit2"
     assert TIPOS[T_TITULO] == "Título"

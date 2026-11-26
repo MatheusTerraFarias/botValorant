@@ -81,6 +81,7 @@ class Acessorio:
     nome: str
     imagem: str | None
     tipo: str
+    imagem_vertical: str | None = None
 
 
 def parse_acessorios(storefront: dict) -> tuple[list[OfertaAcessorio], int] | None:
@@ -126,6 +127,7 @@ def catalogo_acessorios() -> dict[str, Acessorio]:
             i["displayName"],
             i.get("wideArt") or i.get("displayIcon"),
             TIPOS["3f296c07-64c3-494c-923b-fe692a4fa1bd"],
+            i.get("largeArt"),
         )
     for i in _dados("playertitles"):
         cat[i["uuid"].lower()] = Acessorio(

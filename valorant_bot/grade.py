@@ -15,6 +15,7 @@ ALTURA_TITULO = 110
 TILE_W = 600
 TILE_H = 420
 MARGEM = 16
+GAP_CARD = 16
 COLUNAS = 2
 
 FUNDO = (15, 25, 35)
@@ -36,6 +37,7 @@ class ItemGrade:
     imagem: str | None
     preco_antigo: str | None = None
     selo: str | None = None
+    imagem_vertical: str | None = None  # card: arte em pe ao lado do banner deitado
 
 
 def _fonte(tamanho: int) -> ImageFont.ImageFont:
@@ -129,9 +131,23 @@ def _desenhar_secao(img: Image.Image, draw, x: int, y: int, largura: int, secao:
         draw.rounded_rectangle((x0, y0, x1, y1), radius=18, fill=TILE)
         cx = (x0 + x1) // 2
 
+        caixa_w = x1 - x0 - (40 if compacto else 60)
         foto = _baixar(item.imagem)
-        if foto is not None:
-            foto.thumbnail((x1 - x0 - (40 if compacto else 60), 220))
+        vertical = _baixar(item.imagem_vertical) if item.imagem_vertical else None
+        if vertical is not None:
+            # Card: arte em pe a esquerda, banner deitado a direita, centralizados juntos.
+            vertical.thumbnail((caixa_w // 3, 220))
+            fotos = [vertical]
+            if foto is not None:
+                foto.thumbnail((caixa_w - vertical.width - GAP_CARD, 220))
+                fotos.append(foto)
+            total = sum(f.width for f in fotos) + GAP_CARD * (len(fotos) - 1)
+            px = cx - total // 2
+            for f in fotos:
+                img.paste(f, (px, y0 + 30 + (220 - f.height) // 2), f)
+                px += f.width + GAP_CARD
+        elif foto is not None:
+            foto.thumbnail((caixa_w, 220))
             px = cx - foto.width // 2
             py = y0 + 30 + (220 - foto.height) // 2
             img.paste(foto, (px, py), foto)
