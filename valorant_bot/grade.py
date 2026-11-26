@@ -35,7 +35,7 @@ class ItemGrade:
     preco: str
     imagem: str | None
     preco_antigo: str | None = None
-    desconto: str | None = None
+    selo: str | None = None
 
 
 def _fonte(tamanho: int) -> ImageFont.ImageFont:
@@ -132,8 +132,8 @@ def montar_grade(titulo: str, itens: list[ItemGrade], colunas: int = COLUNAS) ->
             _preco_com_desconto(draw, cx, y0 + 318, item, f_preco, f_antigo)
         else:
             _centralizar(draw, cx, y0 + 320, item.preco, f_preco, VERMELHO)
-        if item.desconto:
-            _selo(draw, x1, y0, item.desconto, f_selo)
+        if item.selo:
+            _selo(draw, x1, y0, item.selo, f_selo)
 
     saida = io.BytesIO()
     img.save(saida, format="JPEG", quality=90)

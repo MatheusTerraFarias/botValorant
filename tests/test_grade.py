@@ -53,3 +53,9 @@ def test_item_com_preco_antigo_e_desconto_sem_foto_nao_quebra():
     itens = [grade.ItemGrade("Skin nova", "1.154 VP", None, "1.775 VP", "-35%")]
     img = Image.open(io.BytesIO(grade.montar_grade("T", itens, colunas=3)))
     assert img.size == (grade.LARGURA, grade.ALTURA_TITULO + grade.TILE_H)
+
+
+def test_item_com_selo_sem_preco_antigo_renderiza():
+    itens = [grade.ItemGrade("Spray", "1.000 KC", None, selo="Spray")]
+    img = Image.open(io.BytesIO(grade.montar_grade("T", itens)))
+    assert img.size == (grade.LARGURA, grade.ALTURA_TITULO + grade.TILE_H)

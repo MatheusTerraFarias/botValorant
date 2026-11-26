@@ -61,7 +61,7 @@ def _enviar_mercado(conta: dict, storefront: dict, cat: dict, wpp: Wuzapi, grupo
                     preco=f"{_preco(oferta.preco)} VP",
                     imagem=skin.imagem if skin is not None else None,
                     preco_antigo=f"{_preco(oferta.preco_original)} VP",
-                    desconto=f"-{oferta.desconto}%",
+                    selo=f"-{oferta.desconto}%",
                 )
             )
         legenda = "\n".join(linhas)
