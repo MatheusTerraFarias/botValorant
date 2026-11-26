@@ -1,6 +1,6 @@
 # Bot da Loja do Valorant
 
-Todo dia às 21:05 (Brasília) manda no grupo do WhatsApp uma imagem por conta com as 4 skins da loja diária (grade 2x2), com a lista em texto na legenda.
+Todo dia às 21:05 (Brasília) manda no grupo do WhatsApp uma imagem por conta com as 4 skins da loja diária (grade 2x2), com a lista em texto na legenda. A loja semanal de acessórios (em Créditos do Reino) também vai numa imagem, só quando muda; o botão "Enviar loja agora" do painel manda sempre.
 
 ## Como pegar o cookie `ssid` (cada pessoa faz na própria conta)
 

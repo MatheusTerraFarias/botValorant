@@ -136,3 +136,18 @@ def test_processar_tolera_falha_do_supabase(onde, caplog):
     assert len(caplog.records) == 1
     assert caplog.records[0].levelname == "WARNING"
     assert "ConnectionError" in caplog.text and "segredo" not in caplog.text
+
+
+def test_main_roda_forcando_acessorios(monkeypatch):
+    from types import SimpleNamespace
+
+    from valorant_bot import pedidos
+
+    cfg = SimpleNamespace(sb_url=URL, sb_key=KEY, repo="repo", wpp="wpp", grupo="g")
+    chamadas = []
+    monkeypatch.setattr(pedidos, "configurar_logging", lambda: None)
+    monkeypatch.setattr(pedidos, "carregar", lambda: cfg)
+    monkeypatch.setattr(pedidos, "rodar", lambda *a, **kw: chamadas.append((a, kw)) or 0)
+    monkeypatch.setattr(pedidos, "processar", lambda repo, executar: executar())
+    assert pedidos.main() == 0
+    assert chamadas == [(("repo", "wpp", "g"), {"forcar_acessorios": True})]

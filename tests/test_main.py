@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from valorant_bot import grade, main, migrar, riot, skins
-from valorant_bot.skins import Oferta, OfertaNoturna, Skin
+from valorant_bot.skins import Acessorio, Oferta, OfertaAcessorio, OfertaNoturna, Skin
 
 GRUPO = "grupo@g.us"
 MSG_CATALOGO = "⚠️ Não consegui carregar o catálogo de skins hoje. Tento de novo amanhã."
@@ -66,10 +66,22 @@ class FakeRepo:
 GRADES = []
 
 
-def setup(monkeypatch, lojas, cat=CAT, mercados=None):
+CAT_AC = {
+    "b1": Acessorio("Chaveiro Lua", "http://img/b1.png", "Chaveiro"),
+    "b2": Acessorio("Spray Fogo", "http://img/b2.png", "Spray"),
+    "b3": Acessorio("Mestre", None, "Título"),
+}
+TIPO_CHAVEIRO = "dd3bf334-87f3-40bd-b043-682a57a8dc3a"
+TIPO_DESCONHECIDO = "00000000-0000-0000-0000-000000000000"
+
+
+def setup(monkeypatch, lojas, cat=CAT, mercados=None, acessorios=None, cat_ac=CAT_AC):
     """lojas: ssid -> (lista de ofertas | Exception, ssid_novo)
-    mercados: ssid -> (lista, segundos) | Exception (sem a chave = sem mercado)"""
+    mercados: ssid -> (lista, segundos) | Exception (sem a chave = sem mercado)
+    acessorios: ssid -> (lista, segundos) | Exception (sem a chave = sem AccessoryStore)
+    cat_ac: dict do catalogo de acessorios | Exception (falha ao carregar)"""
     mercados = mercados or {}
+    acessorios = acessorios or {}
     GRADES.clear()
 
     def fake_grade(titulo, itens, colunas=2):
@@ -83,7 +95,7 @@ def setup(monkeypatch, lojas, cat=CAT, mercados=None):
         r, novo = lojas[ssid]
         if isinstance(r, Exception):
             raise r
-        return {"ofertas": r, "mercado": mercados.get(ssid)}, novo
+        return {"ofertas": r, "mercado": mercados.get(ssid), "acessorios": acessorios.get(ssid)}, novo
 
     def fake_mercado(sf):
         m = sf["mercado"]
@@ -91,6 +103,19 @@ def setup(monkeypatch, lojas, cat=CAT, mercados=None):
             raise m
         return m
 
+    def fake_acessorios(sf):
+        a = sf["acessorios"]
+        if isinstance(a, Exception):
+            raise a
+        return a
+
+    def fake_cat_ac():
+        if isinstance(cat_ac, Exception):
+            raise cat_ac
+        return cat_ac
+
+    monkeypatch.setattr(skins, "parse_acessorios", fake_acessorios)
+    monkeypatch.setattr(skins, "catalogo_acessorios", fake_cat_ac)
     monkeypatch.setattr(riot, "buscar_loja", fake_buscar)
     monkeypatch.setattr(skins, "parse_loja", lambda sf: sf["ofertas"])
     monkeypatch.setattr(skins, "parse_mercado", fake_mercado)
@@ -390,3 +415,132 @@ def test_wuzapi_falha_no_mercado_marca_erro(monkeypatch):
     repo = FakeRepo([{"nome": "A", "ssid": "a"}])
     assert main.rodar(repo, FakeWpp(falha_em="Mercado noturno"), GRUPO) == 1
     assert repo.atualizacoes[0][1]["status"] == "erro"
+
+
+OFERTAS_AC = [
+    OfertaAcessorio("b2", "d5f120f8-ff8c-4aac-92ea-f2b5acbe9475", 2000),
+    OfertaAcessorio("b1", TIPO_CHAVEIRO, 4000),
+    OfertaAcessorio("b3", "de7caa6b-adf7-4588-bbd1-143831e786c6", 6500),
+    OfertaAcessorio("zzz", TIPO_DESCONHECIDO, 1000),
+]
+ASSINATURA = "b1,b2,b3,zzz"
+
+
+def _setup_ac(monkeypatch, **kw):
+    setup(monkeypatch, {"a": ([Oferta("s1", 875)], "a")}, acessorios={"a": (OFERTAS_AC, 604800)}, **kw)
+
+
+def test_acessorios_primeira_vez_envia_e_grava_assinatura(monkeypatch):
+    _setup_ac(monkeypatch)
+    repo = FakeRepo([{"nome": "A", "ssid": "a"}])
+    wpp = FakeWpp()
+    assert main.rodar(repo, wpp, GRUPO) == 0
+    ate = _ate(604800)
+    assert len(wpp.chamadas) == 2
+    assert wpp.chamadas[1] == (
+        "imagem_bytes", GRUPO, b"JPG",
+        f"🎁 Loja de acessórios de A (até {ate}) — preços em Créditos do Reino\n"
+        "• Spray — Spray Fogo — 2.000 CR\n"
+        "• Chaveiro — Chaveiro Lua — 4.000 CR\n"
+        "• Título — Mestre — 6.500 CR\n"
+        "• Item — Item novo — 1.000 CR",
+    )
+    titulo, itens = GRADES[1]
+    assert titulo == f"Acessórios · A · até {ate}"
+    assert itens[1] == grade.ItemGrade("Chaveiro Lua", "4.000 CR", "http://img/b1.png", selo="Chaveiro")
+    assert itens[2] == grade.ItemGrade("Mestre", "6.500 CR", None, selo="Título")
+    assert itens[3] == grade.ItemGrade("Item novo", "1.000 CR", None, selo="Item")
+    assert repo.atualizacoes[0][1]["acessorios_enviados"] == ASSINATURA
+
+
+def test_acessorios_iguais_nao_reenvia_nem_regrava(monkeypatch):
+    _setup_ac(monkeypatch)
+    repo = FakeRepo([{"nome": "A", "ssid": "a", "acessorios_enviados": ASSINATURA}])
+    wpp = FakeWpp()
+    assert main.rodar(repo, wpp, GRUPO) == 0
+    assert len(wpp.chamadas) == 1
+    assert "acessorios_enviados" not in repo.atualizacoes[0][1]
+
+
+def test_acessorios_mudaram_reenvia(monkeypatch):
+    _setup_ac(monkeypatch)
+    repo = FakeRepo([{"nome": "A", "ssid": "a", "acessorios_enviados": "x,y"}])
+    wpp = FakeWpp()
+    assert main.rodar(repo, wpp, GRUPO) == 0
+    assert len(wpp.chamadas) == 2
+    assert repo.atualizacoes[0][1]["acessorios_enviados"] == ASSINATURA
+
+
+def test_acessorios_iguais_reenvia_com_forcar(monkeypatch):
+    _setup_ac(monkeypatch)
+    repo = FakeRepo([{"nome": "A", "ssid": "a", "acessorios_enviados": ASSINATURA}])
+    wpp = FakeWpp()
+    assert main.rodar(repo, wpp, GRUPO, forcar_acessorios=True) == 0
+    assert len(wpp.chamadas) == 2
+    assert repo.atualizacoes[0][1]["acessorios_enviados"] == ASSINATURA
+
+
+def test_acessorios_vem_depois_do_mercado(monkeypatch):
+    setup(monkeypatch, {"a": ([Oferta("s1", 875)], "a")}, mercados={"a": (MERCADO, 3600)},
+          acessorios={"a": (OFERTAS_AC, 3600)})
+    wpp = FakeWpp()
+    assert main.rodar(FakeRepo([{"nome": "A", "ssid": "a"}]), wpp, GRUPO) == 0
+    legendas = [c[3] for c in wpp.chamadas]
+    assert legendas[0].startswith("🛒") and legendas[1].startswith("🌙") and legendas[2].startswith("🎁")
+
+
+def test_sem_loja_de_acessorios_nada_e_coluna_intacta(monkeypatch):
+    setup(monkeypatch, {"a": ([Oferta("s1", 875)], "a")})
+    repo = FakeRepo([{"nome": "A", "ssid": "a", "acessorios_enviados": "antigo"}])
+    wpp = FakeWpp()
+    assert main.rodar(repo, wpp, GRUPO, forcar_acessorios=True) == 0
+    assert len(wpp.chamadas) == 1
+    assert repo.atualizacoes[0][1]["status"] == "ok"
+    assert "acessorios_enviados" not in repo.atualizacoes[0][1]
+
+
+def test_catalogo_de_acessorios_falha_loja_diaria_segue(monkeypatch, caplog):
+    _setup_ac(monkeypatch, cat_ac=RuntimeError("sem rede"))
+    repo = FakeRepo([{"nome": "A", "ssid": "a"}])
+    wpp = FakeWpp()
+    assert main.rodar(repo, wpp, GRUPO) == 0
+    assert len(wpp.chamadas) == 1
+    assert repo.atualizacoes[0][1]["status"] == "ok"
+    assert "acessorios_enviados" not in repo.atualizacoes[0][1]
+    assert "RuntimeError" in caplog.text and "WARNING" in caplog.text
+
+
+def test_erro_ao_ler_acessorios_nao_marca_erro(monkeypatch, caplog):
+    setup(monkeypatch, {"a": ([Oferta("s1", 875)], "a")}, acessorios={"a": KeyError("Rewards")})
+    repo = FakeRepo([{"nome": "A", "ssid": "a"}])
+    wpp = FakeWpp()
+    assert main.rodar(repo, wpp, GRUPO) == 0
+    assert len(wpp.chamadas) == 1
+    assert repo.atualizacoes[0][1]["status"] == "ok"
+    assert "acessorios_enviados" not in repo.atualizacoes[0][1]
+    assert "KeyError" in caplog.text
+
+
+def test_falha_na_grade_de_acessorios_manda_texto_e_grava(monkeypatch, caplog):
+    _setup_ac(monkeypatch)
+
+    def quebra(titulo, itens, colunas=2):
+        if titulo.startswith("Acessórios"):
+            raise OSError("fonte")
+        return b"JPG"
+
+    monkeypatch.setattr(grade, "montar_grade", quebra)
+    repo = FakeRepo([{"nome": "A", "ssid": "a"}])
+    wpp = FakeWpp()
+    assert main.rodar(repo, wpp, GRUPO) == 0
+    assert wpp.chamadas[1][0] == "texto" and wpp.chamadas[1][2].startswith("🎁 Loja de acessórios de A")
+    assert repo.atualizacoes[0][1]["acessorios_enviados"] == ASSINATURA
+    assert "OSError" in caplog.text
+
+
+def test_wuzapi_falha_nos_acessorios_marca_erro_sem_gravar_assinatura(monkeypatch):
+    _setup_ac(monkeypatch)
+    repo = FakeRepo([{"nome": "A", "ssid": "a"}])
+    assert main.rodar(repo, FakeWpp(falha_em="Loja de acessórios"), GRUPO) == 1
+    campos = repo.atualizacoes[0][1]
+    assert campos["status"] == "erro" and "acessorios_enviados" not in campos

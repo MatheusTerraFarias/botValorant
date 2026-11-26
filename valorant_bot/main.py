@@ -78,7 +78,60 @@ def _enviar_mercado(conta: dict, storefront: dict, cat: dict, wpp: Wuzapi, grupo
     time.sleep(PAUSA_ENTRE_ENVIOS)
 
 
-def _processar_conta(conta: dict, cat: dict, wpp: Wuzapi, grupo: str) -> None:
+def _enviar_acessorios(
+    conta: dict, storefront: dict, cat_ac: dict | None, wpp: Wuzapi, grupo: str, forcar: bool
+) -> str | None:
+    """Terceira imagem (2x2) com a loja de acessorios, so se mudou (ou se forcar).
+
+    Devolve a assinatura enviada, ou None se nada foi enviado. Falhas de leitura/montagem nao propagam.
+    """
+    if cat_ac is None:
+        return None
+    nome = conta["nome"]
+    try:
+        loja = skins.parse_acessorios(storefront)
+        if loja is None:
+            return None
+        ofertas, restante = loja
+        assinatura = ",".join(sorted(o.item_id for o in ofertas))
+        if not forcar and assinatura == conta.get("acessorios_enviados"):
+            return None
+        ate = (datetime.now(BRASILIA) + timedelta(seconds=restante)).strftime("%d/%m")
+        linhas = [f"🎁 Loja de acessórios de {nome} (até {ate}) — preços em Créditos do Reino"]
+        itens = []
+        for oferta in ofertas:
+            item = cat_ac.get(oferta.item_id)
+            nome_item = item.nome if item is not None else "Item novo"
+            tipo = skins.TIPOS.get(oferta.tipo_id, "Item")
+            preco = f"{_preco(oferta.preco)} CR"
+            linhas.append(f"• {tipo} — {nome_item} — {preco}")
+            itens.append(
+                grade.ItemGrade(
+                    nome=nome_item,
+                    preco=preco,
+                    imagem=item.imagem if item is not None else None,
+                    selo=tipo,
+                )
+            )
+        legenda = "\n".join(linhas)
+    except Exception as e:
+        log.error("Falha ao ler os acessórios de %s: %s: %s", nome, type(e).__name__, e)
+        return None
+    try:
+        foto = grade.montar_grade(f"Acessórios · {nome} · até {ate}", itens)
+    except Exception as e:
+        log.error("Falha ao montar a grade de acessórios de %s: %s: %s", nome, type(e).__name__, e)
+        wpp.texto(grupo, legenda)
+    else:
+        wpp.imagem_bytes(grupo, foto, legenda)
+    time.sleep(PAUSA_ENTRE_ENVIOS)
+    return assinatura
+
+
+def _processar_conta(
+    conta: dict, cat: dict, cat_ac: dict | None, wpp: Wuzapi, grupo: str, forcar_acessorios: bool = False
+) -> str | None:
+    """Envia as lojas da conta; devolve a assinatura dos acessorios se eles foram enviados."""
     nome = conta["nome"]
     try:
         storefront, ssid_atual = riot.buscar_loja(conta["ssid"])
@@ -113,6 +166,7 @@ def _processar_conta(conta: dict, cat: dict, wpp: Wuzapi, grupo: str) -> None:
         wpp.imagem_bytes(grupo, foto, legenda)
     time.sleep(PAUSA_ENTRE_ENVIOS)
     _enviar_mercado(conta, storefront, cat, wpp, grupo)
+    return _enviar_acessorios(conta, storefront, cat_ac, wpp, grupo, forcar_acessorios)
 
 
 def _avisar(wpp: Wuzapi, grupo: str, msg: str) -> None:
@@ -122,7 +176,7 @@ def _avisar(wpp: Wuzapi, grupo: str, msg: str) -> None:
         log.error("Falha ao avisar o grupo: %s: %s", type(e).__name__, e)
 
 
-def rodar(repo, wpp: Wuzapi, grupo: str) -> int:
+def rodar(repo, wpp: Wuzapi, grupo: str, forcar_acessorios: bool = False) -> int:
     try:
         contas = repo.listar_ativas()
     except Exception as e:
@@ -140,11 +194,17 @@ def rodar(repo, wpp: Wuzapi, grupo: str) -> int:
         _avisar(wpp, grupo, MSG_CATALOGO)
         return 1
 
+    try:
+        cat_ac = skins.catalogo_acessorios()
+    except Exception as e:
+        log.warning("Sem catálogo de acessórios, pulando a loja de acessórios: %s: %s", type(e).__name__, e)
+        cat_ac = None
+
     codigo = 0
     for conta in contas:
         ssid_antigo = conta.get("ssid")
         try:
-            _processar_conta(conta, cat, wpp, grupo)
+            assinatura = _processar_conta(conta, cat, cat_ac, wpp, grupo, forcar_acessorios)
         except riot.CookieExpirado:
             campos = {"status": "expirado", "status_msg": "Login expirou"}
             codigo = 1
@@ -161,6 +221,8 @@ def rodar(repo, wpp: Wuzapi, grupo: str) -> int:
                 "status_msg": None,
                 "ultimo_envio": datetime.now(timezone.utc).isoformat(),
             }
+            if assinatura is not None:
+                campos["acessorios_enviados"] = assinatura
         try:
             repo.atualizar(conta["id"], campos)
         except Exception as e:

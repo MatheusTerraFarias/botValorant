@@ -95,7 +95,7 @@ def main() -> int:
     cfg = carregar()
     if cfg is None:
         return 2
-    processar(RepoPedidos(cfg.sb_url, cfg.sb_key), lambda: rodar(cfg.repo, cfg.wpp, cfg.grupo))
+    processar(RepoPedidos(cfg.sb_url, cfg.sb_key), lambda: rodar(cfg.repo, cfg.wpp, cfg.grupo, forcar_acessorios=True))
     return 0
 
 

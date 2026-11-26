@@ -27,3 +27,5 @@ alter table public.pedidos_envio enable row level security;
 -- Sem políticas: só a chave service_role acessa.
 
 grant select, insert, update, delete on public.pedidos_envio to service_role;
+
+alter table public.contas add column if not exists acessorios_enviados text;
