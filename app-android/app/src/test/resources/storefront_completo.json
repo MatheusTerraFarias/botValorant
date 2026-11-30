@@ -1,0 +1,35 @@
+{
+  "FeaturedBundle": {},
+  "SkinsPanelLayout": {
+    "SingleItemOffers": [
+      "AAAAAAAA-0000-0000-0000-000000000001",
+      "AAAAAAAA-0000-0000-0000-000000000002",
+      "AAAAAAAA-0000-0000-0000-000000000003",
+      "AAAAAAAA-0000-0000-0000-000000000004"
+    ],
+    "SingleItemStoreOffers": [
+      {"OfferID": "AAAAAAAA-0000-0000-0000-000000000001", "Cost": {"85ad13f7-3d1b-5128-9eb2-7cd8ee0b5741": 875}, "Rewards": [{"ItemTypeID": "e7c63390-eda7-46e0-bb7a-a6abdacd2433", "ItemID": "AAAAAAAA-0000-0000-0000-000000000001", "Quantity": 1}]},
+      {"OfferID": "AAAAAAAA-0000-0000-0000-000000000002", "Cost": {"85ad13f7-3d1b-5128-9eb2-7cd8ee0b5741": 1275}, "Rewards": [{"ItemTypeID": "e7c63390-eda7-46e0-bb7a-a6abdacd2433", "ItemID": "AAAAAAAA-0000-0000-0000-000000000002", "Quantity": 1}]},
+      {"OfferID": "AAAAAAAA-0000-0000-0000-000000000003", "Cost": {"85ad13f7-3d1b-5128-9eb2-7cd8ee0b5741": 1775}, "Rewards": [{"ItemTypeID": "e7c63390-eda7-46e0-bb7a-a6abdacd2433", "ItemID": "AAAAAAAA-0000-0000-0000-000000000003", "Quantity": 1}]},
+      {"OfferID": "AAAAAAAA-0000-0000-0000-000000000004", "Cost": {"85ad13f7-3d1b-5128-9eb2-7cd8ee0b5741": 2175}, "Rewards": [{"ItemTypeID": "e7c63390-eda7-46e0-bb7a-a6abdacd2433", "ItemID": "AAAAAAAA-0000-0000-0000-000000000004", "Quantity": 1}]}
+    ],
+    "SingleItemOffersRemainingDurationInSeconds": 43200
+  },
+  "BonusStore": {
+    "BonusStoreOffers": [
+      {"BonusOfferID": "b1", "Offer": {"OfferID": "BBBBBBBB-0000-0000-0000-000000000001", "Cost": {"85ad13f7-3d1b-5128-9eb2-7cd8ee0b5741": 1775}, "Rewards": [{"ItemTypeID": "e7c63390-eda7-46e0-bb7a-a6abdacd2433", "ItemID": "BBBBBBBB-0000-0000-0000-000000000001", "Quantity": 1}]}, "DiscountPercent": 35.4, "DiscountCosts": {"85ad13f7-3d1b-5128-9eb2-7cd8ee0b5741": 1147}, "IsSeen": false},
+      {"BonusOfferID": "b2", "Offer": {"OfferID": "BBBBBBBB-0000-0000-0000-000000000002", "Cost": {"85ad13f7-3d1b-5128-9eb2-7cd8ee0b5741": 1275}, "Rewards": [{"ItemTypeID": "e7c63390-eda7-46e0-bb7a-a6abdacd2433", "ItemID": "BBBBBBBB-0000-0000-0000-000000000002", "Quantity": 1}]}, "DiscountPercent": 35.4, "DiscountCosts": {"85ad13f7-3d1b-5128-9eb2-7cd8ee0b5741": 824}, "IsSeen": false}
+    ],
+    "BonusStoreRemainingDurationInSeconds": 500000
+  },
+  "AccessoryStore": {
+    "AccessoryStoreOffers": [
+      {"Offer": {"OfferID": "o1", "Cost": {"85ca954a-41f2-ce94-9b45-8ca3dd39a00d": 4000}, "Rewards": [{"ItemTypeID": "DD3BF334-87F3-40BD-B043-682A57A8DC3A", "ItemID": "CCCCCCCC-0000-0000-0000-000000000001", "Quantity": 1}]}, "ContractID": "x"},
+      {"Offer": {"OfferID": "o2", "Cost": {"85ca954a-41f2-ce94-9b45-8ca3dd39a00d": 2000}, "Rewards": [{"ItemTypeID": "D5F120F8-FF8C-4AAC-92EA-F2B5ACBE9475", "ItemID": "CCCCCCCC-0000-0000-0000-000000000002", "Quantity": 1}]}, "ContractID": "x"},
+      {"Offer": {"OfferID": "o3", "Cost": {"85ca954a-41f2-ce94-9b45-8ca3dd39a00d": 2500}, "Rewards": [{"ItemTypeID": "3F296C07-64C3-494C-923B-FE692A4FA1BD", "ItemID": "CCCCCCCC-0000-0000-0000-000000000003", "Quantity": 1}]}, "ContractID": "x"},
+      {"Offer": {"OfferID": "o4", "Cost": {"85ca954a-41f2-ce94-9b45-8ca3dd39a00d": 1500}, "Rewards": [{"ItemTypeID": "DE7CAA6B-ADF7-4588-BBD1-143831E786C6", "ItemID": "CCCCCCCC-0000-0000-0000-000000000004", "Quantity": 1}]}, "ContractID": "x"}
+    ],
+    "AccessoryStoreRemainingDurationInSeconds": 200000,
+    "StorefrontID": "s"
+  }
+}

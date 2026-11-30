@@ -1,0 +1,93 @@
+package br.lojavava.loja
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.io.File
+import java.io.IOException
+
+data class Item(val nome: String, val imagem: String?, val imagemVertical: String? = null)
+
+/**
+ * Nomes e imagens (pt-BR) de skins e acessórios, vindos de valorant-api.com
+ * (mesmos endpoints/campos de `valorant_bot/skins.py`). Cada resposta fica
+ * em arquivo por 24h; se a rede falhar, usa o arquivo vencido se houver.
+ */
+class Catalogo(
+    private val http: OkHttpClient,
+    private val cacheDir: File,
+    private val api: String = "https://valorant-api.com/v1/",
+    private val agora: () -> Long = System::currentTimeMillis,
+) {
+    suspend fun skins(): Map<String, Item> = withContext(Dispatchers.IO) {
+        dados("weapons/skinlevels").associate {
+            it.uuid() to Item(it.texto("displayName")!!, it.texto("displayIcon"))
+        }
+    }
+
+    suspend fun acessorios(): Map<String, Item> = withContext(Dispatchers.IO) {
+        val cat = mutableMapOf<String, Item>()
+        for (i in dados("buddies/levels")) {
+            cat[i.uuid()] = Item(i.texto("displayName")!!, i.texto("displayIcon"))
+        }
+        for (i in dados("sprays")) {
+            cat[i.uuid()] = Item(
+                i.texto("displayName")!!,
+                i.texto("fullTransparentIcon") ?: i.texto("displayIcon"),
+            )
+        }
+        for (i in dados("playercards")) {
+            cat[i.uuid()] = Item(
+                i.texto("displayName")!!,
+                i.texto("wideArt") ?: i.texto("displayIcon"),
+                i.texto("largeArt"),
+            )
+        }
+        for (i in dados("playertitles")) {
+            cat[i.uuid()] = Item(i.texto("titleText") ?: i.texto("displayName")!!, null)
+        }
+        cat
+    }
+
+    private fun dados(endpoint: String): List<JsonObject> {
+        val arquivo = File(cacheDir, "catalogo-" + endpoint.replace('/', '-') + ".json")
+        val texto = if (arquivo.exists() && agora() - arquivo.lastModified() < UM_DIA) {
+            arquivo.readText()
+        } else {
+            try {
+                baixar(endpoint).also {
+                    cacheDir.mkdirs()
+                    arquivo.writeText(it)
+                }
+            } catch (e: IOException) {
+                if (arquivo.exists()) arquivo.readText() else throw e
+            }
+        }
+        return Json.parseToJsonElement(texto).jsonObject.getValue("data").jsonArray.map { it.jsonObject }
+    }
+
+    private fun baixar(endpoint: String): String {
+        val pedido = Request.Builder().url("$api$endpoint?language=pt-BR").build()
+        return http.newCall(pedido).execute().use { resp ->
+            if (!resp.isSuccessful) throw IOException("valorant-api respondeu HTTP ${resp.code} em $endpoint")
+            resp.body!!.string()
+        }
+    }
+
+    private fun JsonObject.uuid(): String = texto("uuid")!!.lowercase()
+
+    /** Valor de texto, tratando ausente, null e "" como ausente (igual ao `or` do Python). */
+    private fun JsonObject.texto(chave: String): String? =
+        this[chave]?.takeUnless { it is JsonNull }?.jsonPrimitive?.content?.takeIf { it.isNotEmpty() }
+
+    private companion object {
+        const val UM_DIA = 24L * 60 * 60 * 1000
+    }
+}

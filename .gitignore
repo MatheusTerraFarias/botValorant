@@ -6,3 +6,11 @@ __pycache__/
 .pytest_cache/
 supabase.env
 .claude/
+app-android/local.properties
+app-android/.gradle/
+app-android/build/
+app-android/app/build/
+*.jks
+app-android/keystore.properties
+app-android/.idea/
+app-android/.kotlin/

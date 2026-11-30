@@ -1,0 +1,121 @@
+package br.lojavava.riot
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.IOException
+import java.net.URLDecoder
+
+/** Mesmos valores de `valorant_bot/riot.py`. */
+const val CLIENT_PLATFORM =
+    "ew0KCSJwbGF0Zm9ybVR5cGUiOiAiUEMiLA0KCSJwbGF0Zm9ybU9TIjogIldpbmRvd3MiLA0KCSJwbGF0" +
+        "Zm9ybU9TVmVyc2lvbiI6ICIxMC4wLjE5MDQyLjEuMjU2LjY0Yml0IiwNCgkicGxhdGZvcm1DaGlwc2V0" +
+        "IjogIlVua25vd24iDQp9"
+
+const val USER_AGENT =
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
+        "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+
+/** O cookie ssid não é mais válido; é preciso entrar de novo. */
+class CookieExpirado : Exception("Cookie ssid expirado")
+
+/** URLs da Riot (configuráveis para os testes apontarem a um servidor falso). */
+data class RiotUrls(
+    val authorize: String = "https://auth.riotgames.com/authorize" +
+        "?redirect_uri=https%3A%2F%2Fplayvalorant.com%2Fopt_in" +
+        "&client_id=play-valorant-web-prod" +
+        "&response_type=token%20id_token&nonce=1&scope=account%20openid",
+    val entitlements: String = "https://entitlements.auth.riotgames.com/api/token/v1",
+    val userinfo: String = "https://auth.riotgames.com/userinfo",
+    val versao: String = "https://valorant-api.com/v1/version",
+    /** `{puuid}` é substituído pelo puuid do jogador (shard `na`). */
+    val loja: String = "https://pd.na.a.pvp.net/store/v3/storefront/{puuid}",
+)
+
+/** Troca o cookie ssid por token e busca a loja, na mesma sequência de `riot.py`. */
+class RiotCliente(
+    private val http: OkHttpClient,
+    private val base: RiotUrls = RiotUrls(),
+) {
+    private val semRedirecionar = http.newBuilder()
+        .followRedirects(false)
+        .followSslRedirects(false)
+        .build()
+
+    private val jsonVazio = "{}".toRequestBody("application/json".toMediaType())
+
+    /** Devolve (json_da_loja, ssid_atual). Lança [CookieExpirado] se o ssid não vale mais. */
+    suspend fun buscarLoja(ssid: String): Pair<JsonObject, String> = withContext(Dispatchers.IO) {
+        val (token, ssidAtual) = reauth(ssid)
+        val auth = "Bearer $token"
+
+        val entitlements = pedir(
+            Request.Builder().url(base.entitlements)
+                .header("Authorization", auth)
+                .post(jsonVazio).build(),
+            "entitlements",
+        ).getValue("entitlements_token").jsonPrimitive.content
+
+        val puuid = pedir(
+            Request.Builder().url(base.userinfo)
+                .header("Authorization", auth).build(),
+            "userinfo",
+        ).getValue("sub").jsonPrimitive.content
+
+        val versao = pedir(Request.Builder().url(base.versao).build(), "versão")
+            .getValue("data").jsonObject.getValue("riotClientVersion").jsonPrimitive.content
+
+        val loja = pedir(
+            Request.Builder().url(base.loja.replace("{puuid}", puuid))
+                .header("Authorization", auth)
+                .header("X-Riot-Entitlements-JWT", entitlements)
+                .header("X-Riot-ClientVersion", versao)
+                .header("X-Riot-ClientPlatform", CLIENT_PLATFORM)
+                .post(jsonVazio).build(),
+            "loja",
+        )
+        loja to ssidAtual
+    }
+
+    private fun reauth(ssid: String): Pair<String, String> {
+        val pedido = Request.Builder().url(base.authorize)
+            .header("User-Agent", USER_AGENT)
+            .header("Cookie", "ssid=$ssid")
+            .build()
+        semRedirecionar.newCall(pedido).execute().use { resp ->
+            if (resp.code !in 200..399) throw IOException("Riot respondeu HTTP ${resp.code} no login")
+            val location = resp.header("Location") ?: throw CookieExpirado()
+            val token = fragmento(location)["access_token"] ?: throw CookieExpirado()
+            val novo = resp.headers("Set-Cookie")
+                .map { it.substringBefore(';').trim() }
+                .firstOrNull { it.startsWith("ssid=") }
+                ?.removePrefix("ssid=")
+                ?.takeIf { it.isNotEmpty() }
+            return token to (novo ?: ssid)
+        }
+    }
+
+    private fun fragmento(url: String): Map<String, String> {
+        val frag = url.substringAfter('#', "")
+        if (frag.isEmpty()) return emptyMap()
+        return frag.split('&').mapNotNull { par ->
+            val chave = par.substringBefore('=')
+            val valor = par.substringAfter('=', "")
+            if (chave.isEmpty() || valor.isEmpty()) null
+            else URLDecoder.decode(chave, "UTF-8") to URLDecoder.decode(valor, "UTF-8")
+        }.toMap()
+    }
+
+    private fun pedir(pedido: Request, etapa: String): JsonObject =
+        http.newCall(pedido).execute().use { resp ->
+            if (!resp.isSuccessful) throw IOException("Riot respondeu HTTP ${resp.code} em $etapa")
+            Json.parseToJsonElement(resp.body!!.string()).jsonObject
+        }
+}

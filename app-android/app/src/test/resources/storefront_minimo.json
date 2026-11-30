@@ -1,0 +1,9 @@
+{
+  "SkinsPanelLayout": {
+    "SingleItemOffers": ["AAAAAAAA-0000-0000-0000-000000000001"],
+    "SingleItemStoreOffers": [
+      {"OfferID": "AAAAAAAA-0000-0000-0000-000000000001", "Cost": {"85ad13f7-3d1b-5128-9eb2-7cd8ee0b5741": 875}, "Rewards": [{"ItemTypeID": "e7c63390-eda7-46e0-bb7a-a6abdacd2433", "ItemID": "AAAAAAAA-0000-0000-0000-000000000001", "Quantity": 1}]}
+    ],
+    "SingleItemOffersRemainingDurationInSeconds": 1000
+  }
+}
