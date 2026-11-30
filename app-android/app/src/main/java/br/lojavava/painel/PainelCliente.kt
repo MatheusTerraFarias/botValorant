@@ -1,7 +1,7 @@
 package br.lojavava.painel
 
 import br.lojavava.BuildConfig
-import br.lojavava.ui.FonteEstado
+import br.lojavava.dados.FonteEstado
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

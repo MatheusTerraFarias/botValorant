@@ -180,7 +180,10 @@ fun App(fluxo: Fluxo) {
             val loja: LojaViewModel = viewModel {
                 LojaViewModel(fluxo.riot, fluxo.catalogo, fluxo.painel, fluxo.guardado, fluxo::contaRemovida)
             }
-            LojaTela(t.nome, loja, fluxo.sessaoLoja, fluxo::reconectar, fluxo::desconectar)
+            LojaTela(t.nome, loja, fluxo.sessaoLoja, fluxo::reconectar) {
+                loja.parar()
+                fluxo.desconectar()
+            }
         }
     }
 }

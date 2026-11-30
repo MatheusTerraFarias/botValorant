@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
-import br.lojavava.ui.Cofre
 
 /** ssid da Riot, chave do app e nome, cifrados no aparelho (Android Keystore). */
 @Suppress("DEPRECATION") // security-crypto 1.1 marca a API como obsoleta, mas segue funcional.

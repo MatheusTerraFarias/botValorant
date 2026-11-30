@@ -2,12 +2,15 @@ package br.lojavava.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import br.lojavava.dados.Cofre
+import br.lojavava.dados.FonteCatalogo
+import br.lojavava.dados.FonteEstado
+import br.lojavava.dados.FonteLoja
 import br.lojavava.loja.Item
 import br.lojavava.loja.Loja
 import br.lojavava.loja.TIPOS
 import br.lojavava.loja.parseLoja
 import br.lojavava.painel.ContaNaoEncontrada
-import br.lojavava.painel.Estado
 import br.lojavava.riot.CookieExpirado
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -16,32 +19,9 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.JsonObject
 import java.util.Locale
-
-/** Quem busca a loja na Riot ([br.lojavava.riot.RiotCliente]). */
-interface FonteLoja {
-    suspend fun buscarLoja(ssid: String): Pair<JsonObject, String>
-}
-
-/** Nomes e imagens dos itens ([br.lojavava.loja.Catalogo]). */
-interface FonteCatalogo {
-    suspend fun skins(): Map<String, Item>
-    suspend fun acessorios(): Map<String, Item>
-}
-
-/** Estado da conta no painel ([br.lojavava.painel.PainelCliente]). */
-interface FonteEstado {
-    suspend fun estado(chave: String): Estado?
-}
-
-/** O que fica guardado no aparelho ([br.lojavava.dados.Guardado]). */
-interface Cofre {
-    var ssid: String?
-    val chave: String?
-    fun limpar()
-}
 
 const val MSG_ERRO_LOJA = "Não deu para carregar a loja. Confira a internet e tente de novo."
 
@@ -91,43 +71,69 @@ class LojaViewModel(
     fun recarregar() {
         trabalho?.cancel()
         _estado.value = EstadoLoja.Carregando
-        trabalho = viewModelScope.launch { _estado.value = buscar() }
+        trabalho = viewModelScope.launch { carregarTudo() }
     }
 
-    private suspend fun buscar(): EstadoLoja {
-        val ssid = guardado.ssid ?: return EstadoLoja.LoginExpirou
+    /** Cancela o que estiver carregando (ex.: ao desconectar deste celular). */
+    fun parar() {
+        trabalho?.cancel()
+        trabalho = null
+        sessaoCarregada = null
+        _estado.value = EstadoLoja.Carregando
+    }
+
+    /**
+     * A loja aparece assim que Riot + catálogo respondem; o estado do painel corre
+     * ao lado e só liga o aviso depois (ou trata o 404), sem nunca segurar a loja.
+     */
+    private suspend fun carregarTudo() = coroutineScope {
+        val ssid = guardado.ssid
+        if (ssid == null) {
+            _estado.value = EstadoLoja.LoginExpirou
+            return@coroutineScope
+        }
         val chave = guardado.chave
         if (chave == null) {
             contaRemovida()
-            return EstadoLoja.Carregando
+            return@coroutineScope
         }
-        return try {
-            coroutineScope {
-                val estadoPainel = async { painel.estado(chave) }
-                val skins = async { catalogo.skins() }
-                val acessorios = async { catalogo.acessorios() }
-                val (json, renovado) = riot.buscarLoja(ssid)
-                if (renovado != ssid) guardado.ssid = renovado
-                val loja = parseLoja(json)
-                EstadoLoja.Pronta(
-                    loja = loja,
-                    skins = skins.await(),
-                    acessorios = acessorios.await(),
-                    botPerdeuLogin = estadoPainel.await()?.status == "expirado",
-                    carregadaEm = agora(),
-                )
-            }
+        var botPerdeuLogin = false
+        val loja = launch { _estado.value = buscarLoja(ssid) { botPerdeuLogin } }
+        try {
+            botPerdeuLogin = painel.estado(chave)?.status == "expirado"
+            _estado.update { if (it is EstadoLoja.Pronta) it.copy(botPerdeuLogin = botPerdeuLogin) else it }
         } catch (e: CancellationException) {
             throw e
         } catch (_: ContaNaoEncontrada) {
+            loja.cancel()
             contaRemovida()
-            EstadoLoja.Carregando
-        } catch (_: CookieExpirado) {
-            EstadoLoja.LoginExpirou
         } catch (_: Exception) {
-            // Não loga a exceção: a mensagem pode carregar dados sensíveis.
-            EstadoLoja.Erro(MSG_ERRO_LOJA)
+            // estado() já devolve null nas falhas; qualquer outra coisa também não afeta a loja.
         }
+    }
+
+    private suspend fun buscarLoja(ssid: String, botPerdeuLogin: () -> Boolean): EstadoLoja = try {
+        coroutineScope {
+            val skins = async { catalogo.skins() }
+            val acessorios = async { catalogo.acessorios() }
+            val (json, renovado) = riot.buscarLoja(ssid)
+            if (renovado != ssid) guardado.ssid = renovado
+            val loja = parseLoja(json)
+            EstadoLoja.Pronta(
+                loja = loja,
+                skins = skins.await(),
+                acessorios = acessorios.await(),
+                botPerdeuLogin = botPerdeuLogin(),
+                carregadaEm = agora(),
+            )
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: CookieExpirado) {
+        EstadoLoja.LoginExpirou
+    } catch (_: Exception) {
+        // Não loga a exceção: a mensagem pode carregar dados sensíveis.
+        EstadoLoja.Erro(MSG_ERRO_LOJA)
     }
 
     private fun contaRemovida() {

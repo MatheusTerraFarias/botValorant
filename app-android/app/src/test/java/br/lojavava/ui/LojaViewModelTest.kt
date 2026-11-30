@@ -1,10 +1,16 @@
 package br.lojavava.ui
 
+import br.lojavava.dados.Cofre
+import br.lojavava.dados.FonteCatalogo
+import br.lojavava.dados.FonteEstado
+import br.lojavava.dados.FonteLoja
 import br.lojavava.loja.Item
 import br.lojavava.painel.ContaNaoEncontrada
 import br.lojavava.painel.Estado
 import br.lojavava.riot.CookieExpirado
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -39,7 +45,7 @@ private class RiotFalso(
     }
 }
 
-private class PainelFalso(val resposta: () -> Estado?) : FonteEstado {
+private class PainelFalso(val resposta: suspend () -> Estado?) : FonteEstado {
     val chamadas = mutableListOf<String>()
     override suspend fun estado(chave: String): Estado? {
         chamadas += chave
@@ -57,9 +63,10 @@ private class CofreFalso(
     override var ssid: String? = "SSID-VELHO",
     override var chave: String? = "CHAVE",
 ) : Cofre {
-    var limpou = false
+    var limpezas = 0
+    val limpou get() = limpezas > 0
     override fun limpar() {
-        limpou = true
+        limpezas++
         ssid = null
         chave = null
     }
@@ -150,8 +157,59 @@ class LojaViewModelTest {
         )
         v.recarregar()
         advanceUntilIdle()
-        assertTrue(cofre.limpou)
+        assertEquals(1, cofre.limpezas)
         assertTrue(removida)
+        assertFalse(v.estado.value is EstadoLoja.Pronta)
+    }
+
+    @Test
+    fun painelTravadoNaoSeguraALoja() = runTest(despachante) {
+        val v = vm(painel = PainelFalso { awaitCancellation() })
+        v.recarregar()
+        advanceUntilIdle()
+        assertFalse((v.estado.value as EstadoLoja.Pronta).botPerdeuLogin)
+    }
+
+    @Test
+    fun avisoChegaDepoisDaLoja() = runTest(despachante) {
+        val resposta = CompletableDeferred<Estado?>()
+        val v = vm(painel = PainelFalso { resposta.await() })
+        v.recarregar()
+        advanceUntilIdle()
+        assertFalse((v.estado.value as EstadoLoja.Pronta).botPerdeuLogin)
+        resposta.complete(Estado("Fulano", "expirado", true))
+        advanceUntilIdle()
+        assertTrue((v.estado.value as EstadoLoja.Pronta).botPerdeuLogin)
+    }
+
+    @Test
+    fun conta404DepoisDaLojaTambemLimpa() = runTest(despachante) {
+        val resposta = CompletableDeferred<Unit>()
+        val cofre = CofreFalso()
+        var removida = false
+        val v = vm(
+            painel = PainelFalso { resposta.await(); throw ContaNaoEncontrada() },
+            cofre = cofre,
+            aoContaRemovida = { removida = true },
+        )
+        v.recarregar()
+        advanceUntilIdle()
+        assertTrue(v.estado.value is EstadoLoja.Pronta)
+        resposta.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(1, cofre.limpezas)
+        assertTrue(removida)
+    }
+
+    @Test
+    fun pararCancelaCargaEmAndamento() = runTest(despachante) {
+        val cofre = CofreFalso()
+        val v = vm(painel = PainelFalso { awaitCancellation() }, cofre = cofre)
+        v.recarregar()
+        v.parar()
+        advanceUntilIdle()
+        assertEquals(EstadoLoja.Carregando, v.estado.value)
+        assertEquals("SSID-VELHO", cofre.ssid)
     }
 
     @Test

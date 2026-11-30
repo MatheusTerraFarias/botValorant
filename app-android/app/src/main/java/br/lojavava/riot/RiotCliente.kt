@@ -1,6 +1,6 @@
 package br.lojavava.riot
 
-import br.lojavava.ui.FonteLoja
+import br.lojavava.dados.FonteLoja
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json

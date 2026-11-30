@@ -36,9 +36,9 @@ App Android (pasta `app-android/`) em que cada pessoa vê a própria loja no cel
 
 **Como gerar o APK (no PC, Windows):**
 
-```bash
+```bat
 cd app-android
-set JAVA_HOME=C:\Program Files\Android\Android Studio\jbr
+set "JAVA_HOME=C:\Program Files\Android\Android Studio\jbr"
 gradlew.bat :app:assembleRelease
 ```
 

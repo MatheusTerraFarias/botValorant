@@ -29,7 +29,7 @@ android {
     if (assinatura != null) {
         signingConfigs {
             create("release") {
-                storeFile = file(assinatura.getProperty("storeFile"))
+                storeFile = file(requireNotNull(assinatura.getProperty("storeFile")) { "keystore.properties sem storeFile" })
                 storePassword = assinatura.getProperty("storePassword")
                 keyAlias = assinatura.getProperty("keyAlias")
                 keyPassword = assinatura.getProperty("keyPassword")

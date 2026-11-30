@@ -1,6 +1,6 @@
 package br.lojavava.loja
 
-import br.lojavava.ui.FonteCatalogo
+import br.lojavava.dados.FonteCatalogo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
