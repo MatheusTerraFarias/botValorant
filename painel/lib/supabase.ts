@@ -3,7 +3,7 @@ import "server-only";
 export async function chamar(
   tabela: string,
   query: string,
-  init: { method?: string; body?: unknown; minimal?: boolean } = {},
+  init: { method?: string; body?: unknown; minimal?: boolean; representation?: boolean } = {},
 ): Promise<Response> {
   const url = process.env.SUPABASE_URL?.replace(/\/+$/, "");
   const key = process.env.SUPABASE_KEY;
@@ -16,6 +16,7 @@ export async function chamar(
   };
   if (init.body !== undefined) headers["Content-Type"] = "application/json";
   if (init.minimal) headers.Prefer = "return=minimal";
+  if (init.representation) headers.Prefer = "return=representation";
   const res = await fetch(`${url}/rest/v1/${tabela}${query}`, {
     method: init.method ?? "GET",
     headers,

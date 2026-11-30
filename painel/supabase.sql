@@ -29,3 +29,16 @@ alter table public.pedidos_envio enable row level security;
 grant select, insert, update, delete on public.pedidos_envio to service_role;
 
 alter table public.contas add column if not exists acessorios_enviados text;
+
+create table if not exists public.convites (
+  codigo text primary key,
+  nome text not null,
+  criado_em timestamptz not null default now(),
+  expira_em timestamptz not null,
+  usado_em timestamptz,
+  conta_id uuid references public.contas(id) on delete cascade
+);
+alter table public.convites enable row level security;
+grant select, insert, update, delete on public.convites to service_role;
+alter table public.contas add column if not exists chave_app_hash text unique;
+notify pgrst, 'reload schema';

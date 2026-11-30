@@ -1,5 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { listarContas, trocarCookie, removerConta } from "./contas";
+import {
+  listarContas,
+  trocarCookie,
+  removerConta,
+  contaPorChave,
+  assumirConta,
+  atualizarSsidPorChave,
+  inserirContaApp,
+} from "./contas";
 
 const fetchMock = vi.fn();
 
@@ -47,5 +55,42 @@ describe("contas", () => {
     );
     expect(erro?.message).toMatch(/500/);
     expect(erro?.message).not.toContain("chave-secreta");
+  });
+});
+
+describe("contas do app", () => {
+  it("contaPorChave filtra pelo hash e devolve null sem linhas", async () => {
+    expect(await contaPorChave("h123")).toBeNull();
+    expect(fetchMock.mock.calls[0][0]).toContain("chave_app_hash=eq.h123");
+  });
+  it("contaPorChave devolve a linha", async () => {
+    const l = { id: "1", nome: "Ana", status: "ok", ativo: true };
+    fetchMock.mockResolvedValue(new Response(JSON.stringify([l]), { status: 200 }));
+    expect(await contaPorChave("h123")).toEqual(l);
+  });
+  it("assumirConta devolve false com [] e true com linha", async () => {
+    expect(await assumirConta("id-1", "ssid", "h")).toBe(false);
+    const init = fetchMock.mock.calls[0][1];
+    expect(init.method).toBe("PATCH");
+    expect(JSON.parse(init.body)).toEqual({
+      ssid: "ssid",
+      status: "novo",
+      status_msg: null,
+      chave_app_hash: "h",
+    });
+    fetchMock.mockResolvedValue(new Response('[{"id":"id-1"}]', { status: 200 }));
+    expect(await assumirConta("id-1", "ssid", "h")).toBe(true);
+  });
+  it("atualizarSsidPorChave não envia ativo e devolve o nome", async () => {
+    expect(await atualizarSsidPorChave("h", "s")).toBeNull();
+    const init = fetchMock.mock.calls[0][1];
+    expect(JSON.parse(init.body)).toEqual({ ssid: "s", status: "novo", status_msg: null });
+    fetchMock.mockResolvedValue(new Response('[{"nome":"Ana"}]', { status: 200 }));
+    expect(await atualizarSsidPorChave("h", "s")).toBe("Ana");
+  });
+  it("inserirContaApp devolve o id", async () => {
+    fetchMock.mockResolvedValue(new Response('[{"id":"novo-id"}]', { status: 201 }));
+    expect(await inserirContaApp("Ana", "ssid", "h")).toBe("novo-id");
+    expect(fetchMock.mock.calls[0][1].headers.Prefer).toBe("return=representation");
   });
 });

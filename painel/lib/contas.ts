@@ -41,3 +41,47 @@ export async function alternarAtivo(id: string, ativo: boolean): Promise<void> {
 export async function removerConta(id: string): Promise<void> {
   await chamar(filtroId(id), { method: "DELETE" });
 }
+
+export async function inserirContaApp(nome: string, ssid: string, hash: string): Promise<string> {
+  const res = await chamar("?select=id", {
+    method: "POST",
+    body: { nome, ssid, chave_app_hash: hash },
+    representation: true,
+  });
+  const linhas = (await res.json()) as { id: string }[];
+  return linhas[0].id;
+}
+
+export async function assumirConta(id: string, ssid: string, hash: string): Promise<boolean> {
+  const res = await chamar(`${filtroId(id)}&select=id`, {
+    method: "PATCH",
+    body: { ssid, status: "novo", status_msg: null, chave_app_hash: hash },
+    representation: true,
+  });
+  return ((await res.json()) as unknown[]).length > 0;
+}
+
+export async function contaPorChave(
+  hash: string,
+): Promise<{ id: string; nome: string; status: Conta["status"]; ativo: boolean } | null> {
+  const res = await chamar(
+    `?chave_app_hash=eq.${encodeURIComponent(hash)}&select=id,nome,status,ativo`,
+  );
+  const linhas = (await res.json()) as {
+    id: string;
+    nome: string;
+    status: Conta["status"];
+    ativo: boolean;
+  }[];
+  return linhas[0] ?? null;
+}
+
+export async function atualizarSsidPorChave(hash: string, ssid: string): Promise<string | null> {
+  const res = await chamar(`?chave_app_hash=eq.${encodeURIComponent(hash)}&select=nome`, {
+    method: "PATCH",
+    body: { ssid, status: "novo", status_msg: null },
+    representation: true,
+  });
+  const linhas = (await res.json()) as { nome: string }[];
+  return linhas[0]?.nome ?? null;
+}
