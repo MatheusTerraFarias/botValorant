@@ -1,6 +1,12 @@
-import { adicionar, alternar, enviarAgora, remover, sair, trocar } from "./actions";
+import { adicionar, apagarConviteAction, gerarConvite, alternar, enviarAgora, remover, sair, trocar } from "./actions";
 import { exigirSessao } from "@/lib/exigir-sessao";
 import { listarContas, type Conta } from "@/lib/contas";
+import {
+  formatarCodigo,
+  listarConvitesPendentes,
+  normalizarCodigo,
+  type Convite,
+} from "@/lib/convites";
 import { pedidoEmAndamento, ultimoPedido, type Pedido } from "@/lib/pedidos";
 import BotaoRemover from "./components/botao-remover";
 
@@ -25,6 +31,14 @@ function formatarEnvio(v: string | null): string {
   });
 }
 
+function formatarVence(v: string): string {
+  return new Date(v).toLocaleDateString("pt-BR", {
+    timeZone: "America/Sao_Paulo",
+    day: "2-digit",
+    month: "2-digit",
+  });
+}
+
 function estadoPedido(p: Pedido | null, andamento: boolean): string | null {
   if (!p) return null;
   if (p.status === "pendente" || p.status === "rodando") {
@@ -39,8 +53,16 @@ function estadoPedido(p: Pedido | null, andamento: boolean): string | null {
   return `❌ Deu erro: ${p.msg || "sem detalhes"}`;
 }
 
-export default async function Home() {
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<{ convite?: string | string[] }>;
+}) {
   await exigirSessao();
+  const { convite: conviteParam } = await searchParams;
+  const novoCodigo = normalizarCodigo(
+    typeof conviteParam === "string" ? conviteParam : "",
+  );
   let contas: Conta[] = [];
   let falhou = false;
   try {
@@ -55,6 +77,14 @@ export default async function Home() {
   } catch {
     pedido = null;
   }
+  let convites: Convite[] = [];
+  let conviteFalhou = false;
+  try {
+    convites = await listarConvitesPendentes();
+  } catch {
+    conviteFalhou = true;
+  }
+
   const andamento = pedidoEmAndamento(pedido);
   const estado = estadoPedido(pedido, andamento);
 
@@ -137,6 +167,56 @@ export default async function Home() {
         <input name="ssid" type="password" placeholder="Cookie (ssid)" autoComplete="off" required />
         <button type="submit" className="btn primario">Adicionar</button>
       </form>
+
+      <section className="cartao convites">
+        <h2>Convites</h2>
+        {novoCodigo && (
+          <div className="codigo-novo">
+            <p className="meta">Código:</p>
+            <strong className="codigo">{formatarCodigo(novoCodigo)}</strong>
+            <p className="meta">Vale 7 dias, uma vez. Mande o código e o app para a pessoa.</p>
+          </div>
+        )}
+        <form action={gerarConvite} className="convite-form">
+          <label className="opcao">
+            <input type="radio" name="tipo" value="nova" defaultChecked />
+            Conta nova
+          </label>
+          <input name="nome" type="text" placeholder="Nome da conta nova" autoComplete="off" />
+          <label className="opcao">
+            <input type="radio" name="tipo" value="existente" />
+            Conta existente
+          </label>
+          <select name="conta_id" defaultValue="">
+            <option value="" disabled>Escolha a conta</option>
+            {contas.map((c) => (
+              <option key={c.id} value={c.id}>{c.nome}</option>
+            ))}
+          </select>
+          <button type="submit" className="btn primario">Gerar convite</button>
+        </form>
+        {conviteFalhou ? (
+          <div className="cartao erro-box">Não consegui falar com o banco.</div>
+        ) : convites.length === 0 ? (
+          <p className="vazio">Nenhum convite pendente.</p>
+        ) : (
+          convites.map((cv) => (
+            <div key={cv.codigo} className="linha convite-item">
+              <strong>{cv.nome}</strong>
+              <code>{formatarCodigo(cv.codigo)}</code>
+              <span className="meta">vence {formatarVence(cv.expira_em)}</span>
+              <form action={apagarConviteAction}>
+                <input type="hidden" name="codigo" value={cv.codigo} />
+                <BotaoRemover
+                  nome={cv.nome}
+                  rotulo="Apagar"
+                  pergunta={`Apagar o convite de "${cv.nome}"?`}
+                />
+              </form>
+            </div>
+          ))
+        )}
+      </section>
     </main>
   );
 }

@@ -15,9 +15,11 @@ import { exigirSessao } from "@/lib/exigir-sessao";
 import {
   adicionarConta,
   alternarAtivo,
+  listarContas,
   removerConta,
   trocarCookie,
 } from "@/lib/contas";
+import { apagarConvite, criarConvite, normalizarCodigo } from "@/lib/convites";
 import { criarPedido, pedidoEmAndamento, ultimoPedido } from "@/lib/pedidos";
 
 function texto(fd: FormData, campo: string): string {
@@ -93,5 +95,32 @@ export async function remover(formData: FormData): Promise<void> {
 export async function enviarAgora(): Promise<void> {
   await exigirSessao();
   if (!pedidoEmAndamento(await ultimoPedido())) await criarPedido();
+  revalidatePath("/");
+}
+
+export async function gerarConvite(formData: FormData): Promise<void> {
+  await exigirSessao();
+  let nome: string;
+  let contaId: string | null = null;
+  if (texto(formData, "tipo") === "existente") {
+    const id = texto(formData, "conta_id");
+    const conta = id ? (await listarContas()).find((c) => c.id === id) : undefined;
+    if (!conta) return;
+    nome = conta.nome;
+    contaId = conta.id;
+  } else {
+    nome = texto(formData, "nome");
+    if (!nome) return;
+  }
+  const codigo = await criarConvite(nome, contaId);
+  revalidatePath("/");
+  redirect(`/?convite=${codigo}`);
+}
+
+export async function apagarConviteAction(formData: FormData): Promise<void> {
+  await exigirSessao();
+  const codigo = normalizarCodigo(texto(formData, "codigo"));
+  if (!codigo) return;
+  await apagarConvite(codigo);
   revalidatePath("/");
 }

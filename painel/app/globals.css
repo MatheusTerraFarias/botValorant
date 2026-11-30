@@ -29,3 +29,12 @@ input { background:#0b121a; color:var(--texto); border:1px solid var(--borda); b
 .enviar { display:grid; gap:6px; justify-items:start; }
 .enviar .meta { margin:0; }
 .btn:disabled { opacity:.5; cursor:not-allowed; }
+.convites { display:grid; gap:10px; }
+.convite-form { display:grid; gap:8px; }
+.opcao { display:flex; gap:8px; align-items:center; }
+.opcao input { width:auto; }
+select { background:#0b121a; color:var(--texto); border:1px solid var(--borda); border-radius:6px; padding:10px; font-size:1rem; width:100%; }
+.codigo-novo { border:1px solid var(--vermelho); border-radius:8px; padding:10px; text-align:center; }
+.codigo-novo p { margin:4px 0; }
+.codigo { font-size:1.8rem; letter-spacing:.15em; font-family:ui-monospace,Consolas,monospace; }
+.convite-item { justify-content:space-between; border-top:1px solid var(--borda); padding-top:8px; }
