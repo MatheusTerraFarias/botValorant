@@ -18,8 +18,8 @@ class CatalogoTest {
     private lateinit var servidor: MockWebServer
 
     private val respostas = mapOf(
-        "/weapons/skinlevels" to """{"data":[{"uuid":"AB-1","displayName":"Vândalo Teste","displayIcon":"http://i/1.png"}]}""",
-        "/buddies/levels" to """{"data":[{"uuid":"B-1","displayName":"Chaveiro X","displayIcon":"http://i/b.png"}]}""",
+        "/weapons/skinlevels" to """{"data":[{"uuid":"AB-1","displayName":"Vândalo Teste","displayIcon":"http://i/1.png"},{"uuid":"AB-2","displayName":null,"displayIcon":null}]}""",
+        "/buddies/levels" to """{"data":[{"uuid":"B-1","displayName":"Chaveiro X","displayIcon":"http://i/b.png"},{"uuid":"B-2","displayName":null}]}""",
         "/sprays" to """{"data":[{"uuid":"S-1","displayName":"Spray X","displayIcon":"http://i/s.png","fullTransparentIcon":"http://i/st.png"}]}""",
         "/playercards" to """{"data":[{"uuid":"C-1","displayName":"Card X","displayIcon":"http://i/c.png","wideArt":"http://i/cw.png","largeArt":"http://i/cl.png"}]}""",
         "/playertitles" to """{"data":[{"uuid":"T-1","displayName":"Título X","titleText":"O Brabo"},{"uuid":"T-2","displayName":"Título Y","titleText":null}]}""",
@@ -45,7 +45,10 @@ class CatalogoTest {
 
     @Test
     fun skinsComCacheDe24h() = runTest {
-        assertEquals(mapOf("ab-1" to Item("Vândalo Teste", "http://i/1.png")), catalogo().skins())
+        assertEquals(
+            mapOf("ab-1" to Item("Vândalo Teste", "http://i/1.png"), "ab-2" to Item("", null)),
+            catalogo().skins(),
+        )
         catalogo().skins()
         assertEquals(1, servidor.requestCount)
     }
@@ -54,6 +57,7 @@ class CatalogoTest {
     fun acessoriosComOsMesmosCamposDoBot() = runTest {
         val cat = catalogo().acessorios()
         assertEquals(Item("Chaveiro X", "http://i/b.png"), cat["b-1"])
+        assertEquals(Item("", null), cat["b-2"])
         assertEquals(Item("Spray X", "http://i/st.png"), cat["s-1"])
         assertEquals(Item("Card X", "http://i/cw.png", "http://i/cl.png"), cat["c-1"])
         assertEquals(Item("O Brabo", null), cat["t-1"])

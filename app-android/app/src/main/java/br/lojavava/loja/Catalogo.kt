@@ -28,30 +28,30 @@ class Catalogo(
 ) {
     suspend fun skins(): Map<String, Item> = withContext(Dispatchers.IO) {
         dados("weapons/skinlevels").associate {
-            it.uuid() to Item(it.texto("displayName")!!, it.texto("displayIcon"))
+            it.uuid() to Item(it.nome(), it.texto("displayIcon"))
         }
     }
 
     suspend fun acessorios(): Map<String, Item> = withContext(Dispatchers.IO) {
         val cat = mutableMapOf<String, Item>()
         for (i in dados("buddies/levels")) {
-            cat[i.uuid()] = Item(i.texto("displayName")!!, i.texto("displayIcon"))
+            cat[i.uuid()] = Item(i.nome(), i.texto("displayIcon"))
         }
         for (i in dados("sprays")) {
             cat[i.uuid()] = Item(
-                i.texto("displayName")!!,
+                i.nome(),
                 i.texto("fullTransparentIcon") ?: i.texto("displayIcon"),
             )
         }
         for (i in dados("playercards")) {
             cat[i.uuid()] = Item(
-                i.texto("displayName")!!,
+                i.nome(),
                 i.texto("wideArt") ?: i.texto("displayIcon"),
                 i.texto("largeArt"),
             )
         }
         for (i in dados("playertitles")) {
-            cat[i.uuid()] = Item(i.texto("titleText") ?: i.texto("displayName")!!, null)
+            cat[i.uuid()] = Item(i.texto("titleText") ?: i.nome(), null)
         }
         cat
     }
@@ -80,6 +80,9 @@ class Catalogo(
             resp.body!!.string()
         }
     }
+
+    /** displayName pode vir null/vazio; não deixa isso derrubar o catálogo todo. */
+    private fun JsonObject.nome(): String = texto("displayName") ?: ""
 
     private fun JsonObject.uuid(): String = texto("uuid")!!.lowercase()
 
