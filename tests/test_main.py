@@ -140,7 +140,7 @@ def test_rodar_envia_uma_grade_por_conta(monkeypatch):
     wpp = FakeWpp()
     assert main.rodar(repo, wpp, GRUPO) == 0
     assert wpp.chamadas == [(
-        "imagem_bytes", GRUPO, b"JPG", ""
+        "imagem_bytes", GRUPO, b"JPG", "Matheus"
     )]
     (cima, baixo), = GRADES
     assert baixo is None and len(cima) == 1
@@ -157,7 +157,7 @@ def test_cookie_expirado_avisa_e_continua_outra_conta(monkeypatch):
     wpp = FakeWpp()
     assert main.rodar(repo, wpp, GRUPO) == 1
     assert ("texto", GRUPO, "⚠️ O login de A expirou. Troque o cookie dessa conta no painel.") in wpp.chamadas
-    assert ("imagem_bytes", GRUPO, b"JPG", "") in wpp.chamadas
+    assert ("imagem_bytes", GRUPO, b"JPG", "B") in wpp.chamadas
 
 
 def test_erro_inesperado_nao_para_outras_contas_e_retorna_1(monkeypatch, caplog):
@@ -165,7 +165,7 @@ def test_erro_inesperado_nao_para_outras_contas_e_retorna_1(monkeypatch, caplog)
     repo = FakeRepo([{"nome": "A", "ssid": "a"}, {"nome": "B", "ssid": "b"}])
     wpp = FakeWpp()
     assert main.rodar(repo, wpp, GRUPO) == 1
-    assert ("imagem_bytes", GRUPO, b"JPG", "") in wpp.chamadas
+    assert ("imagem_bytes", GRUPO, b"JPG", "B") in wpp.chamadas
     assert "A" in caplog.text and "ValueError" in caplog.text and "boom" in caplog.text
 
 
@@ -174,7 +174,7 @@ def test_erro_wuzapi_nao_para_outras_contas(monkeypatch):
     repo = FakeRepo([{"nome": "A", "ssid": "a"}, {"nome": "B", "ssid": "b"}])
     wpp = FakeWpp(falha_imagem=True)
     assert main.rodar(repo, wpp, GRUPO) == 1
-    assert ("imagem_bytes", GRUPO, b"JPG", "") in wpp.chamadas
+    assert ("imagem_bytes", GRUPO, b"JPG", "B") in wpp.chamadas
 
 
 def test_skin_desconhecida_entra_na_grade_e_legenda(monkeypatch):
@@ -182,7 +182,7 @@ def test_skin_desconhecida_entra_na_grade_e_legenda(monkeypatch):
     repo = FakeRepo([{"nome": "A", "ssid": "a"}])
     wpp = FakeWpp()
     assert main.rodar(repo, wpp, GRUPO) == 0
-    assert wpp.chamadas[0][3] == ""
+    assert wpp.chamadas[0][3] == "A"
     assert GRADES[0][0][0].itens == [
         grade.ItemGrade("Skin nova", "1.775 VP", None),
         grade.ItemGrade("Sem Imagem", "875 VP", None),
@@ -291,7 +291,7 @@ def test_falha_ao_gravar_status_nao_para_outras(monkeypatch, caplog):
     repo = FakeRepo([{"nome": "A", "ssid": "a"}, {"nome": "B", "ssid": "b"}], falha_atualizar_em="id-A")
     wpp = FakeWpp()
     assert main.rodar(repo, wpp, GRUPO) == 1
-    assert ("imagem_bytes", GRUPO, b"JPG", "") in wpp.chamadas
+    assert ("imagem_bytes", GRUPO, b"JPG", "B") in wpp.chamadas
     assert [i for i, _ in repo.atualizacoes] == ["id-B"]
     assert "A" in caplog.text and "RuntimeError" in caplog.text and "patch falhou" in caplog.text
 
@@ -361,7 +361,7 @@ def test_mercado_ativo_vai_na_mesma_imagem_e_legenda(monkeypatch):
     assert main.rodar(FakeRepo([{"nome": "A", "ssid": "a"}]), wpp, GRUPO) == 0
     ate = _ate(172800)
     assert wpp.chamadas == [(
-        "imagem_bytes", GRUPO, b"JPG", ""
+        "imagem_bytes", GRUPO, b"JPG", "A"
     )]
     (cima, baixo), = GRADES
     assert len(cima) == 1
@@ -386,7 +386,7 @@ def test_erro_no_mercado_omite_secao_e_nao_marca_conta_erro(monkeypatch, caplog)
     repo = FakeRepo([{"nome": "A", "ssid": "a"}])
     wpp = FakeWpp()
     assert main.rodar(repo, wpp, GRUPO) == 0
-    assert wpp.chamadas == [("imagem_bytes", GRUPO, b"JPG", "")]
+    assert wpp.chamadas == [("imagem_bytes", GRUPO, b"JPG", "A")]
     assert GRADES[0][1] is None
     assert repo.atualizacoes[0][1]["status"] == "ok"
     assert "KeyError" in caplog.text
@@ -419,7 +419,7 @@ def test_acessorios_primeira_vez_vao_ao_lado_da_loja_e_gravam_assinatura(monkeyp
     assert main.rodar(repo, wpp, GRUPO) == 0
     ate = _ate(604800)
     assert wpp.chamadas == [(
-        "imagem_bytes", GRUPO, b"JPG", ""
+        "imagem_bytes", GRUPO, b"JPG", "A"
     )]
     (cima, baixo), = GRADES
     assert baixo is None and len(cima) == 2
@@ -465,7 +465,7 @@ def test_tudo_numa_imagem_legenda_loja_acessorios_mercado(monkeypatch):
     wpp = FakeWpp()
     assert main.rodar(FakeRepo([{"nome": "A", "ssid": "a"}]), wpp, GRUPO) == 0
     assert len(wpp.chamadas) == 1
-    assert wpp.chamadas[0][3] == ""
+    assert wpp.chamadas[0][3] == "A"
     (cima, baixo), = GRADES
     assert len(cima) == 2 and baixo.colunas == 6
 
