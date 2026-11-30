@@ -116,7 +116,7 @@ def _secao_acessorios(
 def _processar_conta(
     conta: dict, cat: dict, cat_ac: dict | None, wpp: Wuzapi, grupo: str, forcar_acessorios: bool = False
 ) -> str | None:
-    """Envia UMA mensagem da conta (imagem unica + legenda); devolve a assinatura dos acessorios se incluidos."""
+    """Envia UMA mensagem da conta (so a imagem, sem texto; texto so se a imagem falhar); devolve a assinatura dos acessorios se incluidos."""
     nome = conta["nome"]
     try:
         storefront, ssid_atual = riot.buscar_loja(conta["ssid"])
@@ -164,7 +164,7 @@ def _processar_conta(
         log.error("Falha ao montar a imagem de %s: %s: %s", nome, type(e).__name__, e)
         wpp.texto(grupo, legenda)
     else:
-        wpp.imagem_bytes(grupo, foto, legenda)
+        wpp.imagem_bytes(grupo, foto, "")  # so a foto; o texto so vai se a imagem falhar
     time.sleep(PAUSA_ENTRE_ENVIOS)
     return assinatura
 

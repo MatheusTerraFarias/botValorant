@@ -16,9 +16,10 @@ def _sem_pausa(monkeypatch):
 
 
 class FakeWpp:
-    def __init__(self, falha_em=None):
+    def __init__(self, falha_em=None, falha_imagem=False):
         self.chamadas = []
         self.falha_em = falha_em
+        self.falha_imagem = falha_imagem  # a primeira imagem enviada falha
 
     def texto(self, destino, msg):
         self.chamadas.append(("texto", destino, msg))
@@ -30,7 +31,8 @@ class FakeWpp:
 
     def imagem_bytes(self, destino, dados, legenda):
         self.chamadas.append(("imagem_bytes", destino, dados, legenda))
-        if self.falha_em and self.falha_em in legenda:
+        if self.falha_imagem:
+            self.falha_imagem = False
             raise RuntimeError("wuzapi caiu")
 
 
@@ -138,9 +140,7 @@ def test_rodar_envia_uma_grade_por_conta(monkeypatch):
     wpp = FakeWpp()
     assert main.rodar(repo, wpp, GRUPO) == 0
     assert wpp.chamadas == [(
-        "imagem_bytes", GRUPO, b"JPG",
-        "🛒 Loja do Matheus\n• Vandal Prime — 1.775 VP\n• Phantom Oni — 875 VP\n"
-        "• Vandal Prime — 10.000 VP\n• Phantom Oni — 100 VP",
+        "imagem_bytes", GRUPO, b"JPG", ""
     )]
     (cima, baixo), = GRADES
     assert baixo is None and len(cima) == 1
@@ -157,7 +157,7 @@ def test_cookie_expirado_avisa_e_continua_outra_conta(monkeypatch):
     wpp = FakeWpp()
     assert main.rodar(repo, wpp, GRUPO) == 1
     assert ("texto", GRUPO, "⚠️ O login de A expirou. Troque o cookie dessa conta no painel.") in wpp.chamadas
-    assert ("imagem_bytes", GRUPO, b"JPG", LEGENDA_B) in wpp.chamadas
+    assert ("imagem_bytes", GRUPO, b"JPG", "") in wpp.chamadas
 
 
 def test_erro_inesperado_nao_para_outras_contas_e_retorna_1(monkeypatch, caplog):
@@ -165,16 +165,16 @@ def test_erro_inesperado_nao_para_outras_contas_e_retorna_1(monkeypatch, caplog)
     repo = FakeRepo([{"nome": "A", "ssid": "a"}, {"nome": "B", "ssid": "b"}])
     wpp = FakeWpp()
     assert main.rodar(repo, wpp, GRUPO) == 1
-    assert ("imagem_bytes", GRUPO, b"JPG", LEGENDA_B) in wpp.chamadas
+    assert ("imagem_bytes", GRUPO, b"JPG", "") in wpp.chamadas
     assert "A" in caplog.text and "ValueError" in caplog.text and "boom" in caplog.text
 
 
 def test_erro_wuzapi_nao_para_outras_contas(monkeypatch):
     setup(monkeypatch, {"a": ([Oferta("s1", 875)], "a"), "b": ([Oferta("s1", 875)], "b")})
     repo = FakeRepo([{"nome": "A", "ssid": "a"}, {"nome": "B", "ssid": "b"}])
-    wpp = FakeWpp(falha_em="Loja do A")
+    wpp = FakeWpp(falha_imagem=True)
     assert main.rodar(repo, wpp, GRUPO) == 1
-    assert ("imagem_bytes", GRUPO, b"JPG", LEGENDA_B) in wpp.chamadas
+    assert ("imagem_bytes", GRUPO, b"JPG", "") in wpp.chamadas
 
 
 def test_skin_desconhecida_entra_na_grade_e_legenda(monkeypatch):
@@ -182,9 +182,7 @@ def test_skin_desconhecida_entra_na_grade_e_legenda(monkeypatch):
     repo = FakeRepo([{"nome": "A", "ssid": "a"}])
     wpp = FakeWpp()
     assert main.rodar(repo, wpp, GRUPO) == 0
-    assert wpp.chamadas[0][3] == (
-        "🛒 Loja do A\n• Skin nova (sem nome ainda) — 1.775 VP\n• Sem Imagem — 875 VP"
-    )
+    assert wpp.chamadas[0][3] == ""
     assert GRADES[0][0][0].itens == [
         grade.ItemGrade("Skin nova", "1.775 VP", None),
         grade.ItemGrade("Sem Imagem", "875 VP", None),
@@ -275,7 +273,7 @@ def test_erro_grava_status_erro_com_msg(monkeypatch):
 def test_erro_apos_renovar_ssid_inclui_ssid(monkeypatch):
     setup(monkeypatch, {"a": ([Oferta("s1", 875)], "novo")})
     repo = FakeRepo([{"nome": "A", "ssid": "a"}])
-    wpp = FakeWpp(falha_em="Loja do A")
+    wpp = FakeWpp(falha_imagem=True)
     assert main.rodar(repo, wpp, GRUPO) == 1
     id_, campos = repo.atualizacoes[0]
     assert campos["status"] == "erro" and campos["ssid"] == "novo"
@@ -293,7 +291,7 @@ def test_falha_ao_gravar_status_nao_para_outras(monkeypatch, caplog):
     repo = FakeRepo([{"nome": "A", "ssid": "a"}, {"nome": "B", "ssid": "b"}], falha_atualizar_em="id-A")
     wpp = FakeWpp()
     assert main.rodar(repo, wpp, GRUPO) == 1
-    assert ("imagem_bytes", GRUPO, b"JPG", LEGENDA_B) in wpp.chamadas
+    assert ("imagem_bytes", GRUPO, b"JPG", "") in wpp.chamadas
     assert [i for i, _ in repo.atualizacoes] == ["id-B"]
     assert "A" in caplog.text and "RuntimeError" in caplog.text and "patch falhou" in caplog.text
 
@@ -363,11 +361,7 @@ def test_mercado_ativo_vai_na_mesma_imagem_e_legenda(monkeypatch):
     assert main.rodar(FakeRepo([{"nome": "A", "ssid": "a"}]), wpp, GRUPO) == 0
     ate = _ate(172800)
     assert wpp.chamadas == [(
-        "imagem_bytes", GRUPO, b"JPG",
-        LEGENDA_A + "\n\n"
-        f"🌙 Mercado noturno de A (até {ate})\n"
-        "• Vandal Prime — 1.775 → 1.154 VP (-35%)\n"
-        "• Skin nova (sem nome ainda) — 1.000 → 600 VP (-40%)",
+        "imagem_bytes", GRUPO, b"JPG", ""
     )]
     (cima, baixo), = GRADES
     assert len(cima) == 1
@@ -392,7 +386,7 @@ def test_erro_no_mercado_omite_secao_e_nao_marca_conta_erro(monkeypatch, caplog)
     repo = FakeRepo([{"nome": "A", "ssid": "a"}])
     wpp = FakeWpp()
     assert main.rodar(repo, wpp, GRUPO) == 0
-    assert wpp.chamadas == [("imagem_bytes", GRUPO, b"JPG", LEGENDA_A)]
+    assert wpp.chamadas == [("imagem_bytes", GRUPO, b"JPG", "")]
     assert GRADES[0][1] is None
     assert repo.atualizacoes[0][1]["status"] == "ok"
     assert "KeyError" in caplog.text
@@ -401,7 +395,7 @@ def test_erro_no_mercado_omite_secao_e_nao_marca_conta_erro(monkeypatch, caplog)
 def test_wuzapi_falha_com_mercado_marca_erro(monkeypatch):
     setup(monkeypatch, {"a": ([Oferta("s1", 875)], "a")}, mercados={"a": (MERCADO, 3600)})
     repo = FakeRepo([{"nome": "A", "ssid": "a"}])
-    assert main.rodar(repo, FakeWpp(falha_em="Mercado noturno"), GRUPO) == 1
+    assert main.rodar(repo, FakeWpp(falha_imagem=True), GRUPO) == 1
     assert repo.atualizacoes[0][1]["status"] == "erro"
 
 
@@ -425,13 +419,7 @@ def test_acessorios_primeira_vez_vao_ao_lado_da_loja_e_gravam_assinatura(monkeyp
     assert main.rodar(repo, wpp, GRUPO) == 0
     ate = _ate(604800)
     assert wpp.chamadas == [(
-        "imagem_bytes", GRUPO, b"JPG",
-        LEGENDA_A + "\n\n"
-        f"🎁 Loja de acessórios de A (até {ate}) — preços em Créditos do Reino\n"
-        "• Spray — Spray Fogo — 2.000 CR\n"
-        "• Chaveiro — Chaveiro Lua — 4.000 CR\n"
-        "• Título — Mestre — 6.500 CR\n"
-        "• Item — Item novo — 1.000 CR",
+        "imagem_bytes", GRUPO, b"JPG", ""
     )]
     (cima, baixo), = GRADES
     assert baixo is None and len(cima) == 2
@@ -458,7 +446,7 @@ def test_acessorios_mudaram_reenvia(monkeypatch):
     repo = FakeRepo([{"nome": "A", "ssid": "a", "acessorios_enviados": "x,y"}])
     wpp = FakeWpp()
     assert main.rodar(repo, wpp, GRUPO) == 0
-    assert len(wpp.chamadas) == 1 and "🎁" in wpp.chamadas[0][3]
+    assert len(wpp.chamadas) == 1 and len(GRADES[0][0]) == 2
     assert repo.atualizacoes[0][1]["acessorios_enviados"] == ASSINATURA
 
 
@@ -467,7 +455,7 @@ def test_acessorios_iguais_reenvia_com_forcar(monkeypatch):
     repo = FakeRepo([{"nome": "A", "ssid": "a", "acessorios_enviados": ASSINATURA}])
     wpp = FakeWpp()
     assert main.rodar(repo, wpp, GRUPO, forcar_acessorios=True) == 0
-    assert len(wpp.chamadas) == 1 and "🎁" in wpp.chamadas[0][3]
+    assert len(wpp.chamadas) == 1 and len(GRADES[0][0]) == 2
     assert repo.atualizacoes[0][1]["acessorios_enviados"] == ASSINATURA
 
 
@@ -477,10 +465,7 @@ def test_tudo_numa_imagem_legenda_loja_acessorios_mercado(monkeypatch):
     wpp = FakeWpp()
     assert main.rodar(FakeRepo([{"nome": "A", "ssid": "a"}]), wpp, GRUPO) == 0
     assert len(wpp.chamadas) == 1
-    blocos = wpp.chamadas[0][3].split("\n\n")
-    assert len(blocos) == 3
-    assert blocos[0] == LEGENDA_A
-    assert blocos[1].startswith("🎁") and blocos[2].startswith("🌙")
+    assert wpp.chamadas[0][3] == ""
     (cima, baixo), = GRADES
     assert len(cima) == 2 and baixo.colunas == 6
 
@@ -538,6 +523,6 @@ def test_falha_ao_montar_painel_manda_legenda_completa_e_grava_assinatura(monkey
 def test_wuzapi_falha_com_acessorios_marca_erro_sem_gravar_assinatura(monkeypatch):
     _setup_ac(monkeypatch)
     repo = FakeRepo([{"nome": "A", "ssid": "a"}])
-    assert main.rodar(repo, FakeWpp(falha_em="Loja de acessórios"), GRUPO) == 1
+    assert main.rodar(repo, FakeWpp(falha_imagem=True), GRUPO) == 1
     campos = repo.atualizacoes[0][1]
     assert campos["status"] == "erro" and "acessorios_enviados" not in campos
