@@ -8,6 +8,17 @@ import org.junit.Test
 
 class LoginRegrasTest {
     @Test
+    fun uaDeNavegadorTiraMarcasDeWebView() {
+        val wv = "Mozilla/5.0 (Linux; Android 14; SM-S911B; wv) AppleWebKit/537.36 " +
+            "(KHTML, like Gecko) Version/4.0 Chrome/131.0.6778.39 Mobile Safari/537.36"
+        assertEquals(
+            "Mozilla/5.0 (Linux; Android 14; SM-S911B) AppleWebKit/537.36 " +
+                "(KHTML, like Gecko) Chrome/131.0.6778.39 Mobile Safari/537.36",
+            uaDeNavegador(wv),
+        )
+    }
+
+    @Test
     fun extraiSsidDoCabecalhoDeCookies() {
         assertEquals("abc.def=", extrairSsid("tdid=1; ssid=abc.def=; clid=uw1"))
         assertEquals("X", extrairSsid("ssid=X"))

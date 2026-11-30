@@ -28,7 +28,14 @@ import androidx.compose.ui.viewinterop.AndroidView
 import br.lojavava.riot.RiotUrls
 import java.net.URI
 
-private const val AVISO = "Entre com e-mail e senha da Riot e marque \"Manter conectado\" (login pelo Google/Apple não funciona aqui)"
+private const val AVISO = "Entre com usuário e senha da Riot e marque \"Manter login\" (login pelo Google/Apple não funciona aqui)"
+
+/**
+ * User-Agent do WebView sem as marcas de WebView ("; wv" e "Version/4.0"),
+ * para a página da Riot se comportar como no Chrome do celular.
+ */
+fun uaDeNavegador(ua: String): String =
+    ua.replace("; wv", "").replace(Regex("""Version/\d+(\.\d+)* """), "")
 private const val SEM_SSID = "Não consegui ler o login da Riot. Tente de novo."
 
 /** Valor do cookie `ssid` num cabeçalho de cookies (`a=1; ssid=X; b=2`), ou null. */
@@ -83,6 +90,8 @@ fun LoginTela(aoObterSsid: (String) -> Unit, erro: String? = null) {
                     WebView(ctx).apply {
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
+                        settings.databaseEnabled = true
+                        settings.userAgentString = uaDeNavegador(settings.userAgentString)
                         var terminou = false
                         fun verificar(view: WebView, url: String?): Boolean {
                             if (!ehRetornoRiot(url)) return false
