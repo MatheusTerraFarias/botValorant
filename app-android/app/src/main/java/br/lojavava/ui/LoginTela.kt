@@ -2,6 +2,7 @@ package br.lojavava.ui
 
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
+import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -25,6 +26,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.webkit.WebSettingsCompat
+import androidx.webkit.WebViewFeature
 import br.lojavava.riot.RiotUrls
 import java.net.URI
 
@@ -88,10 +91,22 @@ fun LoginTela(aoObterSsid: (String) -> Unit, erro: String? = null) {
                 modifier = Modifier.fillMaxSize(),
                 factory = { ctx ->
                     WebView(ctx).apply {
+                        // Sem isso o WebView fica com altura "wrap_content" e a página
+                        // calcula 100vh = 0, cortando o formulário da Riot.
+                        layoutParams = ViewGroup.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                        )
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
                         settings.databaseEnabled = true
                         settings.userAgentString = uaDeNavegador(settings.userAgentString)
+                        // Não mandar o cabeçalho X-Requested-With (nome do app) para a Riot.
+                        if (WebViewFeature.isFeatureSupported(WebViewFeature.REQUESTED_WITH_HEADER_ALLOW_LIST)) {
+                            WebSettingsCompat.setRequestedWithHeaderOriginAllowList(settings, emptySet())
+                        }
+                        // Permite inspecionar a página pelo PC (chrome://inspect) com depuração USB.
+                        WebView.setWebContentsDebuggingEnabled(true)
                         var terminou = false
                         fun verificar(view: WebView, url: String?): Boolean {
                             if (!ehRetornoRiot(url)) return false

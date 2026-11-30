@@ -12,10 +12,14 @@ if [ ! -f "$ENV_ARQ" ]; then
     echo "Falta $ENV_ARQ (com SUPABASE_URL e SUPABASE_KEY)." >&2
     exit 1
 fi
-set -a
-# shellcheck disable=SC1090
-. "$ENV_ARQ" >/dev/null
-set +a
+# Lê só as duas chaves (sem "source", para um erro no arquivo nunca ecoar a chave).
+ler_chave() {
+    grep -E "^(export )?$1[[:space:]]*=" "$ENV_ARQ" | head -n1 \
+        | sed -E "s/^(export )?$1[[:space:]]*=[[:space:]]*//" | tr -d '\r' \
+        | sed -E "s/^[\"']//; s/[\"']$//"
+}
+SUPABASE_URL="$(ler_chave SUPABASE_URL)"
+SUPABASE_KEY="$(ler_chave SUPABASE_KEY)"
 if [ -z "${SUPABASE_URL:-}" ] || [ -z "${SUPABASE_KEY:-}" ]; then
     echo "SUPABASE_URL ou SUPABASE_KEY vazio em $ENV_ARQ." >&2
     exit 1
