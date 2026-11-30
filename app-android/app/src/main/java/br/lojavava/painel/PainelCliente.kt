@@ -35,7 +35,7 @@ class PainelCliente(
     private val http: OkHttpClient,
     private val base: String = BuildConfig.PAINEL_URL,
 ) : FonteEstado {
-    /** Troca convite + ssid por (nome, chave). Lança [ConviteInvalido] no 403. */
+    /** Troca convite + ssid por (nome, chave). Lança [ConviteInvalido] no 403 (ou 400, código malformado). */
     suspend fun conectar(codigo: String, ssid: String): Conectado {
         val r = postar("conectar", "codigo" to codigo, "ssid" to ssid)
         return Conectado(r.texto("nome"), r.texto("chave"))
@@ -70,6 +70,7 @@ class PainelCliente(
             http.newCall(pedido).execute().use { resp ->
                 when {
                     resp.code == 403 -> throw ConviteInvalido()
+                    resp.code == 400 && rota == "conectar" -> throw ConviteInvalido()
                     resp.code == 404 -> throw ContaNaoEncontrada()
                     !resp.isSuccessful -> throw IOException("Painel respondeu HTTP ${resp.code} em $rota")
                 }

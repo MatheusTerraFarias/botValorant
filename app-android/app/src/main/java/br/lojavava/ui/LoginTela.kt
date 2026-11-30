@@ -28,7 +28,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import br.lojavava.riot.RiotUrls
 import java.net.URI
 
-private const val AVISO = "Entre com e-mail e senha da Riot (login pelo Google/Apple não funciona aqui)"
+private const val AVISO = "Entre com e-mail e senha da Riot e marque \"Manter conectado\" (login pelo Google/Apple não funciona aqui)"
 private const val SEM_SSID = "Não consegui ler o login da Riot. Tente de novo."
 
 /** Valor do cookie `ssid` num cabeçalho de cookies (`a=1; ssid=X; b=2`), ou null. */

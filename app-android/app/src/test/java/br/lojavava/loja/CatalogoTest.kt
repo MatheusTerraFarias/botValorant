@@ -63,4 +63,29 @@ class CatalogoTest {
         assertEquals(Item("O Brabo", null), cat["t-1"])
         assertEquals(Item("Título Y", null), cat["t-2"])
     }
+
+    @Test
+    fun cacheCorrompidoEhApagadoERebaixado() = runTest {
+        java.io.File(pasta.root, "catalogo-weapons-skinlevels.json").writeText("""{"data":[{"uuid":"AB""")
+        assertEquals(
+            mapOf("ab-1" to Item("Vândalo Teste", "http://i/1.png"), "ab-2" to Item("", null)),
+            catalogo().skins(),
+        )
+        assertEquals(1, servidor.requestCount)
+        catalogo().skins()
+        assertEquals(1, servidor.requestCount)
+    }
+
+    @Test
+    fun cacheCorrompidoSemRedeDaErroLimpo() = runTest {
+        val arquivo = java.io.File(pasta.root, "catalogo-weapons-skinlevels.json")
+        arquivo.writeText("""{"data":[{"uuid":"AB""")
+        val c = Catalogo(OkHttpClient(), pasta.root, "http://127.0.0.1:1/")
+        try {
+            c.skins()
+            org.junit.Assert.fail("deveria lançar IOException")
+        } catch (_: java.io.IOException) {
+        }
+        org.junit.Assert.assertFalse(arquivo.exists())
+    }
 }

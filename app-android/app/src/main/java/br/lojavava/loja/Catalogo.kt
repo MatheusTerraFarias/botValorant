@@ -3,6 +3,7 @@ package br.lojavava.loja
 import br.lojavava.dados.FonteCatalogo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -13,6 +14,9 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
 import java.io.IOException
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 data class Item(val nome: String, val imagem: String?, val imagemVertical: String? = null)
 
@@ -59,19 +63,50 @@ class Catalogo(
 
     private fun dados(endpoint: String): List<JsonObject> {
         val arquivo = File(cacheDir, "catalogo-" + endpoint.replace('/', '-') + ".json")
-        val texto = if (arquivo.exists() && agora() - arquivo.lastModified() < UM_DIA) {
-            arquivo.readText()
+        val emCache = if (arquivo.exists() && agora() - arquivo.lastModified() < UM_DIA) {
+            lerCache(arquivo)
         } else {
-            try {
-                baixar(endpoint).also {
-                    cacheDir.mkdirs()
-                    arquivo.writeText(it)
-                }
-            } catch (e: IOException) {
-                if (arquivo.exists()) arquivo.readText() else throw e
-            }
+            null
         }
-        return Json.parseToJsonElement(texto).jsonObject.getValue("data").jsonArray.map { it.jsonObject }
+        if (emCache != null) return emCache
+        return try {
+            val texto = baixar(endpoint)
+            val lista = interpretar(texto)
+            gravar(arquivo, texto)
+            lista
+        } catch (e: IOException) {
+            // rede falhou: usa o arquivo vencido, se estiver íntegro
+            lerCache(arquivo) ?: throw e
+        }
+    }
+
+    /** Lê o cache; se estiver corrompido, apaga e trata como sem cache. */
+    private fun lerCache(arquivo: File): List<JsonObject>? {
+        if (!arquivo.exists()) return null
+        return try {
+            interpretar(arquivo.readText())
+        } catch (_: SerializationException) {
+            arquivo.delete()
+            null
+        } catch (_: IllegalArgumentException) {
+            arquivo.delete()
+            null
+        }
+    }
+
+    private fun interpretar(texto: String): List<JsonObject> =
+        Json.parseToJsonElement(texto).jsonObject.getValue("data").jsonArray.map { it.jsonObject }
+
+    /** Grava num temporário e renomeia, para nunca deixar um arquivo pela metade. */
+    private fun gravar(arquivo: File, texto: String) {
+        cacheDir.mkdirs()
+        val tmp = File(cacheDir, arquivo.name + ".tmp")
+        tmp.writeText(texto)
+        try {
+            Files.move(tmp.toPath(), arquivo.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        } catch (_: AtomicMoveNotSupportedException) {
+            Files.move(tmp.toPath(), arquivo.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        }
     }
 
     private fun baixar(endpoint: String): String {

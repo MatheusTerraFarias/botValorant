@@ -54,6 +54,16 @@ class PainelClienteTest {
     }
 
     @Test
+    fun conectar400EhConviteInvalido() = runTest {
+        servidor.enqueue(MockResponse().setResponseCode(400).setBody("""{"erro":"código malformado"}"""))
+        try {
+            cliente.conectar("X", "SSID")
+            fail("deveria lançar ConviteInvalido")
+        } catch (_: ConviteInvalido) {
+        }
+    }
+
+    @Test
     fun atualizarDevolveNome() = runTest {
         servidor.enqueue(MockResponse().setBody("""{"nome":"Fulano"}"""))
         assertEquals("Fulano", cliente.atualizar("CHAVE", "SSID"))

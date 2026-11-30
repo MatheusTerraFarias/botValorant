@@ -22,11 +22,27 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 
+private const val CODIGO_INVALIDO = "Código inválido. Confira e digite de novo."
+private const val ALFABETO_CODIGO = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+
+/**
+ * Mesma regra de `normalizarCodigo` do painel: maiúsculas, sem espaços nem
+ * hífens, exatamente 8 caracteres do alfabeto. Devolve null se não servir.
+ */
+fun normalizarCodigo(entrada: String): String? {
+    val c = entrada.uppercase().filter { !it.isWhitespace() && it != '-' }
+    return c.takeIf { it.length == 8 && it.all { ch -> ch in ALFABETO_CODIGO } }
+}
+
 /** Pede o código de convite gerado no painel. */
 @Composable
 fun ConviteTela(erro: String?, aoContinuar: (String) -> Unit) {
     var codigo by rememberSaveable { mutableStateOf("") }
-    val enviar = { if (codigo.isNotBlank()) aoContinuar(codigo.trim()) }
+    var invalido by rememberSaveable { mutableStateOf(false) }
+    val enviar = {
+        val normalizado = normalizarCodigo(codigo)
+        if (normalizado == null) invalido = true else aoContinuar(normalizado)
+    }
 
     Column(
         Modifier.fillMaxSize().padding(24.dp),
@@ -37,7 +53,10 @@ fun ConviteTela(erro: String?, aoContinuar: (String) -> Unit) {
         Text("Digite o código de convite que o Matheus te mandou.")
         OutlinedTextField(
             value = codigo,
-            onValueChange = { codigo = it },
+            onValueChange = {
+                codigo = it
+                invalido = false
+            },
             label = { Text("Código de convite") },
             singleLine = true,
             keyboardOptions = KeyboardOptions(
@@ -48,7 +67,9 @@ fun ConviteTela(erro: String?, aoContinuar: (String) -> Unit) {
             keyboardActions = KeyboardActions(onDone = { enviar() }),
             modifier = Modifier.fillMaxWidth(),
         )
-        if (erro != null) {
+        if (invalido) {
+            Text(CODIGO_INVALIDO, color = MaterialTheme.colorScheme.error)
+        } else if (erro != null) {
             Text(erro, color = MaterialTheme.colorScheme.error)
         }
         Button(onClick = enviar, enabled = codigo.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
