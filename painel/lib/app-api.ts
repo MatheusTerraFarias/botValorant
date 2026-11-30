@@ -1,0 +1,86 @@
+import "server-only";
+import { normalizarCodigo, usarConvite, ligarConviteConta } from "./convites";
+import {
+  inserirContaApp,
+  assumirConta,
+  contaPorChave,
+  atualizarSsidPorChave,
+} from "./contas";
+import { gerarChaveApp, hashChave } from "./chave-app";
+import { normalizarSsid } from "./ssid";
+
+export type Resposta = { status: number; corpo: object };
+
+const INVALIDO: Resposta = { status: 400, corpo: { erro: "dados inválidos" } };
+const CONVITE_INVALIDO: Resposta = { status: 403, corpo: { erro: "convite inválido" } };
+const NAO_ENCONTRADA: Resposta = { status: 404, corpo: { erro: "conta não encontrada" } };
+const FALHA: Resposta = { status: 500, corpo: { erro: "tente de novo" } };
+
+function campo(entrada: unknown, nome: string): string | null {
+  if (typeof entrada !== "object" || entrada === null) return null;
+  const v = (entrada as Record<string, unknown>)[nome];
+  return typeof v === "string" ? v : null;
+}
+
+function lerSsid(entrada: unknown): string | null {
+  const bruto = campo(entrada, "ssid");
+  if (bruto === null) return null;
+  const ssid = normalizarSsid(bruto);
+  return ssid ? ssid : null;
+}
+
+function lerChave(entrada: unknown): string | null {
+  const c = campo(entrada, "chave");
+  return c !== null && c.length >= 20 && c.length <= 100 ? c : null;
+}
+
+// Loga só o tipo do erro: a mensagem pode conter ssid, chave ou código.
+function falha(e: unknown): Resposta {
+  console.error("app-api: erro inesperado", e instanceof Error ? e.name : typeof e);
+  return FALHA;
+}
+
+export async function conectar(entrada: unknown): Promise<Resposta> {
+  const bruto = campo(entrada, "codigo");
+  const codigo = bruto === null ? null : normalizarCodigo(bruto);
+  const ssid = lerSsid(entrada);
+  if (!codigo || !ssid) return INVALIDO;
+  try {
+    const convite = await usarConvite(codigo);
+    if (!convite) return CONVITE_INVALIDO;
+    const { chave, hash } = gerarChaveApp();
+    if (convite.conta_id) {
+      if (!(await assumirConta(convite.conta_id, ssid, hash))) return CONVITE_INVALIDO;
+    } else {
+      const id = await inserirContaApp(convite.nome, ssid, hash);
+      await ligarConviteConta(codigo, id);
+    }
+    return { status: 200, corpo: { nome: convite.nome, chave } };
+  } catch (e) {
+    return falha(e);
+  }
+}
+
+export async function atualizar(entrada: unknown): Promise<Resposta> {
+  const chave = lerChave(entrada);
+  const ssid = lerSsid(entrada);
+  if (!chave || !ssid) return INVALIDO;
+  try {
+    const nome = await atualizarSsidPorChave(hashChave(chave), ssid);
+    return nome === null ? NAO_ENCONTRADA : { status: 200, corpo: { nome } };
+  } catch (e) {
+    return falha(e);
+  }
+}
+
+export async function estado(entrada: unknown): Promise<Resposta> {
+  const chave = lerChave(entrada);
+  if (!chave) return INVALIDO;
+  try {
+    const conta = await contaPorChave(hashChave(chave));
+    if (!conta) return NAO_ENCONTRADA;
+    return { status: 200, corpo: { nome: conta.nome, status: conta.status, ativo: conta.ativo } };
+  } catch (e) {
+    return falha(e);
+  }
+}
