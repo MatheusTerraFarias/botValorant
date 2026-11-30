@@ -5,28 +5,24 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import br.lojavava.dados.Guardado
+import br.lojavava.loja.Catalogo
 import br.lojavava.painel.ContaNaoEncontrada
 import br.lojavava.painel.ConviteInvalido
 import br.lojavava.painel.PainelCliente
@@ -34,6 +30,8 @@ import br.lojavava.riot.CookieExpirado
 import br.lojavava.riot.RiotCliente
 import br.lojavava.ui.ConviteTela
 import br.lojavava.ui.LoginTela
+import br.lojavava.ui.LojaTela
+import br.lojavava.ui.LojaViewModel
 import br.lojavava.ui.TemaLoja
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -44,7 +42,7 @@ const val MSG_CONTA_REMOVIDA = "Sua conta não está mais no painel. Peça um co
 const val MSG_LOGIN_RECUSADO = "A Riot não aceitou o login. Tente de novo."
 const val MSG_FALHA = "Não deu para falar com o servidor. Confira a internet e tente de novo."
 
-/** Telas do app. A Task 6 troca o conteúdo de [Loja] pela `LojaTela`. */
+/** Telas do app. */
 sealed interface Tela {
     data class Convite(val erro: String? = null) : Tela
     data class Login(val erro: String? = null) : Tela
@@ -62,6 +60,11 @@ class Fluxo(app: Application) : AndroidViewModel(app) {
     val http = OkHttpClient()
     val riot = RiotCliente(http)
     val painel = PainelCliente(http)
+    val catalogo = Catalogo(http, app.cacheDir)
+
+    /** Muda a cada login novo; a `LojaTela` lê a loja de novo quando muda. */
+    var sessaoLoja by mutableIntStateOf(0)
+        private set
 
     var tela: Tela by mutableStateOf(
         if (guardado.chave != null) Tela.Loja(guardado.nome ?: "") else Tela.Convite(),
@@ -76,7 +79,7 @@ class Fluxo(app: Application) : AndroidViewModel(app) {
         tela = Tela.Login()
     }
 
-    /** Pede login de novo para quem já tem chave (cookie expirou). Usado pela Task 6. */
+    /** Pede login de novo para quem já tem chave (cookie expirou). */
     fun reconectar() {
         codigo = null
         tela = Tela.Login()
@@ -87,6 +90,13 @@ class Fluxo(app: Application) : AndroidViewModel(app) {
         guardado.limpar()
         codigo = null
         tela = Tela.Convite(MSG_CONTA_REMOVIDA)
+    }
+
+    /** "Desconectar deste celular": esquece tudo e volta ao convite. */
+    fun desconectar() {
+        guardado.limpar()
+        codigo = null
+        tela = Tela.Convite()
     }
 
     fun voltar() {
@@ -111,12 +121,14 @@ class Fluxo(app: Application) : AndroidViewModel(app) {
                         guardado.nome = r.nome
                         guardado.ssid = renovado
                         codigo = null
+                        sessaoLoja++
                         Tela.Loja(r.nome)
                     }
                     chave != null -> {
                         val nome = painel.atualizar(chave, renovado)
                         guardado.nome = nome
                         guardado.ssid = renovado
+                        sessaoLoja++
                         Tela.Loja(nome)
                     }
                     else -> Tela.Convite()
@@ -164,19 +176,12 @@ fun App(fluxo: Fluxo) {
         Tela.Carregando -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             CircularProgressIndicator()
         }
-        is Tela.Loja -> ConectadoTemporario(t.nome, fluxo::reconectar)
+        is Tela.Loja -> {
+            val loja: LojaViewModel = viewModel {
+                LojaViewModel(fluxo.riot, fluxo.catalogo, fluxo.painel, fluxo.guardado, fluxo::contaRemovida)
+            }
+            LojaTela(t.nome, loja, fluxo.sessaoLoja, fluxo::reconectar, fluxo::desconectar)
+        }
     }
 }
 
-/** Provisório até a Task 6 trazer a `LojaTela`. */
-@Composable
-private fun ConectadoTemporario(nome: String, aoReconectar: () -> Unit) {
-    Column(
-        Modifier.fillMaxSize().padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text("Conectado como $nome", style = MaterialTheme.typography.titleLarge)
-        Button(onClick = aoReconectar) { Text("Entrar de novo na Riot") }
-    }
-}

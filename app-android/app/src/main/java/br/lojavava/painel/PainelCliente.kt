@@ -1,6 +1,8 @@
 package br.lojavava.painel
 
 import br.lojavava.BuildConfig
+import br.lojavava.ui.FonteEstado
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -32,7 +34,7 @@ class ContaNaoEncontrada : Exception("Conta não encontrada")
 class PainelCliente(
     private val http: OkHttpClient,
     private val base: String = BuildConfig.PAINEL_URL,
-) {
+) : FonteEstado {
     /** Troca convite + ssid por (nome, chave). Lança [ConviteInvalido] no 403. */
     suspend fun conectar(codigo: String, ssid: String): Conectado {
         val r = postar("conectar", "codigo" to codigo, "ssid" to ssid)
@@ -43,14 +45,19 @@ class PainelCliente(
     suspend fun atualizar(chave: String, ssid: String): String =
         postar("atualizar", "chave" to chave, "ssid" to ssid).texto("nome")
 
-    /** Estado da conta; null se o painel não respondeu. Lança [ContaNaoEncontrada] no 404. */
-    suspend fun estado(chave: String): Estado? {
-        val r = try {
-            postar("estado", "chave" to chave)
-        } catch (_: IOException) {
-            return null
-        }
-        return Estado(r.texto("nome"), r.texto("status"), r.getValue("ativo").jsonPrimitive.boolean)
+    /**
+     * Estado da conta; null em qualquer falha (rede, 5xx, resposta malformada).
+     * Só o 404 é diferente: lança [ContaNaoEncontrada].
+     */
+    override suspend fun estado(chave: String): Estado? = try {
+        val r = postar("estado", "chave" to chave)
+        Estado(r.texto("nome"), r.texto("status"), r.getValue("ativo").jsonPrimitive.boolean)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: ContaNaoEncontrada) {
+        throw e
+    } catch (_: Exception) {
+        null
     }
 
     private suspend fun postar(rota: String, vararg campos: Pair<String, String>): JsonObject =

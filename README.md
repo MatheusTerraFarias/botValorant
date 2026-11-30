@@ -23,6 +23,36 @@ Todo dia às 21:05 (Brasília) manda no grupo do WhatsApp uma imagem por conta c
 
 O bot avisa no grupo ("⚠️ O login de ... expirou. Troque o cookie dessa conta no painel", com o link se `PAINEL_URL` estiver definida). Repita o passo a passo acima e troque o cookie da conta no painel.
 
+## App de celular ("Loja do Grupo")
+
+App Android (pasta `app-android/`) em que cada pessoa vê a própria loja no celular. O login da Riot é feito dentro do app. Se o bot perder o login, o app mostra uma faixa vermelha; entrar de novo pelo app já atualiza o cookie no painel.
+
+**Como gerar um convite (no painel):**
+
+1. Abra o painel (https://painel-valorant.vercel.app) e vá até **Convites**.
+2. Escolha **Conta nova** (digite o nome) ou **Conta existente** (escolha a conta) e clique em **Gerar convite**.
+3. Mande o código e o APK para a pessoa. O código vale 7 dias e só pode ser usado uma vez.
+4. No app, a pessoa digita o código e entra com e-mail e senha da Riot (login pelo Google/Apple não funciona).
+
+**Como gerar o APK (no PC, Windows):**
+
+```bash
+cd app-android
+set JAVA_HOME=C:\Program Files\Android\Android Studio\jbr
+gradlew.bat :app:assembleRelease
+```
+
+O APK sai em `app-android/app/build/outputs/apk/release/app-release.apk`. Para instalar, mande o arquivo para o celular e permita "instalar apps desconhecidos".
+
+**Chave de assinatura — FAÇA BACKUP:**
+
+- A chave fica em `%USERPROFILE%\lojavava-assinatura.jks` (fora do repositório) e a senha dela em `app-android/keystore.properties` (fora do git).
+- Guarde **os dois arquivos juntos** num lugar seguro (pendrive, nuvem particular). Sem eles não dá para publicar atualizações: o Android recusa instalar por cima um APK assinado com outra chave, e cada pessoa teria que desinstalar e conectar de novo.
+- Nunca mande esses arquivos para ninguém nem coloque no git.
+- Sem o `keystore.properties`, o build de release sai sem assinatura (serve só para desenvolvimento).
+
+Testes do app: `cd app-android && gradlew.bat :app:testDebugUnitTest`.
+
 ## Comandos úteis (no servidor)
 
 ```bash

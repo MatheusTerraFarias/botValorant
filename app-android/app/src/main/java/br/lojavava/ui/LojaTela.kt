@@ -1,0 +1,383 @@
+package br.lojavava.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import br.lojavava.loja.Item
+import coil.compose.AsyncImage
+import kotlinx.coroutines.delay
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/**
+ * Loja do jogador. [sessao] muda a cada login novo e faz a loja ser lida de novo.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LojaTela(
+    nome: String,
+    vm: LojaViewModel,
+    sessao: Int,
+    aoReconectar: () -> Unit,
+    aoDesconectar: () -> Unit,
+) {
+    LaunchedEffect(sessao) { vm.carregar(sessao) }
+    val estado by vm.estado.collectAsState()
+    var ultimaPronta by remember { mutableStateOf<EstadoLoja.Pronta?>(null) }
+    if (estado is EstadoLoja.Pronta) ultimaPronta = estado as EstadoLoja.Pronta
+    var confirmarSaida by remember { mutableStateOf(false) }
+
+    Column(Modifier.fillMaxSize().background(Fundo)) {
+        Topo(
+            titulo = if (nome.isBlank()) "Loja" else "Loja de $nome",
+            aoReconectar = aoReconectar,
+            aoDesconectar = { confirmarSaida = true },
+        )
+        val mostrada = when (val e = estado) {
+            is EstadoLoja.Pronta -> e
+            EstadoLoja.Carregando -> ultimaPronta
+            else -> null
+        }
+        if (mostrada?.botPerdeuLogin == true) {
+            Text(
+                "O bot perdeu seu login — toque para entrar de novo",
+                color = Color.White,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Vermelho)
+                    .clickable(onClick = aoReconectar)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+            )
+        }
+        PullToRefreshBox(
+            isRefreshing = estado is EstadoLoja.Carregando && mostrada != null,
+            onRefresh = vm::recarregar,
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            when {
+                mostrada != null -> Conteudo(mostrada)
+                estado is EstadoLoja.LoginExpirou -> Aviso(
+                    titulo = "Seu login expirou",
+                    texto = "A Riot pediu para você entrar de novo.",
+                    botao = "Entrar de novo",
+                    aoClicar = aoReconectar,
+                )
+                estado is EstadoLoja.Erro -> Aviso(
+                    titulo = "Ops",
+                    texto = (estado as EstadoLoja.Erro).msg,
+                    botao = "Tentar de novo",
+                    aoClicar = vm::recarregar,
+                )
+                else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+            }
+        }
+    }
+
+    if (confirmarSaida) {
+        AlertDialog(
+            onDismissRequest = { confirmarSaida = false },
+            title = { Text("Desconectar deste celular?") },
+            text = {
+                Text(
+                    "O app esquece sua conta neste celular. O bot do grupo continua funcionando. " +
+                        "Para voltar a usar o app, peça um convite novo ao Matheus.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmarSaida = false
+                    aoDesconectar()
+                }) { Text("Desconectar", color = Vermelho) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmarSaida = false }) { Text("Cancelar", color = Texto) }
+            },
+            containerColor = Cartao,
+            titleContentColor = Texto,
+            textContentColor = Texto,
+        )
+    }
+}
+
+@Composable
+private fun Topo(titulo: String, aoReconectar: () -> Unit, aoDesconectar: () -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            titulo,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = Texto,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Box {
+            IconButton(onClick = { menu = true }) {
+                Text("⋮", color = Texto, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            }
+            DropdownMenu(
+                expanded = menu,
+                onDismissRequest = { menu = false },
+                containerColor = Cartao,
+            ) {
+                DropdownMenuItem(
+                    text = { Text("Entrar de novo na Riot", color = Texto) },
+                    onClick = {
+                        menu = false
+                        aoReconectar()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text("Desconectar deste celular", color = Texto) },
+                    onClick = {
+                        menu = false
+                        aoDesconectar()
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun Aviso(titulo: String, texto: String, botao: String, aoClicar: () -> Unit) {
+    // LazyColumn para o puxar-para-atualizar funcionar também aqui.
+    LazyColumn(
+        Modifier.fillMaxSize().padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        item {
+            Text(titulo, style = MaterialTheme.typography.headlineSmall, color = Texto, textAlign = TextAlign.Center)
+        }
+        item { Text(texto, color = TextoFraco, textAlign = TextAlign.Center) }
+        item { Button(onClick = aoClicar) { Text(botao) } }
+    }
+}
+
+/** Segundos que faltam, atualizado a cada segundo. */
+@Composable
+private fun restante(total: Long, desde: Long): Long {
+    val agora by produceState(System.currentTimeMillis(), desde) {
+        while (true) {
+            value = System.currentTimeMillis()
+            delay(1_000)
+        }
+    }
+    return total - (agora - desde) / 1_000
+}
+
+private fun ate(desde: Long, segundos: Long): String =
+    SimpleDateFormat("dd/MM", Locale.US).format(Date(desde + segundos * 1_000))
+
+@Composable
+private fun Conteudo(p: EstadoLoja.Pronta) {
+    val loja = p.loja
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            // O contador só recompõe este título, não a lista inteira.
+            val falta = restante(loja.diariaSegundos, p.carregadaEm)
+            Secao("Loja diária", "troca em ${contador(falta)}")
+        }
+        grade(loja.diaria) { o ->
+            CartaoItem(
+                imagem = p.skins[o.id]?.imagem,
+                nome = nomeSkin(p.skins[o.id]),
+            ) { Preco(precoVp(o.preco)) }
+        }
+
+        loja.mercado?.let { mercado ->
+            item { Secao("Mercado noturno", "até ${ate(p.carregadaEm, loja.mercadoSegundos)}") }
+            grade(mercado) { o ->
+                CartaoItem(
+                    imagem = p.skins[o.id]?.imagem,
+                    nome = nomeSkin(p.skins[o.id]),
+                    selo = "-${o.desconto}%",
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            precoVp(o.precoOriginal),
+                            color = TextoFraco,
+                            fontSize = 12.sp,
+                            textDecoration = TextDecoration.LineThrough,
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Preco(precoVp(o.preco))
+                    }
+                }
+            }
+        }
+
+        loja.acessorios?.let { acessorios ->
+            item { Secao("Acessórios", "até ${ate(p.carregadaEm, loja.acessoriosSegundos)}") }
+            grade(acessorios) { o ->
+                val item = p.acessorios[o.id]
+                CartaoItem(
+                    imagem = item?.imagem,
+                    imagemVertical = item?.imagemVertical,
+                    nome = nomeAcessorio(item),
+                    selo = tipoAcessorio(o.tipo),
+                ) { Preco(precoCr(o.preco)) }
+            }
+        }
+    }
+}
+
+/** Itens em duas colunas. */
+private fun <T> LazyListScope.grade(itens: List<T>, cartao: @Composable (T) -> Unit) {
+    val linhas = itens.chunked(2)
+    items(linhas.size) { i ->
+        val linha = linhas[i]
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            linha.forEach { Box(Modifier.weight(1f)) { cartao(it) } }
+            if (linha.size == 1) Spacer(Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun Secao(titulo: String, detalhe: String) {
+    Row(
+        Modifier.fillMaxWidth().padding(top = 8.dp),
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        Text(
+            titulo,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = Texto,
+            modifier = Modifier.weight(1f),
+        )
+        Text(detalhe, color = TextoFraco, fontSize = 13.sp)
+    }
+}
+
+@Composable
+private fun Preco(texto: String) {
+    Text(texto, color = Texto, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+}
+
+@Composable
+private fun CartaoItem(
+    imagem: String?,
+    nome: String,
+    imagemVertical: String? = null,
+    selo: String? = null,
+    preco: @Composable () -> Unit,
+) {
+    Surface(color = Cartao, shape = RoundedCornerShape(8.dp)) {
+        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Box(Modifier.fillMaxWidth().height(96.dp)) {
+                when {
+                    imagemVertical != null -> Row(
+                        Modifier.fillMaxSize(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Imagem(imagemVertical, Modifier.weight(0.35f).fillMaxSize())
+                        Imagem(imagem, Modifier.weight(0.65f).fillMaxSize())
+                    }
+                    imagem != null -> Imagem(imagem, Modifier.fillMaxSize())
+                    else -> Text(
+                        nome,
+                        color = Texto,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.align(Alignment.Center),
+                    )
+                }
+                if (selo != null) {
+                    Text(
+                        selo,
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(Vermelho)
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                    )
+                }
+            }
+            Text(
+                nome,
+                color = Texto,
+                fontSize = 13.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.height(36.dp),
+            )
+            preco()
+        }
+    }
+}
+
+@Composable
+private fun Imagem(url: String?, modifier: Modifier) {
+    if (url == null) {
+        Box(modifier)
+        return
+    }
+    AsyncImage(
+        model = url,
+        contentDescription = null,
+        contentScale = ContentScale.Fit,
+        modifier = modifier,
+    )
+}

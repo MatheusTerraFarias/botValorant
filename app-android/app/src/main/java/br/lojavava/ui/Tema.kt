@@ -1,30 +1,32 @@
 package br.lojavava.ui
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-private val Vermelho = Color(0xFFFF4655) // vermelho do Valorant
+val Fundo = Color(0xFF0F1923)
+val Cartao = Color(0xFF1F2731)
+val Vermelho = Color(0xFFFF4655) // vermelho do Valorant
+val Texto = Color(0xFFECE8E1)
+val TextoFraco = Texto.copy(alpha = 0.6f)
 
-private val Escuro = darkColorScheme(
+private val Esquema = darkColorScheme(
     primary = Vermelho,
     onPrimary = Color.White,
-    background = Color(0xFF0F1923),
-    surface = Color(0xFF1B2733),
+    background = Fundo,
+    onBackground = Texto,
+    surface = Cartao,
+    onSurface = Texto,
+    surfaceVariant = Cartao,
+    onSurfaceVariant = TextoFraco,
+    surfaceContainer = Cartao,
+    surfaceContainerHigh = Cartao,
+    error = Vermelho,
 )
 
-private val Claro = lightColorScheme(
-    primary = Vermelho,
-    onPrimary = Color.White,
-)
-
+/** Sempre escuro, nas cores do Valorant. */
 @Composable
 fun TemaLoja(conteudo: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = if (isSystemInDarkTheme()) Escuro else Claro,
-        content = conteudo,
-    )
+    MaterialTheme(colorScheme = Esquema, content = conteudo)
 }

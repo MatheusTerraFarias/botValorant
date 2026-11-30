@@ -92,6 +92,20 @@ class PainelClienteTest {
     }
 
     @Test
+    fun estadoComJsonQuebradoEhNulo() = runTest {
+        servidor.enqueue(MockResponse().setBody("""{"nome":"Fulano"}"""))
+        assertNull(cliente.estado("CHAVE"))
+        servidor.enqueue(MockResponse().setBody("não é json"))
+        assertNull(cliente.estado("CHAVE"))
+    }
+
+    @Test
+    fun estadoComErro500EhNulo() = runTest {
+        servidor.enqueue(MockResponse().setResponseCode(500))
+        assertNull(cliente.estado("CHAVE"))
+    }
+
+    @Test
     fun estadoComServidorForaEhNulo() = runTest {
         val porta = ServerSocket(0).use { it.localPort } // porta livre, nada escutando
         val fora = PainelCliente(OkHttpClient(), "http://127.0.0.1:$porta")

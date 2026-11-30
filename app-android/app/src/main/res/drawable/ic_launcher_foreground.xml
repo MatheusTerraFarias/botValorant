@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sacola de compras simples (ícone próprio, sem marca da Riot). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M44,50 L44,42 A10,10 0 0,1 64,42 L64,50"
+        android:strokeColor="#ECE8E1"
+        android:strokeWidth="4"
+        android:strokeLineCap="round" />
+    <path
+        android:fillColor="#FF4655"
+        android:pathData="M34,46 L74,46 L71,80 Q70.5,82 68.5,82 L39.5,82 Q37.5,82 37,80 Z" />
+    <path
+        android:fillColor="#ECE8E1"
+        android:pathData="M54,56 L62,64 L54,72 L46,64 Z" />
+</vector>

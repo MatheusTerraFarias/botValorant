@@ -1,8 +1,16 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
+}
+
+// Chave de assinatura do APK de release. O arquivo fica fora do git
+// (app-android/keystore.properties); sem ele, o release sai sem assinatura.
+val assinatura = rootProject.file("keystore.properties").takeIf { it.exists() }?.let { arquivo ->
+    Properties().apply { arquivo.inputStream().use { load(it) } }
 }
 
 android {
@@ -18,9 +26,21 @@ android {
         buildConfigField("String", "PAINEL_URL", "\"https://painel-valorant.vercel.app\"")
     }
 
+    if (assinatura != null) {
+        signingConfigs {
+            create("release") {
+                storeFile = file(assinatura.getProperty("storeFile"))
+                storePassword = assinatura.getProperty("storePassword")
+                keyAlias = assinatura.getProperty("keyAlias")
+                keyPassword = assinatura.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            if (assinatura != null) signingConfig = signingConfigs.getByName("release")
         }
     }
 
@@ -52,6 +72,7 @@ dependencies {
     implementation("androidx.core:core-ktx:1.16.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.0")
     implementation("androidx.security:security-crypto:1.1.0")
+    implementation("io.coil-kt:coil-compose:2.7.0")
 
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")

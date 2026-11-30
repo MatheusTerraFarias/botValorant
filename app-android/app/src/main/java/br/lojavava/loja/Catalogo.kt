@@ -1,5 +1,6 @@
 package br.lojavava.loja
 
+import br.lojavava.ui.FonteCatalogo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -25,14 +26,14 @@ class Catalogo(
     private val cacheDir: File,
     private val api: String = "https://valorant-api.com/v1/",
     private val agora: () -> Long = System::currentTimeMillis,
-) {
-    suspend fun skins(): Map<String, Item> = withContext(Dispatchers.IO) {
+) : FonteCatalogo {
+    override suspend fun skins(): Map<String, Item> = withContext(Dispatchers.IO) {
         dados("weapons/skinlevels").associate {
             it.uuid() to Item(it.nome(), it.texto("displayIcon"))
         }
     }
 
-    suspend fun acessorios(): Map<String, Item> = withContext(Dispatchers.IO) {
+    override suspend fun acessorios(): Map<String, Item> = withContext(Dispatchers.IO) {
         val cat = mutableMapOf<String, Item>()
         for (i in dados("buddies/levels")) {
             cat[i.uuid()] = Item(i.nome(), i.texto("displayIcon"))

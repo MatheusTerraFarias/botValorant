@@ -4,10 +4,11 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import br.lojavava.ui.Cofre
 
 /** ssid da Riot, chave do app e nome, cifrados no aparelho (Android Keystore). */
 @Suppress("DEPRECATION") // security-crypto 1.1 marca a API como obsoleta, mas segue funcional.
-class Guardado(context: Context) {
+class Guardado(context: Context) : Cofre {
     private val prefs: SharedPreferences = EncryptedSharedPreferences.create(
         context,
         "guardado",
@@ -16,11 +17,11 @@ class Guardado(context: Context) {
         EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
     )
 
-    var ssid: String?
+    override var ssid: String?
         get() = prefs.getString("ssid", null)
         set(v) = gravar("ssid", v)
 
-    var chave: String?
+    override var chave: String?
         get() = prefs.getString("chave", null)
         set(v) = gravar("chave", v)
 
@@ -28,7 +29,7 @@ class Guardado(context: Context) {
         get() = prefs.getString("nome", null)
         set(v) = gravar("nome", v)
 
-    fun limpar() {
+    override fun limpar() {
         prefs.edit().clear().apply()
     }
 

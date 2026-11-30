@@ -1,5 +1,6 @@
 package br.lojavava.riot
 
+import br.lojavava.ui.FonteLoja
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -43,7 +44,7 @@ data class RiotUrls(
 class RiotCliente(
     private val http: OkHttpClient,
     private val base: RiotUrls = RiotUrls(),
-) {
+) : FonteLoja {
     private val semRedirecionar = http.newBuilder()
         .followRedirects(false)
         .followSslRedirects(false)
@@ -52,7 +53,7 @@ class RiotCliente(
     private val jsonVazio = "{}".toRequestBody("application/json".toMediaType())
 
     /** Devolve (json_da_loja, ssid_atual). Lança [CookieExpirado] se o ssid não vale mais. */
-    suspend fun buscarLoja(ssid: String): Pair<JsonObject, String> = withContext(Dispatchers.IO) {
+    override suspend fun buscarLoja(ssid: String): Pair<JsonObject, String> = withContext(Dispatchers.IO) {
         val (token, ssidAtual) = reauth(ssid)
         val auth = "Bearer $token"
 
