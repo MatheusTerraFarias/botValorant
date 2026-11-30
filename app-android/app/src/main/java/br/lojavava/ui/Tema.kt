@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.Color
 val Fundo = Color(0xFF0F1923)
 val Cartao = Color(0xFF1F2731)
 val Vermelho = Color(0xFFFF4655) // vermelho do Valorant
+val Verde = Color(0xFF1B8A5A) // faixa de atualização
 val Texto = Color(0xFFECE8E1)
 val TextoFraco = Texto.copy(alpha = 0.6f)
 

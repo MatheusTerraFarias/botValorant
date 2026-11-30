@@ -13,6 +13,19 @@ val assinatura = rootProject.file("keystore.properties").takeIf { it.exists() }?
     Properties().apply { arquivo.inputStream().use { load(it) } }
 }
 
+// URL pública do Supabase (não é segredo), lida de ../supabase.env (fora do git).
+// Só a SUPABASE_URL é lida; a chave nunca entra no build. Sem o arquivo, o app não checa atualização.
+val supabaseUrl: String = rootProject.file("../supabase.env").takeIf { it.exists() }
+    ?.readLines()
+    ?.map { it.trim() }
+    ?.firstOrNull { it.startsWith("SUPABASE_URL=") }
+    ?.substringAfter("=")
+    ?.trim()
+    ?.trim('"', '\'')
+    ?.trimEnd('/')
+    ?: ""
+val atualizacaoUrl = if (supabaseUrl.isBlank()) "" else "$supabaseUrl/storage/v1/object/public/app/"
+
 android {
     namespace = "br.lojavava"
     compileSdk = 36
@@ -21,9 +34,10 @@ android {
         applicationId = "br.lojavava"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
         buildConfigField("String", "PAINEL_URL", "\"https://painel-valorant.vercel.app\"")
+        buildConfigField("String", "ATUALIZACAO_URL", "\"$atualizacaoUrl\"")
     }
 
     if (assinatura != null) {

@@ -47,6 +47,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import br.lojavava.atualizacao.EstadoAtualizacao
 import br.lojavava.loja.Item
 import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
@@ -56,6 +57,7 @@ import java.util.Locale
 
 /**
  * Loja do jogador. [sessao] muda a cada login novo e faz a loja ser lida de novo.
+ * [atualizacao] liga a faixa "Atualização disponível" (nunca segura a loja).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -63,6 +65,8 @@ fun LojaTela(
     nome: String,
     vm: LojaViewModel,
     sessao: Int,
+    atualizacao: EstadoAtualizacao,
+    aoAtualizar: () -> Unit,
     aoReconectar: () -> Unit,
     aoDesconectar: () -> Unit,
 ) {
@@ -83,6 +87,7 @@ fun LojaTela(
             EstadoLoja.Carregando -> ultimaPronta
             else -> null
         }
+        FaixaAtualizacao(atualizacao, aoAtualizar)
         if (mostrada?.botPerdeuLogin == true) {
             Text(
                 "O bot perdeu seu login — toque para entrar de novo",
@@ -144,6 +149,26 @@ fun LojaTela(
             titleContentColor = Texto,
             textContentColor = Texto,
         )
+    }
+}
+
+@Composable
+private fun FaixaAtualizacao(estado: EstadoAtualizacao, aoAtualizar: () -> Unit) {
+    val (texto, aviso) = when (estado) {
+        EstadoAtualizacao.Nenhuma -> return
+        is EstadoAtualizacao.Baixando -> "Baixando atualização…" to null
+        is EstadoAtualizacao.Disponivel ->
+            "Atualização disponível (v${estado.versao.versionName}) — toque para atualizar" to estado.aviso
+    }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(Verde)
+            .clickable(enabled = estado is EstadoAtualizacao.Disponivel, onClick = aoAtualizar)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+    ) {
+        Text(texto, color = Color.White, fontWeight = FontWeight.Bold)
+        if (aviso != null) Text(aviso, color = Color.White, fontSize = 13.sp)
     }
 }
 

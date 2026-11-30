@@ -51,6 +51,14 @@ O APK sai em `app-android/app/build/outputs/apk/release/app-release.apk`. Para i
 - Nunca mande esses arquivos para ninguém nem coloque no git.
 - Sem o `keystore.properties`, o build de release sai sem assinatura (serve só para desenvolvimento).
 
+**Como publicar uma atualização (o app avisa sozinho):**
+
+1. Em `app-android/app/build.gradle.kts`, aumente `versionCode` (ex.: 2 → 3) e mude `versionName` (ex.: "1.1" → "1.2").
+2. No Git Bash: `cd app-android && ./publicar.sh`. O script gera o APK de release e sobe `vitrine.apk` e `versao.json` para o bucket público `app` do Supabase (usa `../supabase.env`; só mostra os códigos HTTP).
+3. Na próxima vez que a pessoa abrir o app, aparece a faixa "Atualização disponível"; ela toca, o app baixa o APK e abre o instalador do Android (na primeira vez o Android pede para permitir que o Vitrine instale apps).
+
+Quem ainda está na versão 1.0 (sem essa faixa) precisa receber a 1.1 pelo jeito antigo, uma única vez.
+
 Testes do app: `cd app-android && gradlew.bat :app:testDebugUnitTest`.
 
 ## Comandos úteis (no servidor)

@@ -12,6 +12,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -21,6 +22,14 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import br.lojavava.atualizacao.AtualizacaoCliente
+import br.lojavava.atualizacao.EstadoAtualizacao
+import br.lojavava.atualizacao.MSG_FALHA_ATUALIZACAO
+import br.lojavava.atualizacao.MSG_PERMITIR_INSTALAR
+import br.lojavava.atualizacao.abrirInstalador
+import br.lojavava.atualizacao.arquivoApk
+import br.lojavava.atualizacao.pedirPermissaoInstalar
+import br.lojavava.atualizacao.podeInstalar
 import br.lojavava.dados.Guardado
 import br.lojavava.loja.Catalogo
 import br.lojavava.painel.ContaNaoEncontrada
@@ -61,6 +70,12 @@ class Fluxo(app: Application) : AndroidViewModel(app) {
     val riot = RiotCliente(http)
     val painel = PainelCliente(http)
     val catalogo = Catalogo(http, app.cacheDir)
+    private val atualizacao = AtualizacaoCliente(http)
+
+    /** Faixa "Atualização disponível" da tela da loja. */
+    var estadoAtualizacao: EstadoAtualizacao by mutableStateOf(EstadoAtualizacao.Nenhuma)
+        private set
+    private var atualizacaoVerificada = false
 
     /** Muda a cada login novo; a `LojaTela` lê a loja de novo quando muda. */
     var sessaoLoja by mutableIntStateOf(0)
@@ -104,6 +119,47 @@ class Fluxo(app: Application) : AndroidViewModel(app) {
             codigo != null -> Tela.Convite().also { codigo = null }
             guardado.chave != null -> Tela.Loja(guardado.nome ?: "")
             else -> Tela.Convite()
+        }
+    }
+
+    /** Pergunta uma vez por abertura do app se há versão nova; falhas só deixam a faixa escondida. */
+    fun verificarAtualizacao() {
+        if (atualizacaoVerificada) return
+        atualizacaoVerificada = true
+        viewModelScope.launch {
+            atualizacao.verificar(BuildConfig.VERSION_CODE)?.let {
+                estadoAtualizacao = EstadoAtualizacao.Disponivel(it)
+            }
+        }
+    }
+
+    /**
+     * Toque na faixa: sem permissão para instalar apps, abre a tela do Android para isso
+     * (a pessoa volta e toca de novo); com permissão, baixa o APK e abre o instalador.
+     */
+    fun atualizar() {
+        val versao = (estadoAtualizacao as? EstadoAtualizacao.Disponivel)?.versao ?: return
+        val app = getApplication<Application>()
+        if (!podeInstalar(app)) {
+            estadoAtualizacao = EstadoAtualizacao.Disponivel(versao, MSG_PERMITIR_INSTALAR)
+            try {
+                pedirPermissaoInstalar(app)
+            } catch (_: Exception) {
+                // Sem a tela de permissão neste aparelho: a linha de aviso já explica o que fazer.
+            }
+            return
+        }
+        estadoAtualizacao = EstadoAtualizacao.Baixando(versao)
+        viewModelScope.launch {
+            estadoAtualizacao = try {
+                val apk = atualizacao.baixar(arquivoApk(app))
+                abrirInstalador(app, apk)
+                EstadoAtualizacao.Disponivel(versao)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                EstadoAtualizacao.Disponivel(versao, MSG_FALHA_ATUALIZACAO)
+            }
         }
     }
 
@@ -177,10 +233,11 @@ fun App(fluxo: Fluxo) {
             CircularProgressIndicator()
         }
         is Tela.Loja -> {
+            LaunchedEffect(Unit) { fluxo.verificarAtualizacao() }
             val loja: LojaViewModel = viewModel {
                 LojaViewModel(fluxo.riot, fluxo.catalogo, fluxo.painel, fluxo.guardado, fluxo::contaRemovida)
             }
-            LojaTela(t.nome, loja, fluxo.sessaoLoja, fluxo::reconectar) {
+            LojaTela(t.nome, loja, fluxo.sessaoLoja, fluxo.estadoAtualizacao, fluxo::atualizar, fluxo::reconectar) {
                 loja.parar()
                 fluxo.desconectar()
             }
