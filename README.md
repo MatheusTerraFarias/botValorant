@@ -23,7 +23,7 @@ Todo dia às 21:05 (Brasília) manda no grupo do WhatsApp uma imagem por conta c
 
 O bot avisa no grupo ("⚠️ O login de ... expirou. Troque o cookie dessa conta no painel", com o link se `PAINEL_URL` estiver definida). Repita o passo a passo acima e troque o cookie da conta no painel.
 
-## App de celular ("Loja do Grupo")
+## App de celular ("Vitrine")
 
 App Android (pasta `app-android/`) em que cada pessoa vê a própria loja no celular. O login da Riot é feito dentro do app. Se o bot perder o login, o app mostra uma faixa vermelha; entrar de novo pelo app já atualiza o cookie no painel.
 

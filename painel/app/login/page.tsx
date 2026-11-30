@@ -14,7 +14,7 @@ export default async function Login({
   return (
     <main className="centro">
       <form action={entrar} className="cartao login">
-        <h1>Painel de contas</h1>
+        <h1>Vitrine</h1>
         <label htmlFor="senha">Senha</label>
         <input id="senha" name="senha" type="password" autoComplete="current-password" required autoFocus />
         {erro ? <p className="erro">Senha incorreta.</p> : null}
