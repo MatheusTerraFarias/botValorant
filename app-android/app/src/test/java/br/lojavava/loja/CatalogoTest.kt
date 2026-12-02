@@ -23,7 +23,7 @@ class CatalogoTest {
         "/weapons/skinlevels" to """{"data":[{"uuid":"AB-1","displayName":"Vândalo Teste","displayIcon":"http://i/1.png"},{"uuid":"AB-2","displayName":null,"displayIcon":null}]}""",
         "/buddies/levels" to """{"data":[{"uuid":"B-1","displayName":"Chaveiro X","displayIcon":"http://i/b.png"},{"uuid":"B-2","displayName":null}]}""",
         "/sprays" to """{"data":[{"uuid":"S-1","displayName":"Spray X","displayIcon":"http://i/s.png","fullTransparentIcon":"http://i/st.png"}]}""",
-        "/playercards" to """{"data":[{"uuid":"C-1","displayName":"Card X","displayIcon":"http://i/c.png","wideArt":"http://i/cw.png","largeArt":"http://i/cl.png"}]}""",
+        "/playercards" to """{"data":[{"uuid":"C-1","displayName":"Card X","displayIcon":"http://i/c.png","wideArt":"http://i/cw.png","largeArt":"http://i/cl.png","smallArt":"http://i/cs.png"},{"uuid":"C-2","displayName":"Sem arte","smallArt":null}]}""",
         "/weapons" to javaClass.classLoader!!.getResource("weapons_skins.json")!!.readText(),
         "/competitivetiers" to """{"data":[
             {"uuid":"EP-1","tiers":[{"tier":18,"tierName":"VELHO","smallIcon":"http://i/v18.png"}]},
@@ -55,6 +55,11 @@ class CatalogoTest {
     fun encerrar() = servidor.shutdown()
 
     private fun catalogo() = Catalogo(OkHttpClient(), pasta.root, servidor.url("/").toString())
+
+    @Test
+    fun cardsPeloUuidComSmallArt() = runTest {
+        assertEquals(mapOf("c-1" to "http://i/cs.png"), catalogo().cards())
+    }
 
     @Test
     fun skinsComCacheDe24h() = runTest {

@@ -1,0 +1,35 @@
+{
+  "Subject": "EU-PUUID",
+  "Version": 42,
+  "Guns": [
+    {
+      "ID": "9C82E19D-4575-0200-1A81-3EACF00CF872",
+      "CharmInstanceID": "A1B2",
+      "CharmID": "C3D4",
+      "CharmLevelID": "E5F6",
+      "SkinID": "AAAA-SKIN-VANDAL",
+      "SkinLevelID": "AAAA-NIVEL-VANDAL",
+      "ChromaID": "AAAA-CROMA-VANDAL",
+      "Attachments": []
+    },
+    {
+      "ID": "29A0CFAB-485B-F5D5-779A-B59F85E204A8",
+      "SkinID": "BBBB-SKIN-CLASSIC",
+      "SkinLevelID": "",
+      "ChromaID": null,
+      "Attachments": []
+    },
+    {
+      "ID": "SEM-SKIN"
+    }
+  ],
+  "Sprays": [],
+  "Identity": {
+    "PlayerCardID": "CCCC-CARD-1",
+    "PlayerTitleID": "TTTT-1",
+    "AccountLevel": 120,
+    "PreferredLevelBorderID": "",
+    "HideAccountLevel": false
+  },
+  "Incognito": false
+}

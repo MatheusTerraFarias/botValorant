@@ -5,6 +5,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.MediaType.Companion.toMediaType
@@ -69,16 +71,19 @@ class RiotCliente(
             "entitlements",
         ).getValue("entitlements_token").jsonPrimitive.content
 
-        val puuid = pedir(
+        val userinfo = pedir(
             Request.Builder().url(base.userinfo)
                 .header("Authorization", auth).build(),
             "userinfo",
-        ).getValue("sub").jsonPrimitive.content
+        )
+        val puuid = userinfo.getValue("sub").jsonPrimitive.content
+        val nick = ((userinfo["acct"] as? JsonObject)?.get("game_name") as? JsonPrimitive)
+            ?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
 
         val versao = pedir(Request.Builder().url(base.versao).build(), "versão")
             .getValue("data").jsonObject.getValue("riotClientVersion").jsonPrimitive.content
 
-        SessaoRiot(token, entitlements, puuid, versao, ssidAtual)
+        SessaoRiot(token, entitlements, puuid, versao, ssidAtual, nick)
     }
 
     override suspend fun loja(s: SessaoRiot): JsonObject = withContext(Dispatchers.IO) {

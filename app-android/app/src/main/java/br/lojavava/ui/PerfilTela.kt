@@ -54,6 +54,9 @@ fun PerfilTela(
     carteiraDaLoja: Carteira?,
     aoReconectar: () -> Unit,
     aoAtualizar: () -> Unit,
+    /** Nome do topo (nick do jogo ou do convite) e arte do card equipado (null → sem quadrado). */
+    nome: String = "",
+    cardUrl: String? = null,
 ) {
     LazyColumn(
         Modifier.fillMaxSize().background(Fundo),
@@ -61,14 +64,7 @@ fun PerfilTela(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item(key = "titulo") {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "Perfil",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = Texto,
-                    modifier = Modifier.weight(1f),
-                )
+            TopoJogador(nick = nome, cardUrl = cardUrl, subtitulo = "Perfil", tamanhoCard = 64.dp) {
                 TextButton(onClick = aoAtualizar) { Text("Atualizar", color = Destaque) }
             }
         }

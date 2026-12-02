@@ -43,6 +43,12 @@ interface FonteCatalogo {
     suspend fun detalhes(): Map<String, SkinDetalhe>
 }
 
+/** Arte pequena dos cards de jogador ([br.lojavava.loja.Catalogo]). */
+interface FonteCards {
+    /** uuid do card em minúsculas → `smallArt`. */
+    suspend fun cards(): Map<String, String>
+}
+
 /** O que a aba Perfil precisa do catálogo ([br.lojavava.loja.Catalogo]), em pt-BR. */
 interface FonteCatalogoPerfil {
     /** Número do tier → nome e ícone (episódio mais novo). */

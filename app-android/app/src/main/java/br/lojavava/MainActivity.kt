@@ -61,6 +61,8 @@ import br.lojavava.ui.HistoricoTela
 import br.lojavava.historico.HistoricoViewModel
 import br.lojavava.ui.PerfilTela
 import br.lojavava.perfil.PerfilViewModel
+import br.lojavava.perfil.JogadorViewModel
+import br.lojavava.perfil.nomeTopo
 import br.lojavava.ui.LoginTela
 import br.lojavava.ui.SkinTela
 import br.lojavava.ui.LojaTela
@@ -343,14 +345,25 @@ fun App(fluxo: Fluxo) {
             carteiraDaLoja = { (loja.estado.value as? EstadoLoja.Pronta)?.carteira },
         )
     }
+    // Nick + loadout (card e skins equipadas): uma vez por login, compartilhado pelas abas.
+    val jogador: JogadorViewModel = viewModel {
+        JogadorViewModel(
+            fluxo.riot,
+            fluxo.catalogo,
+            lerSsid = { fluxo.guardado.ssid },
+            guardarSsid = { fluxo.guardado.ssid = it },
+            sessaoAtual = { loja.sessao },
+        )
+    }
     // Estado de cada aba (busca, rolagem) sobrevive à ida para a tela da skin e à troca de aba.
     val abasSalvas = rememberSaveableStateHolder()
-    DisposableEffect(fluxo, loja, colecao, perfil, historico, abasSalvas) {
+    DisposableEffect(fluxo, loja, colecao, perfil, historico, jogador, abasSalvas) {
         fluxo.pararAbas = {
             loja.parar()
             colecao.parar()
             perfil.parar()
             historico.parar()
+            jogador.parar()
             Aba.entries.forEach { abasSalvas.removeState(it.name) }
         }
         onDispose { fluxo.pararAbas = {} }
@@ -374,6 +387,11 @@ fun App(fluxo: Fluxo) {
             LaunchedEffect(fluxo.sessaoLoja, lojaPronta, fluxo.aba) {
                 if (lojaPronta || fluxo.aba == Aba.Colecao) colecao.carregar(fluxo.sessaoLoja)
             }
+            // Topo (nick + card): depois que a loja abriu a sessão, ou ao abrir outra aba que usa.
+            LaunchedEffect(fluxo.sessaoLoja, lojaPronta, fluxo.aba) {
+                if (lojaPronta || fluxo.aba != Aba.Loja) jogador.carregar(fluxo.sessaoLoja)
+            }
+            val estadoJogador by jogador.estado.collectAsState()
             val idsColecao = (estadoColecao as? EstadoColecao.Pronta)?.ids ?: emptySet()
             Abas(fluxo.aba, fluxo::escolherAba) { aba ->
                 abasSalvas.SaveableStateProvider(aba.name) {
@@ -390,6 +408,8 @@ fun App(fluxo: Fluxo) {
                                 fluxo.listaDesejos,
                                 idsColecao,
                                 fluxo::desconectar,
+                                nick = estadoJogador.nick,
+                                cardUrl = estadoJogador.cardUrl,
                             )
                         }
                         Aba.Desejos -> DesejosTela(fluxo.listaDesejos, fluxo.catalogo, fluxo::aoAbrirSkin)
@@ -415,6 +435,8 @@ fun App(fluxo: Fluxo) {
                                 (estadoLoja as? EstadoLoja.Pronta)?.carteira,
                                 fluxo::reconectar,
                                 perfil::recarregar,
+                                nome = nomeTopo(estadoJogador.nick, t.nome, padrao = "Perfil"),
+                                cardUrl = estadoJogador.cardUrl,
                             )
                         }
                     }

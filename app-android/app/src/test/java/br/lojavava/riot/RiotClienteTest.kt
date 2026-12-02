@@ -152,6 +152,39 @@ class RiotClienteTest {
     }
 
     @Test
+    fun nickVemDoAcctDoUserinfo() = runTest {
+        servidor.enqueue(
+            MockResponse().setResponseCode(303)
+                .setHeader("Location", "https://playvalorant.com/opt_in#access_token=TOK"),
+        )
+        servidor.enqueue(MockResponse().setBody("""{"entitlements_token":"ENT"}"""))
+        servidor.enqueue(
+            MockResponse().setBody("""{"sub":"P","acct":{"type":0,"state":"ENABLED","game_name":"Matheco","tag_line":"BR1"}}"""),
+        )
+        servidor.enqueue(MockResponse().setBody("""{"data":{"riotClientVersion":"v"}}"""))
+
+        val s = cliente.abrirSessao("VELHO")
+        assertEquals("Matheco", s.nick)
+        assertEquals("P", s.puuid)
+        assertTrue("toString não mostra token", !s.toString().contains("TOK"))
+    }
+
+    @Test
+    fun semAcctNickNulo() = runTest {
+        servidor.enqueue(
+            MockResponse().setResponseCode(303)
+                .setHeader("Location", "https://playvalorant.com/opt_in#access_token=TOK"),
+        )
+        servidor.enqueue(MockResponse().setBody("""{"entitlements_token":"ENT"}"""))
+        servidor.enqueue(MockResponse().setBody("""{"sub":"P","acct":{"game_name":""}}"""))
+        servidor.enqueue(MockResponse().setBody("""{"data":{"riotClientVersion":"v"}}"""))
+        assertEquals(null, cliente.abrirSessao("VELHO").nick)
+
+        enfileirarLogin()
+        assertEquals(null, cliente.abrirSessao("VELHO").nick)
+    }
+
+    @Test
     fun getUsaCaminhoNoPdComCabecalhos() = runTest {
         val s = SessaoRiot("TOK", "ENT", "P", "v", "S")
         servidor.enqueue(MockResponse().setBody("""{"ok":true}"""))

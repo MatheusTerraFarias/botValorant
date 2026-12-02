@@ -1,5 +1,6 @@
 package br.lojavava.loja
 
+import br.lojavava.dados.FonteCards
 import br.lojavava.dados.FonteCatalogo
 import br.lojavava.dados.FonteCatalogoPerfil
 import br.lojavava.perfil.Tier
@@ -38,7 +39,7 @@ class Catalogo(
     private val cacheDir: File,
     private val api: String = "https://valorant-api.com/v1/",
     private val agora: () -> Long = System::currentTimeMillis,
-) : FonteCatalogo, FonteCatalogoPerfil {
+) : FonteCatalogo, FonteCatalogoPerfil, FonteCards {
     override suspend fun skins(): Map<String, Item> = withContext(Dispatchers.IO) {
         dados("weapons/skinlevels").associate {
             it.uuid() to Item(it.nome(), it.texto("displayIcon"))
@@ -67,6 +68,11 @@ class Catalogo(
             cat[i.uuid()] = Item(i.texto("titleText") ?: i.nome(), null)
         }
         cat
+    }
+
+    /** Card sem `smallArt` fica de fora (o topo mostra só o nick). */
+    override suspend fun cards(): Map<String, String> = withContext(Dispatchers.IO) {
+        dados("playercards").mapNotNull { c -> c.texto("smallArt")?.let { c.uuid() to it } }.toMap()
     }
 
     /**

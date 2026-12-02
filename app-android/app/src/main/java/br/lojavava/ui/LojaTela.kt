@@ -49,6 +49,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import br.lojavava.atualizacao.EstadoAtualizacao
 import br.lojavava.colecao.possui
+import br.lojavava.perfil.nomeTopo
+import br.lojavava.perfil.subtituloLoja
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.runtime.rememberCoroutineScope
@@ -83,6 +85,9 @@ fun LojaTela(
     /** Skins que a conta já tem (vazio enquanto a coleção não chega ou se falhar). */
     colecao: Set<String> = emptySet(),
     aoDesconectar: () -> Unit,
+    /** Nick do jogo (null → [nome] do convite) e arte do card equipado (null → sem quadrado). */
+    nick: String? = null,
+    cardUrl: String? = null,
 ) {
     LaunchedEffect(sessao) { vm.carregar(sessao) }
     val estado by vm.estado.collectAsState()
@@ -118,17 +123,19 @@ fun LojaTela(
     }
 
     Column(Modifier.fillMaxSize().background(Fundo)) {
-        Topo(
-            titulo = if (nome.isBlank()) "Loja" else "Loja de $nome",
-            aoReconectar = aoReconectar,
-            aoCompartilhar = aoCompartilhar,
-            aoDesconectar = { confirmarSaida = true },
-        )
         val mostrada = when (val e = estado) {
             is EstadoLoja.Pronta -> e
             EstadoLoja.Carregando -> ultimaPronta
             else -> null
         }
+        Topo(
+            nome = nomeTopo(nick, nome),
+            cardUrl = cardUrl,
+            pronta = mostrada,
+            aoReconectar = aoReconectar,
+            aoCompartilhar = aoCompartilhar,
+            aoDesconectar = { confirmarSaida = true },
+        )
         FaixaAtualizacao(atualizacao, aoAtualizar)
         if (mostrada?.botPerdeuLogin == true) {
             Text(
@@ -216,25 +223,21 @@ private fun FaixaAtualizacao(estado: EstadoAtualizacao, aoAtualizar: () -> Unit)
 
 @Composable
 private fun Topo(
-    titulo: String,
+    nome: String,
+    cardUrl: String?,
+    pronta: EstadoLoja.Pronta?,
     aoReconectar: () -> Unit,
     aoCompartilhar: (() -> Unit)?,
     aoDesconectar: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
-    Row(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    val falta = pronta?.let { restante(it.loja.diariaSegundos, it.carregadaEm) }
+    TopoJogador(
+        nick = nome,
+        cardUrl = cardUrl,
+        subtitulo = subtituloLoja(falta),
+        modifier = Modifier.padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
     ) {
-        Text(
-            titulo,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            color = Texto,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
         Box {
             IconButton(onClick = { menu = true }) {
                 Text("⋮", color = Texto, fontSize = 22.sp, fontWeight = FontWeight.Bold)

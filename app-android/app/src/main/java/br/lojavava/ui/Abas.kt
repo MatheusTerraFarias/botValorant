@@ -41,7 +41,7 @@ fun Abas(atual: Aba, aoEscolher: (Aba) -> Unit, conteudo: @Composable (Aba) -> U
                 NavigationBarItem(
                     selected = aba == atual,
                     onClick = { aoEscolher(aba) },
-                    icon = { Icon(aba.icone, contentDescription = aba.rotulo) },
+                    icon = { Icon(aba.icone, contentDescription = null) },
                     label = { Text(aba.rotulo, fontSize = 11.sp, maxLines = 1) },
                     colors = NavigationBarItemDefaults.colors(
                         selectedIconColor = Destaque,
