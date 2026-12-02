@@ -415,6 +415,7 @@ fun App(fluxo: Fluxo) {
                         Aba.Desejos -> DesejosTela(fluxo.listaDesejos, fluxo.catalogo, fluxo::aoAbrirSkin)
                         Aba.Colecao -> ColecaoTela(
                             estadoColecao,
+                            estadoJogador.loadout,
                             fluxo.catalogo,
                             fluxo::aoAbrirSkin,
                             fluxo::reconectar,

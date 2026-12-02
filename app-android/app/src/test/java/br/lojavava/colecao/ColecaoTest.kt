@@ -1,7 +1,12 @@
 package br.lojavava.colecao
 
 import br.lojavava.dados.FonteRiot
+import br.lojavava.loja.ArmaCatalogo
+import br.lojavava.loja.ORDEM_CATEGORIAS
 import br.lojavava.loja.SkinDetalhe
+import br.lojavava.loja.Variacao
+import br.lojavava.perfil.ArmaEquipada
+import br.lojavava.perfil.Loadout
 import br.lojavava.riot.CookieExpirado
 import br.lojavava.riot.RiotHttp
 import br.lojavava.riot.SessaoRiot
@@ -56,7 +61,113 @@ private class RiotFalso(
 
 private val SESSAO = SessaoRiot("TOK", "ENT", "PUUID", "v", "SSID")
 
+private fun skinArma(
+    nivel1: String,
+    nome: String,
+    armaId: String,
+    skinId: String,
+    imagem: String? = "http://i/$skinId.png",
+    cores: List<Pair<String, String?>> = emptyList(),
+    outros: List<String> = emptyList(),
+) = SkinDetalhe(
+    nivel1, nome, imagem, emptyList(), cores.map { Variacao(nome, it.second, null) }, "arma-$armaId", outros,
+    skinId = skinId, armaId = armaId, coresIds = cores.map { it.first },
+)
+
+private val ARMAS = mapOf(
+    "faca" to ArmaCatalogo("faca", "Faca", "Corpo a corpo", "http://i/faca.png", "sk-faca"),
+    "classic" to ArmaCatalogo("classic", "Classic", "Pistolas", "http://i/classic.png", "sk-classic"),
+    "vandal" to ArmaCatalogo("vandal", "Vandal", "Rifles", "http://i/vandal.png", "sk-vandal"),
+    "phantom" to ArmaCatalogo("phantom", "Phantom", "Rifles", "http://i/phantom.png", null),
+    "spectre" to ArmaCatalogo("spectre", "Spectre", "SMGs", null, null),
+)
+
+private val DETALHES = listOf(
+    skinArma("lv-vandal", "Vandal Padrão", "vandal", "sk-vandal", imagem = null),
+    skinArma(
+        "lv-reaver", "Reaver Vandal", "vandal", "sk-reaver",
+        cores = listOf("ch-r1" to "http://i/r1.png", "ch-r2" to "http://i/r2.png"),
+        outros = listOf("lv-reaver-2"),
+    ),
+    skinArma("lv-prime", "Prime Vandal", "vandal", "sk-prime"),
+    skinArma("lv-oni", "Oni Phantom", "phantom", "sk-oni"),
+    skinArma("lv-faca", "Faca Padrão", "faca", "sk-faca", imagem = null),
+    skinArma("lv-classic", "Classic Padrão", "classic", "sk-classic", imagem = null),
+).associateBy { it.nivel1 }
+
+private fun equipada(arma: String, skin: String, chroma: String? = null) =
+    arma to ArmaEquipada(arma, skin, null, chroma)
+
 class ColecaoTest {
+    @Test
+    fun `equipada achada pelo SkinID usa a imagem da cor equipada`() {
+        val loadout = Loadout(null, mapOf(equipada("vandal", "sk-reaver", "ch-r2")))
+        val vandal = montarColecao(setOf("lv-reaver"), DETALHES, ARMAS, loadout)
+            .flatMap { it.second }.first { it.armaId == "vandal" }
+        assertEquals("Reaver Vandal", vandal.nomeEquipada)
+        assertEquals("http://i/r2.png", vandal.imagemEquipada)
+        assertEquals("lv-reaver", vandal.nivelEquipada)
+    }
+
+    @Test
+    fun `cor base ou desconhecida usa a imagem da skin`() {
+        for (cor in listOf("ch-r1", "ch-outra", null)) {
+            val loadout = Loadout(null, mapOf(equipada("vandal", "sk-reaver", cor)))
+            val vandal = montarColecao(emptySet(), DETALHES, ARMAS, loadout)
+                .flatMap { it.second }.first { it.armaId == "vandal" }
+            assertEquals("http://i/sk-reaver.png", vandal.imagemEquipada)
+        }
+    }
+
+    @Test
+    fun `sem skin conhecida ou sem loadout mostra a padrao com a imagem da arma`() {
+        val desconhecida = Loadout(null, mapOf(equipada("vandal", "sk-sumiu")))
+        for (loadout in listOf(desconhecida, null)) {
+            val vandal = montarColecao(emptySet(), DETALHES, ARMAS, loadout)
+                .flatMap { it.second }.first { it.armaId == "vandal" }
+            assertEquals("http://i/vandal.png", vandal.imagemEquipada)
+            assertEquals("Vandal Padrão", vandal.nomeEquipada)
+            assertEquals("lv-vandal", vandal.nivelEquipada)
+        }
+        // arma sem skin padrão no catálogo: nome "Padrão", imagem da arma (ou null)
+        val phantom = montarColecao(emptySet(), DETALHES, ARMAS, null)
+            .flatMap { it.second }.first { it.armaId == "phantom" }
+        assertEquals("Padrão", phantom.nomeEquipada)
+        assertEquals("http://i/phantom.png", phantom.imagemEquipada)
+        assertEquals(null, phantom.nivelEquipada)
+    }
+
+    @Test
+    fun `equipada padrao usa a imagem da arma`() {
+        val loadout = Loadout(null, mapOf(equipada("faca", "sk-faca", "ch-faca")))
+        val faca = montarColecao(emptySet(), DETALHES, ARMAS, loadout)
+            .flatMap { it.second }.first { it.armaId == "faca" }
+        assertEquals("http://i/faca.png", faca.imagemEquipada)
+        assertEquals("Faca Padrão", faca.nomeEquipada)
+    }
+
+    @Test
+    fun `contagem inclui a padrao e conta niveis como a mesma skin`() {
+        val c = montarColecao(setOf("lv-reaver", "lv-reaver-2", "lv-prime", "lv-oni", "zz"), DETALHES, ARMAS, null)
+        val porArma = c.flatMap { it.second }.associateBy { it.armaId }
+        assertEquals(
+            listOf("Vandal Padrão", "Prime Vandal", "Reaver Vandal"),
+            porArma.getValue("vandal").skins.map { it.nome },
+        )
+        assertEquals(listOf("Oni Phantom"), porArma.getValue("phantom").skins.map { it.nome })
+        assertEquals(listOf("Faca Padrão"), porArma.getValue("faca").skins.map { it.nome })
+        assertEquals(emptyList<String>(), porArma.getValue("spectre").skins.map { it.nome })
+        assertEquals(3, contarSkinsColecao(c))
+    }
+
+    @Test
+    fun `categorias na ordem do jogo e armas por nome`() {
+        val c = montarColecao(emptySet(), DETALHES, ARMAS, null)
+        assertEquals(listOf("Rifles", "SMGs", "Pistolas", "Corpo a corpo"), c.map { it.first })
+        assertEquals(listOf("Phantom", "Vandal"), c.first().second.map { it.nome })
+        assertEquals(listOf("Rifles", "SMGs", "Escopetas", "Pesadas", "Snipers", "Pistolas", "Corpo a corpo"), ORDEM_CATEGORIAS)
+    }
+
     @Test
     fun `parse com dois itens em minusculas`() {
         assertEquals(setOf("aaaa-1", "bbbb-2"), parseColecao(json(ENTITLEMENTS)))

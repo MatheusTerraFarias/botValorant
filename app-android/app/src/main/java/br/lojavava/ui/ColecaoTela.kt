@@ -1,5 +1,6 @@
 package br.lojavava.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -10,8 +11,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -38,25 +43,38 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import br.lojavava.colecao.ArmaColecao
 import br.lojavava.colecao.EstadoColecao
 import br.lojavava.colecao.agruparPorArma
 import br.lojavava.colecao.contarSkins
 import br.lojavava.colecao.filtrarColecao
+import br.lojavava.colecao.montarColecao
 import br.lojavava.dados.FonteCatalogo
+import br.lojavava.loja.ArmaCatalogo
 import br.lojavava.loja.SkinDetalhe
+import br.lojavava.perfil.EstadoLoadout
 import coil.compose.AsyncImage
 import kotlinx.coroutines.CancellationException
 
-/** Detalhes do catálogo para agrupar; [falhou] mostra só uma linha de aviso. */
-private data class CatalogoColecao(val skins: Map<String, SkinDetalhe>, val falhou: Boolean)
+/**
+ * Detalhes e armas do catálogo; [falhou] mostra só uma linha de aviso.
+ * Sem [armas] (catálogo falhou), a aba cai na lista simples por arma.
+ */
+private data class CatalogoColecao(
+    val skins: Map<String, SkinDetalhe>,
+    val armas: Map<String, ArmaCatalogo>,
+    val falhou: Boolean,
+)
 
 /**
- * Aba "Coleção": as skins da conta, com contagem, busca e grupos por arma.
- * Tocar numa skin abre a tela dela.
+ * Aba "Coleção" estilo Valorant: grade de armas por categoria, cada uma com a skin
+ * equipada e "N skins"; tocar abre a arma ([ArmaTela]). A busca mostra a lista de skins.
+ * Tocar numa skin abre a tela dela. Se o loadout falhar, cada arma mostra a padrão.
  */
 @Composable
 fun ColecaoTela(
     estado: EstadoColecao,
+    loadout: EstadoLoadout,
     catalogo: FonteCatalogo,
     aoAbrirSkin: (String) -> Unit,
     aoReconectar: () -> Unit,
@@ -64,17 +82,32 @@ fun ColecaoTela(
 ) {
     val dados by produceState<CatalogoColecao?>(null) {
         value = try {
-            CatalogoColecao(catalogo.detalhes(), false)
+            CatalogoColecao(catalogo.detalhes(), catalogo.armas(), false)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            CatalogoColecao(emptyMap(), true)
+            CatalogoColecao(emptyMap(), emptyMap(), true)
         }
     }
     var termo by rememberSaveable { mutableStateOf("") }
+    var armaAberta by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val d = dados
+    val categorias = remember(estado, d, loadout) {
+        if (estado is EstadoColecao.Pronta && d != null && d.armas.isNotEmpty()) {
+            montarColecao(estado.ids, d.skins, d.armas, (loadout as? EstadoLoadout.Pronto)?.loadout)
+        } else {
+            null
+        }
+    }
+    val aberta = armaAberta?.let { id -> categorias?.flatMap { it.second }?.firstOrNull { it.armaId == id } }
+    if (aberta != null && loadout != EstadoLoadout.LoginExpirou) {
+        BackHandler { armaAberta = null }
+        ArmaTela(aberta, aoAbrirSkin, aoVoltar = { armaAberta = null })
+        return
+    }
 
     Column(Modifier.fillMaxSize().background(Fundo)) {
-        val d = dados
         val grupos = remember(estado, d) {
             if (estado is EstadoColecao.Pronta && d != null) agruparPorArma(estado.ids, d.skins) else null
         }
@@ -85,6 +118,10 @@ fun ColecaoTela(
             color = Texto,
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
         )
+        if (loadout == EstadoLoadout.LoginExpirou) {
+            AvisoColecao("Seu login expirou", "Entrar de novo", aoReconectar)
+            return@Column
+        }
         when (estado) {
             EstadoColecao.LoginExpirou -> {
                 AvisoColecao("Seu login expirou", "Entrar de novo", aoReconectar)
@@ -124,6 +161,10 @@ fun ColecaoTela(
             ),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         )
+        if (categorias != null && termo.isBlank()) {
+            GradeArmas(categorias) { armaAberta = it.armaId }
+            return@Column
+        }
         val filtrados = remember(grupos, termo) { filtrarColecao(grupos, termo) }
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -158,6 +199,66 @@ fun ColecaoTela(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun GradeArmas(categorias: List<Pair<String, List<ArmaColecao>>>, aoAbrir: (ArmaColecao) -> Unit) {
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(2),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        categorias.forEach { (categoria, armas) ->
+            item(key = "cat-$categoria", span = { GridItemSpan(maxLineSpan) }) {
+                Text(
+                    categoria.uppercase(),
+                    color = TextoFraco,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+            armas.forEach { arma ->
+                item(key = "arma-${arma.armaId}") { CartaoArma(arma) { aoAbrir(arma) } }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CartaoArma(arma: ArmaColecao, aoTocar: () -> Unit) {
+    Surface(color = Cartao, shape = RoundedCornerShape(8.dp)) {
+        Column(Modifier.fillMaxWidth().clickable(onClick = aoTocar).padding(10.dp)) {
+            Box(Modifier.fillMaxWidth().aspectRatio(2.4f), contentAlignment = Alignment.Center) {
+                ImagemArma(arma.imagemEquipada)
+            }
+            Text(
+                arma.nome,
+                color = Texto,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+            Text(textoSkins(arma.skins.size), color = TextoFraco, fontSize = 12.sp)
+        }
+    }
+}
+
+internal fun textoSkins(n: Int) = if (n == 1) "1 skin" else "$n skins"
+
+/** Imagem da skin/arma; sem imagem, um "?" no lugar. */
+@Composable
+internal fun ImagemArma(url: String?, modifier: Modifier = Modifier.fillMaxSize()) {
+    if (url != null) {
+        AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Fit, modifier = modifier)
+    } else {
+        Box(modifier, contentAlignment = Alignment.Center) { Text("?", color = TextoFraco, fontSize = 22.sp) }
     }
 }
 

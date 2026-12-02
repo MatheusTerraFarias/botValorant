@@ -79,7 +79,14 @@ class Catalogo(
      * Níveis e cores de cada skin, de `weapons` (que já traz o nome da arma).
      * Chave = uuid do nível 1 em minúsculas; skin sem níveis é ignorada.
      */
-    override suspend fun detalhes(): Map<String, SkinDetalhe> = withContext(Dispatchers.IO) {
+    override suspend fun detalhes(): Map<String, SkinDetalhe> = armasEDetalhes().detalhes
+
+    /** Armas de `weapons` (o mesmo download e o mesmo memo de [detalhes]). */
+    override suspend fun armas(): Map<String, ArmaCatalogo> = armasEDetalhes().armas
+
+    private class DadosArmas(val detalhes: Map<String, SkinDetalhe>, val armas: Map<String, ArmaCatalogo>)
+
+    private suspend fun armasEDetalhes(): DadosArmas = withContext(Dispatchers.IO) {
         travaDetalhes.withLock {
             // O JSON de `weapons` tem vários MB: interpreta uma vez e guarda em memória
             // até o arquivo de cache ser renovado (lastModified muda ao regravar).
@@ -90,21 +97,33 @@ class Catalogo(
             ) {
                 return@withLock memo.second
             }
-            val mapa = montarDetalhes(dados("weapons"))
-            memoDetalhes = if (arquivo.exists()) arquivo.lastModified() to mapa else null
-            mapa
+            val lista = dados("weapons")
+            val d = DadosArmas(montarDetalhes(lista), montarArmas(lista))
+            memoDetalhes = if (arquivo.exists()) arquivo.lastModified() to d else null
+            d
         }
     }
 
     private val travaDetalhes = Mutex()
 
-    /** (lastModified do arquivo de `weapons`, mapa interpretado). */
-    private var memoDetalhes: Pair<Long, Map<String, SkinDetalhe>>? = null
+    /** (lastModified do arquivo de `weapons`, dados interpretados). */
+    private var memoDetalhes: Pair<Long, DadosArmas>? = null
+
+    private fun montarArmas(armas: List<JsonObject>): Map<String, ArmaCatalogo> = armas.mapNotNull { arma ->
+        val id = arma.texto("uuid")?.lowercase() ?: return@mapNotNull null
+        val padrao = arma.texto("defaultSkinUuid")?.lowercase()
+            ?: arma.lista("skins").firstOrNull { s ->
+                val n = limpo(s.nome())
+                n.endsWith("Padrão", ignoreCase = true) || n.endsWith("Standard", ignoreCase = true)
+            }?.texto("uuid")?.lowercase()
+        id to ArmaCatalogo(id, arma.nome(), categoriaArma(arma.texto("category")), arma.texto("displayIcon"), padrao)
+    }.toMap()
 
     private fun montarDetalhes(armas: List<JsonObject>): Map<String, SkinDetalhe> {
         val mapa = mutableMapOf<String, SkinDetalhe>()
         for (arma in armas) {
             val nomeArma = arma.nome()
+            val armaId = arma.texto("uuid")?.lowercase() ?: ""
             for (skin in arma.lista("skins")) {
                 val niveis = skin.lista("levels")
                 val chave = niveis.firstOrNull()?.texto("uuid")?.lowercase() ?: continue
@@ -133,6 +152,9 @@ class Catalogo(
                     },
                     arma = nomeArma,
                     outrosNiveis = niveis.drop(1).mapNotNull { it.texto("uuid")?.lowercase() },
+                    skinId = skin.texto("uuid")?.lowercase() ?: "",
+                    armaId = armaId,
+                    coresIds = cores.map { it.texto("uuid")?.lowercase() ?: "" },
                 )
             }
         }

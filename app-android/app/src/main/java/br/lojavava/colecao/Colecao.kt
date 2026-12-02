@@ -4,7 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import br.lojavava.dados.FonteRiot
 import br.lojavava.desejos.normalizar
+import br.lojavava.loja.ArmaCatalogo
+import br.lojavava.loja.CATEGORIA_OUTRAS
+import br.lojavava.loja.ORDEM_CATEGORIAS
 import br.lojavava.loja.SkinDetalhe
+import br.lojavava.perfil.Loadout
 import br.lojavava.riot.CookieExpirado
 import br.lojavava.riot.RiotHttp
 import br.lojavava.riot.SessaoRiot
@@ -75,6 +79,83 @@ fun filtrarColecao(grupos: Map<String, List<SkinDetalhe>>, termo: String): Map<S
     }
     return r
 }
+
+/**
+ * Uma arma na grade da Coleção. [imagemEquipada]/[nomeEquipada] vêm da skin equipada
+ * (com a cor equipada); sem ela, da padrão com a imagem da arma. [skins] são as que a
+ * pessoa tem dessa arma, a padrão primeiro. [nivelEquipada] abre a tela da equipada;
+ * [skinPadrao] é o nível 1 da padrão; [imagemPadrao] é a imagem da arma.
+ */
+data class ArmaColecao(
+    val armaId: String,
+    val nome: String,
+    val categoria: String,
+    val imagemEquipada: String?,
+    val nomeEquipada: String,
+    val skins: List<SkinDetalhe>,
+    val nivelEquipada: String? = null,
+    val skinPadrao: String? = null,
+    val imagemPadrao: String? = null,
+)
+
+const val NOME_PADRAO = "Padrão"
+
+/**
+ * Grade da Coleção: armas por categoria (na ordem de [ORDEM_CATEGORIAS], desconhecidas no
+ * fim; armas por nome). [loadout] null (falhou/carregando) → cada arma mostra a padrão.
+ */
+fun montarColecao(
+    ids: Set<String>,
+    detalhes: Map<String, SkinDetalhe>,
+    armas: Map<String, ArmaCatalogo>,
+    loadout: Loadout?,
+): List<Pair<String, List<ArmaColecao>>> {
+    val porNivel = HashMap<String, SkinDetalhe>()
+    val porSkin = HashMap<String, SkinDetalhe>()
+    for (s in detalhes.values) {
+        porNivel[s.nivel1.lowercase()] = s
+        s.outrosNiveis.forEach { porNivel[it.lowercase()] = s }
+        if (s.skinId.isNotEmpty()) porSkin[s.skinId] = s
+    }
+    val donas = ids.mapNotNull { porNivel[it.lowercase()] }.distinctBy { it.nivel1 }.groupBy { it.armaId }
+
+    val lista = armas.values.map { arma ->
+        val padrao = arma.skinPadrao?.let { porSkin[it] }
+        val eq = loadout?.armas?.get(arma.armaId)
+        val skinEq = eq?.let { porSkin[it.skinId] }?.takeIf { it.armaId == arma.armaId || it.armaId.isEmpty() }
+        val ehPadrao = skinEq == null || skinEq.skinId == arma.skinPadrao
+        val mostrada = skinEq ?: padrao
+        val imagem = if (ehPadrao) {
+            arma.imagem ?: mostrada?.imagem
+        } else {
+            val i = skinEq!!.coresIds.indexOf(eq.chromaId ?: "")
+            (if (i > 0) skinEq.cores.getOrNull(i)?.imagem else null) ?: skinEq.imagem ?: arma.imagem
+        }
+        val outras = (donas[arma.armaId].orEmpty() + listOfNotNull(skinEq))
+            .filter { it.nivel1 != padrao?.nivel1 }
+            .distinctBy { it.nivel1 }
+            .sortedBy { it.nome }
+        ArmaColecao(
+            armaId = arma.armaId,
+            nome = arma.nome,
+            categoria = arma.categoria,
+            imagemEquipada = imagem,
+            nomeEquipada = mostrada?.nome?.takeIf { it.isNotBlank() } ?: NOME_PADRAO,
+            skins = listOfNotNull(padrao) + outras,
+            nivelEquipada = mostrada?.nivel1,
+            skinPadrao = padrao?.nivel1,
+            imagemPadrao = arma.imagem,
+        )
+    }
+    val grupos = lista.groupBy { it.categoria }
+    val ordem = ORDEM_CATEGORIAS + grupos.keys.filter { it !in ORDEM_CATEGORIAS && it != CATEGORIA_OUTRAS }.sorted() +
+        CATEGORIA_OUTRAS
+    return ordem.mapNotNull { c -> grupos[c]?.let { c to it.sortedBy { a -> a.nome } } }
+}
+
+/** Skins que a pessoa tem na grade (sem contar as padrão). */
+fun contarSkinsColecao(categorias: List<Pair<String, List<ArmaColecao>>>): Int =
+    categorias.sumOf { (_, armas) -> armas.sumOf { a -> a.skins.count { it.nivel1 != a.skinPadrao } } }
 
 sealed interface EstadoColecao {
     data object Carregando : EstadoColecao

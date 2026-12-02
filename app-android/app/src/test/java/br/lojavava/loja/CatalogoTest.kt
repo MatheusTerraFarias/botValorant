@@ -110,9 +110,12 @@ class CatalogoTest {
     @Test
     fun detalhesPorNivel1ComNiveisCoresEArma() = runTest {
         val d = catalogo().detalhes()
-        assertEquals(setOf("lv-1", "lv-3"), d.keys)
+        assertEquals(setOf("lv-1", "lv-3", "lv-4"), d.keys)
         val s = d.getValue("lv-1")
         assertEquals("lv-1", s.nivel1)
+        assertEquals("sk-1", s.skinId)
+        assertEquals("w-1", s.armaId)
+        assertEquals(listOf("ch-1", "ch-2"), s.coresIds)
         assertEquals("Vandal Reaver", s.nome)
         assertEquals("Vandal", s.arma)
         assertEquals(listOf("lv-2"), s.outrosNiveis)
@@ -136,6 +139,37 @@ class CatalogoTest {
         assertEquals("Faca", faca.arma)
         assertEquals(null, faca.imagem)
         assertEquals(listOf(Variacao("Faca Padrão", null, null)), faca.niveis)
+    }
+
+    @Test
+    fun armasComCategoriaEmPortuguesImagemESkinPadrao() = runTest {
+        val a = catalogo().armas()
+        assertEquals(
+            mapOf(
+                "w-1" to ArmaCatalogo("w-1", "Vandal", "Rifles", "http://i/vandal.png", null),
+                "w-2" to ArmaCatalogo("w-2", "Faca", "Corpo a corpo", "http://i/faca.png", "sk-3"),
+                // sem defaultSkinUuid: acha a padrão pelo nome
+                "w-3" to ArmaCatalogo("w-3", "Classic", "Pistolas", null, "sk-4"),
+            ),
+            a,
+        )
+    }
+
+    @Test
+    fun armasEDetalhesUsamOMesmoDownload() = runTest {
+        val cat = catalogo()
+        cat.detalhes()
+        cat.armas()
+        assertEquals(1, servidor.requestCount)
+    }
+
+    @Test
+    fun categoriasDaRiotViramNomesEmPortugues() {
+        assertEquals("SMGs", categoriaArma("EEquippableCategory::SMG"))
+        assertEquals("Escopetas", categoriaArma("EEquippableCategory::Shotgun"))
+        assertEquals("Pesadas", categoriaArma("EEquippableCategory::Heavy"))
+        assertEquals("Snipers", categoriaArma("EEquippableCategory::Sniper"))
+        assertEquals("Outras", categoriaArma(null))
     }
 
     @Test

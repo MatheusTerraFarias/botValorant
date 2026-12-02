@@ -69,6 +69,7 @@ private class CatalogoFalso : FonteCatalogo {
         mapOf("aaaaaaaa-0000-0000-0000-000000000001" to Item("Vandal Teste", "http://img"))
     override suspend fun acessorios() = emptyMap<String, Item>()
     override suspend fun detalhes() = emptyMap<String, br.lojavava.loja.SkinDetalhe>()
+    override suspend fun armas() = emptyMap<String, br.lojavava.loja.ArmaCatalogo>()
 }
 
 private class CofreFalso(

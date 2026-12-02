@@ -41,6 +41,9 @@ interface FonteCatalogo {
 
     /** Níveis e cores das skins, pela chave do nível 1 ([br.lojavava.loja.SkinDetalhe]). */
     suspend fun detalhes(): Map<String, SkinDetalhe>
+
+    /** Armas por uuid (minúsculo), com categoria pt-BR, imagem e skin padrão. */
+    suspend fun armas(): Map<String, br.lojavava.loja.ArmaCatalogo>
 }
 
 /** Arte pequena dos cards de jogador ([br.lojavava.loja.Catalogo]). */
