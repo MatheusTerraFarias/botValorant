@@ -127,7 +127,7 @@ private fun CartaoSaldo(c: Carteira?, falhou: Boolean) {
                 c != null -> Row(Modifier.fillMaxWidth()) {
                     Moeda("VP", milhar(c.vp), Modifier.weight(1f))
                     Moeda("Radianita", milhar(c.radianita), Modifier.weight(1f))
-                    Moeda("Kingdom Credits", milhar(c.kc), Modifier.weight(1f))
+                    Moeda("Créditos do Reino", milhar(c.kc), Modifier.weight(1f))
                 }
                 falhou -> Text("Saldo indisponível", color = TextoFraco, fontSize = 13.sp)
                 else -> Text("Carregando saldo…", color = TextoFraco, fontSize = 13.sp)

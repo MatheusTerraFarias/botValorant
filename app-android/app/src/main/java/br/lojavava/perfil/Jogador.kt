@@ -40,7 +40,16 @@ fun parseLoadout(json: JsonObject): Loadout {
 private fun JsonObject.idLoadout(chave: String): String? =
     (this[chave] as? JsonPrimitive)?.contentOrNull?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
 
-fun caminhoLoadout(puuid: String) = "personalization/v2/players/$puuid/playerloadout"
+fun caminhoLoadout(puuid: String) = "personalization/v3/players/$puuid/playerloadout"
+fun caminhoLoadoutV2(puuid: String) = "personalization/v2/players/$puuid/playerloadout"
+
+/** A Riot moveu o loadout para a v3 (a v2 responde 404); a v2 fica de reserva. */
+private suspend fun lerLoadout(riot: FonteRiot, s: SessaoRiot): JsonObject = try {
+    riot.get(s, caminhoLoadout(s.puuid))
+} catch (e: RiotHttp) {
+    if (e.codigo != 404) throw e
+    riot.get(s, caminhoLoadoutV2(s.puuid))
+}
 
 /** Loadout lido e a sessão usada (pode ser nova, com o nick dela). */
 data class LoadoutLido(val sessao: SessaoRiot, val loadout: Loadout)
@@ -58,7 +67,7 @@ suspend fun carregarLoadout(
 ): LoadoutLido {
     if (sessaoAtual != null) {
         try {
-            return LoadoutLido(sessaoAtual, parseLoadout(riot.get(sessaoAtual, caminhoLoadout(sessaoAtual.puuid))))
+            return LoadoutLido(sessaoAtual, parseLoadout(lerLoadout(riot, sessaoAtual)))
         } catch (e: RiotHttp) {
             if (e.codigo != 400 && e.codigo != 401) throw e
         }
@@ -66,7 +75,7 @@ suspend fun carregarLoadout(
     val ssid = lerSsid() ?: throw CookieExpirado()
     val nova = riot.abrirSessao(ssid)
     if (nova.ssid != ssid) guardarSsid(nova.ssid)
-    return LoadoutLido(nova, parseLoadout(riot.get(nova, caminhoLoadout(nova.puuid))))
+    return LoadoutLido(nova, parseLoadout(lerLoadout(riot, nova)))
 }
 
 sealed interface EstadoLoadout {

@@ -128,7 +128,7 @@ class JogadorViewModelTest {
         assertEquals("Matheco", e.nick)
         assertEquals("http://i/small.png", e.cardUrl)
         assertEquals("cccc-card-1", (e.loadout as EstadoLoadout.Pronto).loadout.cardId)
-        assertEquals(listOf("personalization/v2/players/EU-PUUID/playerloadout"), riot.caminhos)
+        assertEquals(listOf("personalization/v3/players/EU-PUUID/playerloadout"), riot.caminhos)
         assertEquals(emptyList<String>(), riot.sessoesAbertas)
     }
 
