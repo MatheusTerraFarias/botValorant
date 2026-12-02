@@ -98,6 +98,7 @@ class CatalogoTest {
         assertEquals("lv-1", s.nivel1)
         assertEquals("Vandal Reaver", s.nome)
         assertEquals("Vandal", s.arma)
+        assertEquals(listOf("lv-2"), s.outrosNiveis)
         assertEquals("http://i/skin.png", s.imagem)
         assertEquals(
             listOf(

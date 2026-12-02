@@ -97,6 +97,7 @@ class Catalogo(
                         )
                     },
                     arma = nomeArma,
+                    outrosNiveis = niveis.drop(1).mapNotNull { it.texto("uuid")?.lowercase() },
                 )
             }
         }

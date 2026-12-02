@@ -27,6 +27,9 @@ const val USER_AGENT =
 /** O cookie ssid não é mais válido; é preciso entrar de novo. */
 class CookieExpirado : Exception("Cookie ssid expirado")
 
+/** A Riot respondeu um status de erro numa chamada com sessão (401 = token vencido). */
+class RiotHttp(val codigo: Int, etapa: String) : IOException("Riot respondeu HTTP $codigo em $etapa")
+
 /** URLs da Riot (configuráveis para os testes apontarem a um servidor falso). */
 data class RiotUrls(
     val authorize: String = "https://auth.riotgames.com/authorize" +
@@ -135,7 +138,7 @@ class RiotCliente(
 
     private fun pedir(pedido: Request, etapa: String): JsonObject =
         http.newCall(pedido).execute().use { resp ->
-            if (!resp.isSuccessful) throw IOException("Riot respondeu HTTP ${resp.code} em $etapa")
+            if (!resp.isSuccessful) throw RiotHttp(resp.code, etapa)
             Json.parseToJsonElement(resp.body!!.string()).jsonObject
         }
 }

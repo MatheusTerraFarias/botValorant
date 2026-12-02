@@ -48,6 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import br.lojavava.atualizacao.EstadoAtualizacao
+import br.lojavava.colecao.possui
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.runtime.rememberCoroutineScope
@@ -79,6 +80,8 @@ fun LojaTela(
     aoReconectar: () -> Unit,
     aoAbrirSkin: (nivel1: String) -> Unit,
     desejos: Set<String> = emptySet(),
+    /** Skins que a conta já tem (vazio enquanto a coleção não chega ou se falhar). */
+    colecao: Set<String> = emptySet(),
     aoDesconectar: () -> Unit,
 ) {
     LaunchedEffect(sessao) { vm.carregar(sessao) }
@@ -145,7 +148,7 @@ fun LojaTela(
             modifier = Modifier.fillMaxSize(),
         ) {
             when {
-                mostrada != null -> Conteudo(mostrada, desejos, aoAbrirSkin)
+                mostrada != null -> Conteudo(mostrada, desejos, colecao, aoAbrirSkin)
                 estado is EstadoLoja.LoginExpirou -> Aviso(
                     titulo = "Seu login expirou",
                     texto = "A Riot pediu para você entrar de novo.",
@@ -300,7 +303,12 @@ private fun ate(desde: Long, segundos: Long): String =
     SimpleDateFormat("dd/MM", Locale.US).format(Date(desde + segundos * 1_000))
 
 @Composable
-private fun Conteudo(p: EstadoLoja.Pronta, desejos: Set<String>, aoAbrirSkin: (String) -> Unit) {
+private fun Conteudo(
+    p: EstadoLoja.Pronta,
+    desejos: Set<String>,
+    colecao: Set<String>,
+    aoAbrirSkin: (String) -> Unit,
+) {
     val loja = p.loja
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -318,6 +326,7 @@ private fun Conteudo(p: EstadoLoja.Pronta, desejos: Set<String>, aoAbrirSkin: (S
                 imagem = p.skins[o.id]?.imagem,
                 nome = nomeSkin(p.skins[o.id]),
                 desejo = o.id in desejos,
+                jaTem = possui(colecao, o.id),
                 aoTocar = { aoAbrirSkin(o.id) },
             ) { Preco(precoVp(o.preco)) }
         }
@@ -330,6 +339,7 @@ private fun Conteudo(p: EstadoLoja.Pronta, desejos: Set<String>, aoAbrirSkin: (S
                     nome = nomeSkin(p.skins[o.id]),
                     selo = "-${o.desconto}%",
                     desejo = o.id in desejos,
+                jaTem = possui(colecao, o.id),
                     aoTocar = { aoAbrirSkin(o.id) },
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -427,6 +437,7 @@ private fun CartaoItem(
     imagemVertical: String? = null,
     selo: String? = null,
     desejo: Boolean = false,
+    jaTem: Boolean = false,
     aoTocar: (() -> Unit)? = null,
     preco: @Composable () -> Unit,
 ) {
@@ -461,6 +472,19 @@ private fun CartaoItem(
                             .align(Alignment.TopStart)
                             .clip(RoundedCornerShape(4.dp))
                             .background(Fundo)
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                    )
+                }
+                if (jaTem) {
+                    Text(
+                        "✓ Você já tem",
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(Verde)
                             .padding(horizontal = 6.dp, vertical = 2.dp),
                     )
                 }

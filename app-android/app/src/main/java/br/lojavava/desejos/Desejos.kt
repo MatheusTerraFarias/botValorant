@@ -58,7 +58,7 @@ fun proximaExecucao(agoraUtc: Instant): Duration {
 private val MARCAS = Regex("\\p{Mn}+")
 
 /** Minúsculo e sem acento, para a busca por nome. */
-private fun normalizar(s: String): String =
+internal fun normalizar(s: String): String =
     MARCAS.replace(Normalizer.normalize(s, Normalizer.Form.NFD), "").lowercase().trim()
 
 /** Skins do catálogo cujo nome contém [termo] (sem diferenciar maiúsculas/acentos). */

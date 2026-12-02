@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -47,15 +48,19 @@ import br.lojavava.painel.ConviteInvalido
 import br.lojavava.painel.PainelCliente
 import br.lojavava.riot.CookieExpirado
 import br.lojavava.riot.RiotCliente
+import br.lojavava.colecao.ColecaoViewModel
+import br.lojavava.colecao.EstadoColecao
 import br.lojavava.ui.Aba
 import br.lojavava.ui.Abas
 import br.lojavava.ui.ConviteTela
+import br.lojavava.ui.ColecaoTela
 import br.lojavava.ui.DesejosTela
 import br.lojavava.ui.EmBreve
 import br.lojavava.ui.LoginTela
 import br.lojavava.ui.SkinTela
 import br.lojavava.ui.LojaTela
 import br.lojavava.ui.LojaViewModel
+import br.lojavava.ui.EstadoLoja
 import br.lojavava.ui.TemaLoja
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -289,12 +294,28 @@ fun App(fluxo: Fluxo) {
         is Tela.Loja -> {
             LaunchedEffect(Unit) { fluxo.verificarAtualizacao() }
             BackHandler(enabled = fluxo.aba != Aba.Loja) { fluxo.escolherAba(Aba.Loja) }
+            val loja: LojaViewModel = viewModel {
+                LojaViewModel(fluxo.riot, fluxo.catalogo, fluxo.painel, fluxo.guardado, fluxo::contaRemovida)
+            }
+            val colecao: ColecaoViewModel = viewModel {
+                ColecaoViewModel(
+                    fluxo.riot,
+                    lerSsid = { fluxo.guardado.ssid },
+                    guardarSsid = { fluxo.guardado.ssid = it },
+                    sessaoAtual = { loja.sessao },
+                )
+            }
+            val estadoLoja by loja.estado.collectAsState()
+            val estadoColecao by colecao.estado.collectAsState()
+            // Coleção: uma vez por login, depois que a loja abriu a sessão (ou ao abrir a aba).
+            val lojaPronta = estadoLoja is EstadoLoja.Pronta
+            LaunchedEffect(fluxo.sessaoLoja, lojaPronta, fluxo.aba) {
+                if (lojaPronta || fluxo.aba == Aba.Colecao) colecao.carregar(fluxo.sessaoLoja)
+            }
+            val idsColecao = (estadoColecao as? EstadoColecao.Pronta)?.ids ?: emptySet()
             Abas(fluxo.aba, fluxo::escolherAba) { aba ->
                 when (aba) {
                     Aba.Loja -> {
-                        val loja: LojaViewModel = viewModel {
-                            LojaViewModel(fluxo.riot, fluxo.catalogo, fluxo.painel, fluxo.guardado, fluxo::contaRemovida)
-                        }
                         LojaTela(
                             t.nome,
                             loja,
@@ -304,13 +325,21 @@ fun App(fluxo: Fluxo) {
                             fluxo::reconectar,
                             fluxo::aoAbrirSkin,
                             fluxo.listaDesejos,
+                            idsColecao,
                         ) {
                             loja.parar()
+                            colecao.parar()
                             fluxo.desconectar()
                         }
                     }
                     Aba.Desejos -> DesejosTela(fluxo.listaDesejos, fluxo.catalogo, fluxo::aoAbrirSkin)
-                    Aba.Colecao -> EmBreve("Coleção")
+                    Aba.Colecao -> ColecaoTela(
+                        estadoColecao,
+                        fluxo.catalogo,
+                        fluxo::aoAbrirSkin,
+                        fluxo::reconectar,
+                        colecao::recarregar,
+                    )
                     Aba.Historico -> EmBreve("Histórico")
                     Aba.Perfil -> EmBreve("Perfil")
                 }
