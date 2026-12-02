@@ -78,6 +78,7 @@ fun LojaTela(
     aoAtualizar: () -> Unit,
     aoReconectar: () -> Unit,
     aoAbrirSkin: (nivel1: String) -> Unit,
+    desejos: Set<String> = emptySet(),
     aoDesconectar: () -> Unit,
 ) {
     LaunchedEffect(sessao) { vm.carregar(sessao) }
@@ -144,7 +145,7 @@ fun LojaTela(
             modifier = Modifier.fillMaxSize(),
         ) {
             when {
-                mostrada != null -> Conteudo(mostrada, aoAbrirSkin)
+                mostrada != null -> Conteudo(mostrada, desejos, aoAbrirSkin)
                 estado is EstadoLoja.LoginExpirou -> Aviso(
                     titulo = "Seu login expirou",
                     texto = "A Riot pediu para você entrar de novo.",
@@ -299,7 +300,7 @@ private fun ate(desde: Long, segundos: Long): String =
     SimpleDateFormat("dd/MM", Locale.US).format(Date(desde + segundos * 1_000))
 
 @Composable
-private fun Conteudo(p: EstadoLoja.Pronta, aoAbrirSkin: (String) -> Unit) {
+private fun Conteudo(p: EstadoLoja.Pronta, desejos: Set<String>, aoAbrirSkin: (String) -> Unit) {
     val loja = p.loja
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -316,6 +317,7 @@ private fun Conteudo(p: EstadoLoja.Pronta, aoAbrirSkin: (String) -> Unit) {
             CartaoItem(
                 imagem = p.skins[o.id]?.imagem,
                 nome = nomeSkin(p.skins[o.id]),
+                desejo = o.id in desejos,
                 aoTocar = { aoAbrirSkin(o.id) },
             ) { Preco(precoVp(o.preco)) }
         }
@@ -327,6 +329,7 @@ private fun Conteudo(p: EstadoLoja.Pronta, aoAbrirSkin: (String) -> Unit) {
                     imagem = p.skins[o.id]?.imagem,
                     nome = nomeSkin(p.skins[o.id]),
                     selo = "-${o.desconto}%",
+                    desejo = o.id in desejos,
                     aoTocar = { aoAbrirSkin(o.id) },
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -423,6 +426,7 @@ private fun CartaoItem(
     nome: String,
     imagemVertical: String? = null,
     selo: String? = null,
+    desejo: Boolean = false,
     aoTocar: (() -> Unit)? = null,
     preco: @Composable () -> Unit,
 ) {
@@ -445,6 +449,19 @@ private fun CartaoItem(
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.align(Alignment.Center),
+                    )
+                }
+                if (desejo) {
+                    Text(
+                        "⭐ Desejo",
+                        color = Texto,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(Fundo)
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
                     )
                 }
                 if (selo != null) {

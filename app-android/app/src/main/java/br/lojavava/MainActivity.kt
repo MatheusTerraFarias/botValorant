@@ -1,9 +1,14 @@
 package br.lojavava
 
+import android.Manifest
 import android.app.Application
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,6 +24,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -31,13 +38,20 @@ import br.lojavava.atualizacao.arquivoApk
 import br.lojavava.atualizacao.pedirPermissaoInstalar
 import br.lojavava.atualizacao.podeInstalar
 import br.lojavava.dados.Guardado
+import br.lojavava.desejos.Desejos
+import br.lojavava.desejos.agendarAvisoDesejos
+import br.lojavava.desejos.prefsDesejos
 import br.lojavava.loja.Catalogo
 import br.lojavava.painel.ContaNaoEncontrada
 import br.lojavava.painel.ConviteInvalido
 import br.lojavava.painel.PainelCliente
 import br.lojavava.riot.CookieExpirado
 import br.lojavava.riot.RiotCliente
+import br.lojavava.ui.Aba
+import br.lojavava.ui.Abas
 import br.lojavava.ui.ConviteTela
+import br.lojavava.ui.DesejosTela
+import br.lojavava.ui.EmBreve
 import br.lojavava.ui.LoginTela
 import br.lojavava.ui.SkinTela
 import br.lojavava.ui.LojaTela
@@ -75,6 +89,24 @@ class Fluxo(app: Application) : AndroidViewModel(app) {
     val painel = PainelCliente(http)
     val catalogo = Catalogo(http, app.cacheDir)
     private val atualizacao = AtualizacaoCliente(http)
+    val desejos = Desejos(prefsDesejos(app))
+
+    /** Skins marcadas com ⭐ (uuid do nível 1); a tela recompõe quando muda. */
+    var listaDesejos: Set<String> by mutableStateOf(desejos.lista())
+        private set
+
+    /** Aba aberta dentro da tela da loja. */
+    var aba: Aba by mutableStateOf(Aba.Loja)
+        private set
+
+    fun escolherAba(a: Aba) {
+        aba = a
+    }
+
+    fun alternarDesejo(nivel1: String) {
+        desejos.alternar(nivel1)
+        listaDesejos = desejos.lista()
+    }
 
     /** Faixa "Atualização disponível" da tela da loja. */
     var estadoAtualizacao: EstadoAtualizacao by mutableStateOf(EstadoAtualizacao.Nenhuma)
@@ -108,6 +140,7 @@ class Fluxo(app: Application) : AndroidViewModel(app) {
     fun contaRemovida() {
         guardado.limpar()
         codigo = null
+        aba = Aba.Loja
         tela = Tela.Convite(MSG_CONTA_REMOVIDA)
     }
 
@@ -115,6 +148,7 @@ class Fluxo(app: Application) : AndroidViewModel(app) {
     fun desconectar() {
         guardado.limpar()
         codigo = null
+        aba = Aba.Loja
         tela = Tela.Convite()
     }
 
@@ -226,6 +260,11 @@ class Fluxo(app: Application) : AndroidViewModel(app) {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        try {
+            agendarAvisoDesejos(this)
+        } catch (_: Exception) {
+            // Sem WorkManager não há aviso diário; o resto do app segue igual.
+        }
         setContent {
             TemaLoja {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -249,26 +288,65 @@ fun App(fluxo: Fluxo) {
         }
         is Tela.Loja -> {
             LaunchedEffect(Unit) { fluxo.verificarAtualizacao() }
-            val loja: LojaViewModel = viewModel {
-                LojaViewModel(fluxo.riot, fluxo.catalogo, fluxo.painel, fluxo.guardado, fluxo::contaRemovida)
-            }
-            LojaTela(
-                t.nome,
-                loja,
-                fluxo.sessaoLoja,
-                fluxo.estadoAtualizacao,
-                fluxo::atualizar,
-                fluxo::reconectar,
-                fluxo::aoAbrirSkin,
-            ) {
-                loja.parar()
-                fluxo.desconectar()
+            BackHandler(enabled = fluxo.aba != Aba.Loja) { fluxo.escolherAba(Aba.Loja) }
+            Abas(fluxo.aba, fluxo::escolherAba) { aba ->
+                when (aba) {
+                    Aba.Loja -> {
+                        val loja: LojaViewModel = viewModel {
+                            LojaViewModel(fluxo.riot, fluxo.catalogo, fluxo.painel, fluxo.guardado, fluxo::contaRemovida)
+                        }
+                        LojaTela(
+                            t.nome,
+                            loja,
+                            fluxo.sessaoLoja,
+                            fluxo.estadoAtualizacao,
+                            fluxo::atualizar,
+                            fluxo::reconectar,
+                            fluxo::aoAbrirSkin,
+                            fluxo.listaDesejos,
+                        ) {
+                            loja.parar()
+                            fluxo.desconectar()
+                        }
+                    }
+                    Aba.Desejos -> DesejosTela(fluxo.listaDesejos, fluxo.catalogo, fluxo::aoAbrirSkin)
+                    Aba.Colecao -> EmBreve("Coleção")
+                    Aba.Historico -> EmBreve("Histórico")
+                    Aba.Perfil -> EmBreve("Perfil")
+                }
             }
         }
         is Tela.Skin -> {
             BackHandler { fluxo.fecharSkin() }
-            SkinTela(t.nivel1, fluxo.catalogo, fluxo::fecharSkin)
+            SkinTela(
+                t.nivel1,
+                fluxo.catalogo,
+                t.nivel1 in fluxo.listaDesejos,
+                alternarDesejo(fluxo, t.nivel1),
+                fluxo::fecharSkin,
+            )
         }
     }
 }
 
+
+/**
+ * Marca/desmarca a skin. Na 1ª estrela (Android 13+) pede a permissão de notificação;
+ * se a pessoa negar, a lista funciona igual, só sem o aviso.
+ */
+@Composable
+private fun alternarDesejo(fluxo: Fluxo, nivel1: String): () -> Unit {
+    val ctx = LocalContext.current
+    val pedir = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    return {
+        val marcando = nivel1 !in fluxo.listaDesejos
+        fluxo.alternarDesejo(nivel1)
+        if (marcando && Build.VERSION.SDK_INT >= 33 && !fluxo.desejos.pediuPermissao &&
+            ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            fluxo.desejos.pediuPermissao = true
+            pedir.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+}

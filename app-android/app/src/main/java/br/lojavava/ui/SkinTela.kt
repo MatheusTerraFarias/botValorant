@@ -67,9 +67,16 @@ private suspend fun <T> tentar(bloco: suspend () -> T): T? = try {
 /**
  * Tela de uma skin ([nivel1] = uuid do nível 1): imagem grande, níveis e cores.
  * O vídeo (Media3) só toca quando a pessoa toca numa variação com ▶ e é liberado ao sair.
+ * A estrela no topo marca/desmarca a skin na lista de desejos.
  */
 @Composable
-fun SkinTela(nivel1: String, catalogo: FonteCatalogo, aoVoltar: () -> Unit) {
+fun SkinTela(
+    nivel1: String,
+    catalogo: FonteCatalogo,
+    desejada: Boolean,
+    aoAlternarDesejo: () -> Unit,
+    aoVoltar: () -> Unit,
+) {
     val dados by produceState<DadosSkin?>(null, nivel1) {
         val detalhe = tentar { catalogo.detalhes()[nivel1] }
         val item = if (detalhe == null) tentar { catalogo.skins()[nivel1] } else null
@@ -97,6 +104,14 @@ fun SkinTela(nivel1: String, catalogo: FonteCatalogo, aoVoltar: () -> Unit) {
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
+            IconButton(onClick = aoAlternarDesejo) {
+                Text(
+                    if (desejada) "★" else "☆",
+                    color = if (desejada) Vermelho else Texto,
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
         }
         if (d == null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
