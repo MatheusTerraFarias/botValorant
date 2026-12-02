@@ -137,7 +137,7 @@ fun LojaTela(
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Vermelho)
+                    .background(Perigo)
                     .clickable(onClick = aoReconectar)
                     .padding(horizontal = 16.dp, vertical = 12.dp),
             )
@@ -182,7 +182,7 @@ fun LojaTela(
                 TextButton(onClick = {
                     confirmarSaida = false
                     aoDesconectar()
-                }) { Text("Desconectar", color = Vermelho) }
+                }) { Text("Desconectar", color = Perigo) }
             },
             dismissButton = {
                 TextButton(onClick = { confirmarSaida = false }) { Text("Cancelar", color = Texto) }
@@ -205,12 +205,12 @@ private fun FaixaAtualizacao(estado: EstadoAtualizacao, aoAtualizar: () -> Unit)
     Column(
         Modifier
             .fillMaxWidth()
-            .background(Verde)
+            .background(Destaque)
             .clickable(enabled = estado is EstadoAtualizacao.Disponivel, onClick = aoAtualizar)
             .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
-        Text(texto, color = Color.White, fontWeight = FontWeight.Bold)
-        if (aviso != null) Text(aviso, color = Color.White, fontSize = 13.sp)
+        Text(texto, color = Fundo, fontWeight = FontWeight.Bold)
+        if (aviso != null) Text(aviso, color = Fundo, fontSize = 13.sp)
     }
 }
 
@@ -478,13 +478,13 @@ private fun CartaoItem(
                 if (jaTem) {
                     Text(
                         "✓ Você já tem",
-                        color = Color.White,
+                        color = Fundo,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier
                             .align(Alignment.BottomStart)
                             .clip(RoundedCornerShape(4.dp))
-                            .background(Verde)
+                            .background(Destaque)
                             .padding(horizontal = 6.dp, vertical = 2.dp),
                     )
                 }
@@ -497,7 +497,7 @@ private fun CartaoItem(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .clip(RoundedCornerShape(4.dp))
-                            .background(Vermelho)
+                            .background(Perigo)
                             .padding(horizontal = 6.dp, vertical = 2.dp),
                     )
                 }

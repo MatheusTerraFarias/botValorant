@@ -31,11 +31,11 @@ fun dataBrasilia(agora: Long = System.currentTimeMillis()): String =
         .apply { timeZone = TimeZone.getTimeZone("America/Sao_Paulo") }
         .format(Date(agora))
 
-private const val FUNDO = 0xFF0F1923.toInt()
-private const val CARTAO = 0xFF1F2731.toInt()
+private const val FUNDO = 0xFF0B0F14.toInt()
+private const val CARTAO = 0xFF161C24.toInt()
 private const val TEXTO = 0xFFECE8E1.toInt()
 private const val FRACO = 0x99ECE8E1.toInt()
-private const val VERMELHO = 0xFFFF4655.toInt()
+private const val DESTAQUE = 0xFF2EE6C5.toInt()
 
 /** Desenha a loja num PNG em `cache/compartilhar/loja.png`. Sem dados de sessão. */
 suspend fun gerarImagemLoja(ctx: Context, nome: String, loja: Loja, skins: Map<String, Item>): File =
@@ -72,7 +72,7 @@ suspend fun gerarImagemLoja(ctx: Context, nome: String, loja: Loja, skins: Map<S
         val sub = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = FRACO; textSize = 36f }
         val nomeP = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = TEXTO; textSize = 40f }
         val preco = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = VERMELHO; textSize = 40f; typeface = Typeface.DEFAULT_BOLD
+            color = DESTAQUE; textSize = 40f; typeface = Typeface.DEFAULT_BOLD
         }
         val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = CARTAO }
 

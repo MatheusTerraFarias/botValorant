@@ -118,9 +118,9 @@ fun ColecaoTela(
             colors = OutlinedTextFieldDefaults.colors(
                 focusedTextColor = Texto,
                 unfocusedTextColor = Texto,
-                focusedBorderColor = Vermelho,
+                focusedBorderColor = Destaque,
                 unfocusedBorderColor = TextoFraco,
-                cursorColor = Vermelho,
+                cursorColor = Destaque,
             ),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         )

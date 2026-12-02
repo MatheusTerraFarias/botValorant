@@ -82,9 +82,9 @@ fun DesejosTela(desejos: Set<String>, catalogo: FonteCatalogo, aoAbrirSkin: (Str
             colors = OutlinedTextFieldDefaults.colors(
                 focusedTextColor = Texto,
                 unfocusedTextColor = Texto,
-                focusedBorderColor = Vermelho,
+                focusedBorderColor = Destaque,
                 unfocusedBorderColor = TextoFraco,
-                cursorColor = Vermelho,
+                cursorColor = Destaque,
             ),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         )

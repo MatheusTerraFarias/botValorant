@@ -110,7 +110,7 @@ fun SkinTela(
             IconButton(onClick = aoAlternarDesejo) {
                 Text(
                     if (desejada) "★" else "☆",
-                    color = if (desejada) Vermelho else Texto,
+                    color = if (desejada) Destaque else Texto,
                     fontSize = 24.sp,
                     fontWeight = FontWeight.Bold,
                 )
@@ -193,7 +193,7 @@ private fun LinhaVariacao(v: Variacao, marcada: Boolean, aoTocar: () -> Unit) {
     Surface(
         color = Cartao,
         shape = forma,
-        modifier = if (marcada) Modifier.border(1.dp, Vermelho, forma) else Modifier,
+        modifier = if (marcada) Modifier.border(1.dp, Destaque, forma) else Modifier,
     ) {
         Row(
             Modifier.fillMaxWidth().clickable(onClick = aoTocar).padding(8.dp),
@@ -221,11 +221,11 @@ private fun LinhaVariacao(v: Variacao, marcada: Boolean, aoTocar: () -> Unit) {
             if (v.video != null) {
                 Text(
                     "▶",
-                    color = Color.White,
+                    color = Fundo,
                     fontSize = 14.sp,
                     modifier = Modifier
                         .clip(RoundedCornerShape(4.dp))
-                        .background(Vermelho)
+                        .background(Destaque)
                         .padding(horizontal = 10.dp, vertical = 4.dp),
                 )
             }

@@ -69,7 +69,7 @@ fun PerfilTela(
                     color = Texto,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = aoAtualizar) { Text("Atualizar", color = Vermelho) }
+                TextButton(onClick = aoAtualizar) { Text("Atualizar", color = Destaque) }
             }
         }
         item(key = "saldo") {
@@ -189,7 +189,7 @@ private fun LinhaPartida(p: Partida?) {
         }
         val cor = when (p.venceu) {
             true -> CorVitoria
-            false -> Vermelho
+            false -> Perigo
             null -> TextoFraco
         }
         val resultado = when (p.venceu) {

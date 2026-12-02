@@ -206,6 +206,7 @@ private fun mostrarAviso(ctx: Context, texto: String) {
     )
     val aviso = NotificationCompat.Builder(ctx, CANAL)
         .setSmallIcon(android.R.drawable.star_on)
+        .setColor(0xFF2EE6C5.toInt())
         .setContentTitle("HavenHub")
         .setContentText(texto)
         .setContentIntent(abrir)

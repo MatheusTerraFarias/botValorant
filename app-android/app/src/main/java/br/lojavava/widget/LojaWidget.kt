@@ -41,8 +41,8 @@ import br.lojavava.MainActivity
 import kotlinx.coroutines.CancellationException
 import java.io.File
 
-private val FundoWidget = Color(0xFF0F1923)
-private val CartaoWidget = Color(0xFF1F2731)
+private val FundoWidget = Color(0xFF0B0F14)
+private val CartaoWidget = Color(0xFF161C24)
 private val Destaque = Color(0xFF2EE6C5) // teal do HavenHub
 private val TextoWidget = Color(0xFFECE8E1)
 private val TextoFracoWidget = Color(0x99ECE8E1)
