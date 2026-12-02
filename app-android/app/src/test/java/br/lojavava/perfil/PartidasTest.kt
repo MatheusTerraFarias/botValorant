@@ -5,6 +5,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PartidasTest {
@@ -13,11 +14,16 @@ class PartidasTest {
 
     private fun json(texto: String): JsonObject = Json.parseToJsonElement(texto).jsonObject
 
-    private val mapas = mapOf("/game/maps/ascent/ascent" to "Ascent")
-    private val agentes = mapOf(
-        "add6443a-41bd-e414-f6ad-e58d267f4e95" to "Jett",
-        "a3bfb853-43b2-7238-a4f1-ad90e9e46bcc" to "Reyna",
+    private val mapas = mapOf(
+        "/game/maps/ascent/ascent" to MapaInfo("Ascent", "http://i/splash.png", "http://i/faixa.png"),
     )
+    private val agentes = mapOf(
+        "add6443a-41bd-e414-f6ad-e58d267f4e95" to AgenteInfo("Jett", "http://i/jett.png"),
+        "a3bfb853-43b2-7238-a4f1-ad90e9e46bcc" to AgenteInfo("Reyna", "http://i/reyna.png"),
+    )
+
+    /** Só os campos da linha do Perfil (os do placar têm testes próprios). */
+    private fun Partida.resumo() = listOf(mapa, agente, modo, venceu, k, d, a, placar)
 
     @Test
     fun historicoDaOsIdsNaOrdem() {
@@ -28,16 +34,16 @@ class PartidasTest {
     @Test
     fun vitoria() {
         assertEquals(
-            Partida("Ascent", "Jett", "Competitivo", true, 20, 15, 5, "13–9"),
-            parsePartida(fixture("match_details.json"), "eu-puuid", mapas, agentes),
+            listOf("Ascent", "Jett", "Competitivo", true, 20, 15, 5, "13–9"),
+            parsePartida(fixture("match_details.json"), "eu-puuid", mapas, agentes).resumo(),
         )
     }
 
     @Test
     fun derrotaMostraOPlacarDoLadoDoJogador() {
         assertEquals(
-            Partida("Ascent", "Reyna", "Competitivo", false, 12, 18, 7, "9–13"),
-            parsePartida(fixture("match_details.json"), "outro-puuid", mapas, agentes),
+            listOf("Ascent", "Reyna", "Competitivo", false, 12, 18, 7, "9–13"),
+            parsePartida(fixture("match_details.json"), "outro-puuid", mapas, agentes).resumo(),
         )
     }
 
@@ -59,10 +65,11 @@ class PartidasTest {
              "teams":null}
             """.trimIndent(),
         )
-        assertEquals(
-            Partida("Jam", "Agente", "Personalizado", null, 1, 2, 3, ""),
-            parsePartida(j, "eu", emptyMap(), emptyMap()),
-        )
+        val p = parsePartida(j, "eu", emptyMap(), emptyMap())
+        assertEquals(listOf("Jam", "Agente", "Personalizado", null, 1, 2, 3, ""), p.resumo())
+        assertNull(p.mapaSplash)
+        assertNull(p.mapaFaixa)
+        assertEquals("", p.id)
     }
 
     @Test
@@ -96,5 +103,108 @@ class PartidasTest {
             """.trimIndent(),
         )
         assertEquals("", parsePartida(escalada, "eu", mapas, agentes).placar)
+    }
+
+    @Test
+    fun placarComMapaHorarioERounds() {
+        val p = parsePartida(fixture("match_details.json"), "eu-puuid", mapas, agentes)
+        assertEquals("m-1", p.id)
+        assertEquals("http://i/splash.png", p.mapaSplash)
+        assertEquals("http://i/faixa.png", p.mapaFaixa)
+        assertEquals("Blue", p.meuTime)
+        assertEquals(22, p.rounds)
+        assertEquals(1764000000000L, p.inicio)
+        assertEquals(4, p.jogadores.size)
+    }
+
+    @Test
+    fun acsEhScorePorRound() {
+        val p = parsePartida(fixture("match_details.json"), "eu-puuid", mapas, agentes)
+        val eu = p.jogadores.single { it.voce }
+        assertEquals(JogadorPartida("Eu", "Jett", "http://i/jett.png", 20, 15, 5, 272, "Blue", true), eu)
+        // sem rounds (nem times nem roundResults): divide por 1
+        val j = json(
+            """
+            {"matchInfo":{"mapId":"x","queueID":"deathmatch"},
+             "players":[{"subject":"eu","gameName":"Eu","teamId":"eu","characterId":"x","stats":{"score":1500,"kills":1,"deaths":0,"assists":0}}]}
+            """.trimIndent(),
+        )
+        assertEquals(0, parsePartida(j, "eu", mapas, agentes).rounds)
+        assertEquals(1500, parsePartida(j, "eu", mapas, agentes).jogadores.single().acs)
+    }
+
+    @Test
+    fun roundsPeloRoundResultsQuandoTimesNaoTem() {
+        val j = json(
+            """
+            {"matchInfo":{"mapId":"x","queueID":"unrated"},
+             "players":[{"subject":"eu","teamId":"Red","characterId":"x","stats":{"score":1000}}],
+             "teams":[{"teamId":"Red","won":true,"roundsWon":2}],
+             "roundResults":[{},{},{},{}]}
+            """.trimIndent(),
+        )
+        val p = parsePartida(j, "eu", mapas, agentes)
+        assertEquals(4, p.rounds)
+        assertEquals(250, p.jogadores.single().acs)
+    }
+
+    @Test
+    fun seuTimePrimeiroOrdenadoPorAcs() {
+        val p = parsePartida(fixture("match_details.json"), "eu-puuid", mapas, agentes)
+        val g = gruposPartida(p)
+        assertEquals(listOf("Seu time", "Time inimigo"), g.map { it.titulo })
+        assertEquals(listOf("Aliado", "Eu"), g[0].jogadores.map { it.nick })
+        assertEquals(listOf("Rival", "Reyna"), g[1].jogadores.map { it.nick })
+
+        // do outro lado: o time vermelho vem primeiro
+        val doOutro = gruposPartida(parsePartida(fixture("match_details.json"), "outro-puuid", mapas, agentes))
+        assertEquals(listOf("Rival", "Reyna"), doOutro[0].jogadores.map { it.nick })
+        assertTrue(doOutro[0].jogadores.single { it.nick == "Reyna" }.voce)
+    }
+
+    @Test
+    fun nickAusenteViraNomeDoAgente() {
+        val p = parsePartida(fixture("match_details.json"), "eu-puuid", mapas, agentes)
+        val semNick = p.jogadores.single { it.time == "Red" && it.agente == "Reyna" }
+        assertEquals("Reyna", semNick.nick)
+        val desconhecido = p.jogadores.single { it.nick == "Rival" }
+        assertEquals("Agente", desconhecido.agente)
+        assertNull(desconhecido.agenteIcone)
+    }
+
+    @Test
+    fun mataMataEhUmGrupoSo() {
+        // Mata-mata: cada jogador no seu próprio "time".
+        val dm = json(
+            """
+            {"matchInfo":{"mapId":"x","queueID":"deathmatch"},
+             "players":[
+               {"subject":"a","gameName":"A","teamId":"a","characterId":"x","stats":{"score":100}},
+               {"subject":"b","gameName":"B","teamId":"b","characterId":"x","stats":{"score":300}},
+               {"subject":"c","gameName":"C","teamId":"c","characterId":"x","stats":{"score":200}}],
+             "teams":[{"teamId":"a","won":false,"roundsWon":0},{"teamId":"b","won":true,"roundsWon":0},{"teamId":"c","won":false,"roundsWon":0}]}
+            """.trimIndent(),
+        )
+        val g = gruposPartida(parsePartida(dm, "a", mapas, agentes))
+        assertEquals(listOf("Jogadores"), g.map { it.titulo })
+        assertEquals(listOf("B", "C", "A"), g.single().jogadores.map { it.nick })
+
+        // sem times / todos no mesmo time
+        val mesmoTime = json(
+            """
+            {"matchInfo":{"mapId":"x","queueID":"deathmatch"},
+             "players":[
+               {"subject":"a","gameName":"A","teamId":"Red","characterId":"x","stats":{"score":100}},
+               {"subject":"b","gameName":"B","teamId":"Red","characterId":"x","stats":{"score":300}}],
+             "teams":null}
+            """.trimIndent(),
+        )
+        assertEquals(listOf("Jogadores"), gruposPartida(parsePartida(mesmoTime, "a", mapas, agentes)).map { it.titulo })
+    }
+
+    @Test
+    fun horarioEmBrasilia() {
+        // 1764000000000 = 2025-11-24T16:00:00Z → 13:00 em Brasília
+        assertEquals("24/11 13:00", horarioPartida(1764000000000L))
     }
 }

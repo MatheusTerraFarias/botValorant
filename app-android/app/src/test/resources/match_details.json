@@ -15,18 +15,70 @@
       "tagLine": "BR1",
       "teamId": "Blue",
       "characterId": "ADD6443A-41BD-E414-F6AD-E58D267F4E95",
-      "stats": {"score": 6000, "roundsPlayed": 22, "kills": 20, "deaths": 15, "assists": 5}
+      "stats": {
+        "score": 6000,
+        "roundsPlayed": 22,
+        "kills": 20,
+        "deaths": 15,
+        "assists": 5
+      }
+    },
+    {
+      "subject": "aliado-puuid",
+      "gameName": "Aliado",
+      "tagLine": "BR1",
+      "teamId": "Blue",
+      "characterId": "a3bfb853-43b2-7238-a4f1-ad90e9e46bcc",
+      "stats": {
+        "score": 6600,
+        "roundsPlayed": 22,
+        "kills": 24,
+        "deaths": 12,
+        "assists": 3
+      }
     },
     {
       "subject": "outro-puuid",
       "teamId": "Red",
       "characterId": "a3bfb853-43b2-7238-a4f1-ad90e9e46bcc",
-      "stats": {"score": 4000, "roundsPlayed": 22, "kills": 12, "deaths": 18, "assists": 7}
+      "stats": {
+        "score": 4000,
+        "roundsPlayed": 22,
+        "kills": 12,
+        "deaths": 18,
+        "assists": 7
+      }
+    },
+    {
+      "subject": "rival-puuid",
+      "gameName": "Rival",
+      "tagLine": "BR1",
+      "teamId": "Red",
+      "characterId": "ffffffff-0000-0000-0000-000000000000",
+      "stats": {
+        "score": 5000,
+        "roundsPlayed": 22,
+        "kills": 16,
+        "deaths": 17,
+        "assists": 4
+      }
     }
   ],
   "teams": [
-    {"teamId": "Red", "won": false, "roundsPlayed": 22, "roundsWon": 9, "numPoints": 9},
-    {"teamId": "Blue", "won": true, "roundsPlayed": 22, "roundsWon": 13, "numPoints": 13}
+    {
+      "teamId": "Red",
+      "won": false,
+      "roundsPlayed": 22,
+      "roundsWon": 9,
+      "numPoints": 9
+    },
+    {
+      "teamId": "Blue",
+      "won": true,
+      "roundsPlayed": 22,
+      "roundsWon": 13,
+      "numPoints": 13
+    }
   ],
   "roundResults": [],
   "kills": []

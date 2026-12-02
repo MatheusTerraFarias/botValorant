@@ -3,6 +3,8 @@ package br.lojavava.loja
 import br.lojavava.dados.FonteCards
 import br.lojavava.dados.FonteCatalogo
 import br.lojavava.dados.FonteCatalogoPerfil
+import br.lojavava.perfil.AgenteInfo
+import br.lojavava.perfil.MapaInfo
 import br.lojavava.perfil.Tier
 import br.lojavava.perfil.nomeTier
 import kotlinx.coroutines.Dispatchers
@@ -171,12 +173,14 @@ class Catalogo(
     }
 
     /** Chave = `mapUrl` em minúsculas (é o `matchInfo.mapId` das partidas). */
-    override suspend fun mapas(): Map<String, String> = withContext(Dispatchers.IO) {
-        dados("maps").mapNotNull { m -> m.texto("mapUrl")?.let { it.lowercase() to m.nome() } }.toMap()
+    override suspend fun mapas(): Map<String, MapaInfo> = withContext(Dispatchers.IO) {
+        dados("maps").mapNotNull { m ->
+            m.texto("mapUrl")?.let { it.lowercase() to MapaInfo(m.nome(), m.texto("splash"), m.texto("listViewIcon")) }
+        }.toMap()
     }
 
-    override suspend fun agentes(): Map<String, String> = withContext(Dispatchers.IO) {
-        dados("agents").associate { it.uuid() to it.nome() }
+    override suspend fun agentes(): Map<String, AgenteInfo> = withContext(Dispatchers.IO) {
+        dados("agents").associate { it.uuid() to AgenteInfo(it.nome(), it.texto("displayIcon")) }
     }
 
     /** O ato (tem `parentUuid`) com início ≤ agora < fim. */

@@ -64,8 +64,8 @@ private class RiotFalso(
 
 private class CatalogoFalso(val temporada: String? = "aaaa-atual") : FonteCatalogoPerfil {
     override suspend fun tiers() = mapOf(18 to Tier("Diamante 1", "http://i/18.png"))
-    override suspend fun mapas() = mapOf("/game/maps/ascent/ascent" to "Ascent")
-    override suspend fun agentes() = mapOf("add6443a-41bd-e414-f6ad-e58d267f4e95" to "Jett")
+    override suspend fun mapas() = mapOf("/game/maps/ascent/ascent" to MapaInfo("Ascent", null, null))
+    override suspend fun agentes() = mapOf("add6443a-41bd-e414-f6ad-e58d267f4e95" to AgenteInfo("Jett", null))
     override suspend fun temporadaAtual(): String? = temporada
 }
 
@@ -108,6 +108,7 @@ class PerfilViewModelTest {
         assertEquals(listOf("m-1", "m-2", "m-3"), p.ids)
         assertEquals(true, p.detalhes.getValue("m-1")!!.venceu)
         assertEquals("Jett", p.detalhes.getValue("m-1")!!.agente)
+        assertEquals("m-1", p.detalhes.getValue("m-1")!!.id)
         assertTrue(p.detalhes.containsKey("m-2"))
         assertNull(p.detalhes["m-2"])
         assertEquals(Carteira(1, 2, 3), e.carteira)

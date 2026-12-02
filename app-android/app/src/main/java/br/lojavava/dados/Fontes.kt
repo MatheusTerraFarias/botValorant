@@ -4,6 +4,8 @@ import br.lojavava.historico.DiaHistorico
 import br.lojavava.loja.Item
 import br.lojavava.loja.SkinDetalhe
 import br.lojavava.painel.Estado
+import br.lojavava.perfil.AgenteInfo
+import br.lojavava.perfil.MapaInfo
 import br.lojavava.perfil.Tier
 import br.lojavava.riot.SessaoRiot
 import kotlinx.serialization.json.JsonObject
@@ -57,11 +59,11 @@ interface FonteCatalogoPerfil {
     /** Número do tier → nome e ícone (episódio mais novo). */
     suspend fun tiers(): Map<Int, Tier>
 
-    /** `mapUrl` em minúsculas → nome do mapa. */
-    suspend fun mapas(): Map<String, String>
+    /** `mapUrl` em minúsculas → nome e artes do mapa. */
+    suspend fun mapas(): Map<String, MapaInfo>
 
-    /** uuid do agente em minúsculas → nome. */
-    suspend fun agentes(): Map<String, String>
+    /** uuid do agente em minúsculas → nome e ícone. */
+    suspend fun agentes(): Map<String, AgenteInfo>
 
     /** uuid (minúsculas) do ato em andamento; null se nenhum. */
     suspend fun temporadaAtual(): String?

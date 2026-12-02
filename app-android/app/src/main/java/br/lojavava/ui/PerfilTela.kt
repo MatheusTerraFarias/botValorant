@@ -1,6 +1,8 @@
 package br.lojavava.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -24,9 +27,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -42,11 +49,10 @@ import br.lojavava.perfil.Partida
 import br.lojavava.perfil.Tier
 import coil.compose.AsyncImage
 
-private val CorVitoria = Color(0xFF3CCB8F)
-
 /**
  * Aba "Perfil": saldo completo, elo do ato e as últimas 10 partidas (aparecem uma a uma).
  * Cada parte carrega e falha sozinha. [carteiraDaLoja] tem prioridade sobre a lida aqui.
+ * Tocar numa partida abre o placar ([PartidaTela]); voltar mantém a rolagem.
  */
 @Composable
 fun PerfilTela(
@@ -58,8 +64,18 @@ fun PerfilTela(
     nome: String = "",
     cardUrl: String? = null,
 ) {
+    var partidaAberta by rememberSaveable { mutableStateOf<String?>(null) }
+    // Fica aqui (sempre na composição, salvável): a rolagem volta igual do placar.
+    val estadoLista = rememberLazyListState()
+    val aberta = partidaAberta?.let { id -> (estado.partidas as? EstadoPartidas.Prontas)?.detalhes?.get(id) }
+    if (aberta != null) {
+        BackHandler { partidaAberta = null }
+        PartidaTela(aberta, aoVoltar = { partidaAberta = null })
+        return
+    }
     LazyColumn(
         Modifier.fillMaxSize().background(Fundo),
+        state = estadoLista,
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -81,7 +97,11 @@ fun PerfilTela(
                 item(key = "partidas-vazio") { Aviso("Nenhuma partida recente") }
             } else {
                 items(p.ids, key = { "partida-$it" }) { id ->
-                    if (id in p.detalhes) LinhaPartida(p.detalhes[id]) else LinhaPartidaCarregando()
+                    if (id in p.detalhes) {
+                        LinhaPartida(p.detalhes[id]) { partidaAberta = id }
+                    } else {
+                        LinhaPartidaCarregando()
+                    }
                 }
             }
         }
@@ -172,8 +192,8 @@ private fun nomeDoTier(n: Int, tiers: Map<Int, Tier>): String =
     tiers[n]?.nome?.takeIf { it.isNotBlank() } ?: "Tier $n"
 
 @Composable
-private fun LinhaPartida(p: Partida?) {
-    Surface(color = Cartao, shape = RoundedCornerShape(8.dp)) {
+private fun LinhaPartida(p: Partida?, aoTocar: () -> Unit) {
+    Surface(color = Cartao, shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
         if (p == null) {
             Text(
                 "Não deu para carregar esta partida",
@@ -184,7 +204,7 @@ private fun LinhaPartida(p: Partida?) {
             return@Surface
         }
         val cor = when (p.venceu) {
-            true -> CorVitoria
+            true -> Destaque
             false -> Perigo
             null -> TextoFraco
         }
@@ -193,32 +213,52 @@ private fun LinhaPartida(p: Partida?) {
             false -> "Derrota"
             null -> "—"
         }
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-            Box(Modifier.width(4.dp).fillMaxHeight().background(cor))
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        "${p.mapa} · ${p.agente}",
-                        color = Texto,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(p.modo, color = TextoFraco, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        if (p.placar.isEmpty()) resultado else "$resultado ${p.placar}",
-                        color = cor,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp,
-                    )
-                    Text("${p.k}/${p.d}/${p.a}", color = Texto, fontSize = 12.sp)
+        Box(Modifier.fillMaxWidth().clickable(onClick = aoTocar)) {
+            // Faixa do mapa ao fundo, escurecida para o texto ler bem.
+            p.mapaFaixa?.let {
+                AsyncImage(
+                    model = it,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.matchParentSize(),
+                )
+                Box(
+                    Modifier.matchParentSize().background(
+                        Brush.horizontalGradient(
+                            0f to Cartao.copy(alpha = 0.92f),
+                            0.6f to Cartao.copy(alpha = 0.7f),
+                            1f to Cartao.copy(alpha = 0.92f),
+                        ),
+                    ),
+                )
+            }
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                Box(Modifier.width(4.dp).fillMaxHeight().background(cor))
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "${p.mapa} · ${p.agente}",
+                            color = Texto,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(p.modo, color = TextoFraco, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(
+                            if (p.placar.isEmpty()) resultado else "$resultado ${p.placar}",
+                            color = cor,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                        )
+                        Text("${p.k}/${p.d}/${p.a}", color = Texto, fontSize = 12.sp)
+                    }
                 }
             }
         }
