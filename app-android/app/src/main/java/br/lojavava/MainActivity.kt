@@ -44,6 +44,7 @@ import br.lojavava.dados.Guardado
 import br.lojavava.desejos.Desejos
 import br.lojavava.desejos.agendarAvisoDesejos
 import br.lojavava.desejos.prefsDesejos
+import br.lojavava.desejos.todosMarcados
 import br.lojavava.loja.Catalogo
 import br.lojavava.painel.ContaNaoEncontrada
 import br.lojavava.painel.ConviteInvalido
@@ -120,6 +121,14 @@ class Fluxo(app: Application) : AndroidViewModel(app) {
     fun alternarDesejo(nivel1: String) {
         desejos.alternar(nivel1)
         listaDesejos = desejos.lista()
+    }
+
+    /** "Desejar o pacote todo"; se já estão todas marcadas, tira o pacote. Devolve se marcou. */
+    fun desejarPacote(ids: List<String>): Boolean {
+        val tirar = todosMarcados(ids, listaDesejos)
+        if (tirar) desejos.removerTodos(ids) else desejos.adicionarTodos(ids)
+        listaDesejos = desejos.lista()
+        return !tirar
     }
 
     /** Faixa "Atualização disponível" da tela da loja. */
@@ -412,7 +421,21 @@ fun App(fluxo: Fluxo) {
                                 cardUrl = estadoJogador.cardUrl,
                             )
                         }
-                        Aba.Desejos -> DesejosTela(fluxo.listaDesejos, fluxo.catalogo, fluxo::aoAbrirSkin)
+                        Aba.Desejos -> {
+                            val pedirAviso = lembrarPedidoDeAviso(fluxo)
+                            DesejosTela(
+                                fluxo.listaDesejos,
+                                fluxo.catalogo,
+                                fluxo.catalogo,
+                                fluxo::aoAbrirSkin,
+                                aoAlternar = { id ->
+                                    val marcando = id.lowercase() !in fluxo.listaDesejos
+                                    fluxo.alternarDesejo(id)
+                                    if (marcando) pedirAviso()
+                                },
+                                aoDesejarPacote = { ids -> if (fluxo.desejarPacote(ids)) pedirAviso() },
+                            )
+                        }
                         Aba.Colecao -> ColecaoTela(
                             estadoColecao,
                             estadoJogador.loadout,
@@ -464,12 +487,21 @@ fun App(fluxo: Fluxo) {
  */
 @Composable
 private fun alternarDesejo(fluxo: Fluxo, nivel1: String): () -> Unit {
-    val ctx = LocalContext.current
-    val pedir = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    val pedirAviso = lembrarPedidoDeAviso(fluxo)
     return {
         val marcando = nivel1 !in fluxo.listaDesejos
         fluxo.alternarDesejo(nivel1)
-        if (marcando && Build.VERSION.SDK_INT >= 33 && !fluxo.desejos.pediuPermissao &&
+        if (marcando) pedirAviso()
+    }
+}
+
+/** Chamar depois de marcar algo: pede a permissão de notificação uma vez só (Android 13+). */
+@Composable
+private fun lembrarPedidoDeAviso(fluxo: Fluxo): () -> Unit {
+    val ctx = LocalContext.current
+    val pedir = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    return {
+        if (Build.VERSION.SDK_INT >= 33 && !fluxo.desejos.pediuPermissao &&
             ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
         ) {

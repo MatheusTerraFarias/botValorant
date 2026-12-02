@@ -3,6 +3,7 @@ package br.lojavava.loja
 import br.lojavava.dados.FonteCards
 import br.lojavava.dados.FonteCatalogo
 import br.lojavava.dados.FonteCatalogoPerfil
+import br.lojavava.dados.FontePacotes
 import br.lojavava.perfil.AgenteInfo
 import br.lojavava.perfil.MapaInfo
 import br.lojavava.perfil.Tier
@@ -41,7 +42,7 @@ class Catalogo(
     private val cacheDir: File,
     private val api: String = "https://valorant-api.com/v1/",
     private val agora: () -> Long = System::currentTimeMillis,
-) : FonteCatalogo, FonteCatalogoPerfil, FonteCards {
+) : FonteCatalogo, FonteCatalogoPerfil, FonteCards, FontePacotes {
     override suspend fun skins(): Map<String, Item> = withContext(Dispatchers.IO) {
         dados("weapons/skinlevels").associate {
             it.uuid() to Item(it.nome(), it.texto("displayIcon"))
@@ -157,10 +158,27 @@ class Catalogo(
                     skinId = skin.texto("uuid")?.lowercase() ?: "",
                     armaId = armaId,
                     coresIds = cores.map { it.texto("uuid")?.lowercase() ?: "" },
+                    tema = skin.texto("themeUuid")?.lowercase() ?: "",
                 )
             }
         }
         return mapa
+    }
+
+    /** uuid do tema (minúsculo) → nome, de `themes`. */
+    override suspend fun temas(): Map<String, String> = withContext(Dispatchers.IO) {
+        dados("themes").associate { it.uuid() to limpo(it.nome()) }
+    }
+
+    /** Nome do pacote → imagem (`displayIcon2`, senão `displayIcon`); nome repetido fica com o primeiro. */
+    override suspend fun bundles(): Map<String, String?> = withContext(Dispatchers.IO) {
+        val mapa = linkedMapOf<String, String?>()
+        for (b in dados("bundles")) {
+            val nome = limpo(b.nome())
+            if (nome.isEmpty() || nome in mapa) continue
+            mapa[nome] = b.texto("displayIcon2") ?: b.texto("displayIcon")
+        }
+        mapa
     }
 
     /** Tiers do episódio mais novo (o último da lista de `competitivetiers`). */

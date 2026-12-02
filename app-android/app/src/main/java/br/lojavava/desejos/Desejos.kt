@@ -26,6 +26,16 @@ class Desejos(private val prefs: SharedPreferences) {
         prefs.edit().putStringSet(CHAVE, nova).apply()
     }
 
+    /** Marca todas (o "Desejar o pacote todo"). */
+    fun adicionarTodos(ids: Collection<String>) {
+        prefs.edit().putStringSet(CHAVE, lista() + ids.map { it.lowercase() }).apply()
+    }
+
+    /** Desmarca todas (o "Tirar o pacote dos desejos"); as outras marcadas ficam. */
+    fun removerTodos(ids: Collection<String>) {
+        prefs.edit().putStringSet(CHAVE, lista() - ids.map { it.lowercase() }.toSet()).apply()
+    }
+
     /** Se já pedimos a permissão de notificação (só pedimos na 1ª estrela). */
     var pediuPermissao: Boolean
         get() = prefs.getBoolean(PEDIU, false)

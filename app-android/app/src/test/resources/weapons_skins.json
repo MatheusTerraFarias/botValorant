@@ -1,6 +1,6 @@
 {"status":200,"data":[
   {"uuid":"W-1","displayName":"Vandal","category":"EEquippableCategory::Rifle","displayIcon":"http://i/vandal.png","skins":[
-    {"uuid":"SK-1","displayName":"Vandal Reaver","displayIcon":"http://i/skin.png",
+    {"uuid":"SK-1","displayName":"Vandal Reaver","themeUuid":"TH-1","displayIcon":"http://i/skin.png",
      "chromas":[
        {"uuid":"CH-1","displayName":"Vandal Reaver","displayIcon":"http://i/c1.png","fullRender":"http://i/c1full.png","swatch":"http://i/c1s.png","streamedVideo":null},
        {"uuid":"CH-2","displayName":"Vandal Reaver\n(Variante 1 Vermelho)","displayIcon":null,"fullRender":"http://i/c2full.png","swatch":"http://i/c2s.png","streamedVideo":"http://v/c2.mp4"}
@@ -12,7 +12,7 @@
     {"uuid":"SK-2","displayName":"Vandal Quebrado","displayIcon":null,"chromas":[],"levels":[]}
   ]},
   {"uuid":"W-2","displayName":"Faca","category":"EEquippableCategory::Melee","displayIcon":"http://i/faca.png","defaultSkinUuid":"SK-3","skins":[
-    {"uuid":"SK-3","displayName":"Faca Padrão","displayIcon":null,
+    {"uuid":"SK-3","displayName":"Faca Padrão","themeUuid":"TH-PADRAO","displayIcon":null,
      "chromas":[{"uuid":"CH-3","displayName":"Faca Padrão","displayIcon":null,"fullRender":null,"swatch":null,"streamedVideo":null}],
      "levels":[{"uuid":"LV-3","displayName":null,"displayIcon":null,"streamedVideo":null}]}
   ]},

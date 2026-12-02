@@ -35,6 +35,10 @@ class CatalogoTest {
             {"uuid":"EP-9","displayName":"EPISÓDIO 9","type":null,"startTime":"2025-01-01T00:00:00Z","endTime":"2026-12-31T00:00:00Z","parentUuid":null},
             {"uuid":"ATO-1","displayName":"ATO I","type":"EAresSeasonType::Act","startTime":"2025-01-01T00:00:00Z","endTime":"2026-11-01T00:00:00Z","parentUuid":"EP-9"},
             {"uuid":"ATO-2","displayName":"ATO II","type":"EAresSeasonType::Act","startTime":"2026-11-01T00:00:00Z","endTime":"2026-12-31T00:00:00Z","parentUuid":"EP-9"}]}""",
+        "/themes" to """{"data":[{"uuid":"TH-1","displayName":"Reaver"},{"uuid":"TH-2","displayName":null}]}""",
+        "/bundles" to """{"data":[{"uuid":"BU-1","displayName":"Reaver","displayIcon":"http://i/bu1.png","displayIcon2":"http://i/bu1b.png"},
+            {"uuid":"BU-2","displayName":"Sem segunda","displayIcon":"http://i/bu2.png","displayIcon2":null},
+            {"uuid":"BU-3","displayName":"Reaver","displayIcon":"http://i/outro.png","displayIcon2":null}]}""",
         "/playertitles" to """{"data":[{"uuid":"T-1","displayName":"Título X","titleText":"O Brabo"},{"uuid":"T-2","displayName":"Título Y","titleText":null}]}""",
     )
 
@@ -134,7 +138,10 @@ class CatalogoTest {
             ),
             s.cores,
         )
+        assertEquals("th-1", s.tema)
         val faca = d.getValue("lv-3")
+        assertEquals("th-padrao", faca.tema)
+        assertEquals("", d.getValue("lv-4").tema)
         assertEquals("Faca Padrão", faca.nome)
         assertEquals("Faca", faca.arma)
         assertEquals(null, faca.imagem)
@@ -230,5 +237,16 @@ class CatalogoTest {
         assertNotSame(primeiro, segundo)
         assertEquals(primeiro, segundo)
         assertEquals(1, servidor.requestCount)
+    }
+
+    @Test
+    fun temasPeloUuidEBundlesPeloNomeComImagem() = runTest {
+        val cat = catalogo()
+        assertEquals(mapOf("th-1" to "Reaver", "th-2" to ""), cat.temas())
+        // displayIcon2 primeiro; nome repetido fica com o primeiro
+        assertEquals(mapOf("Reaver" to "http://i/bu1b.png", "Sem segunda" to "http://i/bu2.png"), cat.bundles())
+        cat.temas()
+        cat.bundles()
+        assertEquals(2, servidor.requestCount)
     }
 }

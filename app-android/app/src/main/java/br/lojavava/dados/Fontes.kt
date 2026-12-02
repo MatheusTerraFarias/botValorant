@@ -48,6 +48,15 @@ interface FonteCatalogo {
     suspend fun armas(): Map<String, br.lojavava.loja.ArmaCatalogo>
 }
 
+/** Temas e pacotes (bundles) da valorant-api, para agrupar os desejos ([br.lojavava.loja.Catalogo]). */
+interface FontePacotes {
+    /** uuid do tema em minúsculas → nome pt-BR. */
+    suspend fun temas(): Map<String, String>
+
+    /** Nome do pacote → imagem (pode faltar). */
+    suspend fun bundles(): Map<String, String?>
+}
+
 /** Arte pequena dos cards de jogador ([br.lojavava.loja.Catalogo]). */
 interface FonteCards {
     /** uuid do card em minúsculas → `smallArt`. */

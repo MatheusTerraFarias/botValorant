@@ -10,6 +10,7 @@ data class Variacao(val nome: String, val imagem: String?, val video: String?)
  * aparecem na coleção quando a skin foi melhorada.
  * [skinId] é o uuid da skin (o `SkinID` do loadout), [armaId] o uuid da arma e
  * [coresIds] os uuids das cores na mesma ordem de [cores] (o `ChromaID` do loadout).
+ * [tema] é o `themeUuid` (minúsculo) da skin; "" se não vier.
  */
 data class SkinDetalhe(
     val nivel1: String,
@@ -22,6 +23,7 @@ data class SkinDetalhe(
     val skinId: String = "",
     val armaId: String = "",
     val coresIds: List<String> = emptyList(),
+    val tema: String = "",
 )
 
 /**

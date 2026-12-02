@@ -1,5 +1,6 @@
 package br.lojavava.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -7,15 +8,23 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -38,32 +47,70 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import br.lojavava.dados.FonteCatalogo
-import br.lojavava.desejos.buscarSkins
+import br.lojavava.dados.FontePacotes
+import br.lojavava.desejos.Pacote
+import br.lojavava.desejos.agruparPacotes
+import br.lojavava.desejos.filtrarPacotes
+import br.lojavava.desejos.textoPacote
 import br.lojavava.loja.SkinDetalhe
 import coil.compose.AsyncImage
 import kotlinx.coroutines.CancellationException
 
-private const val MAX_RESULTADOS = 60
+/**
+ * Catálogo da aba. [falhou] = sem skins (só uma linha de aviso);
+ * [semPacotes] = temas/bundles falharam (tudo cai em "Outras").
+ */
+private data class CatalogoDesejos(
+    val skins: Map<String, SkinDetalhe>,
+    val pacotes: List<Pacote>,
+    val falhou: Boolean,
+    val semPacotes: Boolean,
+)
 
-/** Catálogo de skins para a aba; [falhou] mostra só uma linha de aviso. */
-private data class CatalogoDesejos(val skins: Map<String, SkinDetalhe>, val falhou: Boolean)
+private suspend fun <T> ouNull(bloco: suspend () -> T): T? = try {
+    bloco()
+} catch (e: CancellationException) {
+    throw e
+} catch (_: Exception) {
+    null
+}
 
 /**
- * Aba "Desejos": a lista de skins marcadas com ⭐ e uma busca por nome no catálogo.
- * Tocar numa skin abre a tela dela (onde fica a estrela).
+ * Aba "Desejos": "Suas marcadas" no topo, a busca e a grade de pacotes (bundles).
+ * Tocar num pacote abre [PacoteTela]; tocar numa skin abre a tela dela.
  */
 @Composable
-fun DesejosTela(desejos: Set<String>, catalogo: FonteCatalogo, aoAbrirSkin: (String) -> Unit) {
+fun DesejosTela(
+    desejos: Set<String>,
+    catalogo: FonteCatalogo,
+    fontePacotes: FontePacotes,
+    aoAbrirSkin: (String) -> Unit,
+    aoAlternar: (String) -> Unit,
+    aoDesejarPacote: (List<String>) -> Unit,
+) {
     val dados by produceState<CatalogoDesejos?>(null) {
-        value = try {
-            CatalogoDesejos(catalogo.detalhes(), false)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            CatalogoDesejos(emptyMap(), true)
-        }
+        val skins = ouNull { catalogo.detalhes() }
+        val temas = ouNull { fontePacotes.temas() }
+        val bundles = ouNull { fontePacotes.bundles() }
+        value = CatalogoDesejos(
+            skins.orEmpty(),
+            agruparPacotes(skins.orEmpty(), temas.orEmpty(), bundles.orEmpty()),
+            falhou = skins == null,
+            semPacotes = temas == null || bundles == null,
+        )
     }
     var termo by rememberSaveable { mutableStateOf("") }
+    var pacoteAberto by rememberSaveable { mutableStateOf<String?>(null) }
+    // Fica aqui (sempre na composição, salvável): a rolagem volta igual do pacote/skin.
+    val estadoGrade = rememberLazyGridState()
+
+    val d = dados
+    val aberto = pacoteAberto?.let { nome -> d?.pacotes?.firstOrNull { it.nome == nome } }
+    if (aberto != null) {
+        BackHandler { pacoteAberto = null }
+        PacoteTela(aberto, desejos, aoAbrirSkin, aoAlternar, aoDesejarPacote, aoVoltar = { pacoteAberto = null })
+        return
+    }
 
     Column(Modifier.fillMaxSize().background(Fundo)) {
         Text(
@@ -76,7 +123,7 @@ fun DesejosTela(desejos: Set<String>, catalogo: FonteCatalogo, aoAbrirSkin: (Str
         OutlinedTextField(
             value = termo,
             onValueChange = { termo = it },
-            placeholder = { Text("Buscar skin pelo nome", color = TextoFraco) },
+            placeholder = { Text("Buscar pacote ou skin", color = TextoFraco) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             colors = OutlinedTextFieldDefaults.colors(
@@ -88,40 +135,108 @@ fun DesejosTela(desejos: Set<String>, catalogo: FonteCatalogo, aoAbrirSkin: (Str
             ),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         )
-        val d = dados
         if (d == null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             return@Column
         }
         val buscando = termo.isNotBlank()
-        val linhas: List<Pair<String, SkinDetalhe?>> = remember(d, termo, desejos) {
-            if (buscando) buscarSkins(d.skins.values, termo).take(MAX_RESULTADOS).map { it.nivel1 to it }
-            else desejos.map { it to d.skins[it] }.sortedBy { it.second?.nome ?: "￿" }
+        val marcadas: List<Pair<String, SkinDetalhe?>> = remember(d, desejos) {
+            desejos.map { it to d.skins[it] }.sortedBy { it.second?.nome ?: "￿" }
         }
-        LazyColumn(
-            Modifier.fillMaxSize(),
+        val pacotes = remember(d, termo) { filtrarPacotes(d.pacotes, termo) }
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(2),
+            state = estadoGrade,
+            modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            val inteira: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
             if (d.falhou) {
-                item { Text("Não deu para carregar o catálogo de skins.", color = TextoFraco, fontSize = 13.sp) }
+                item(key = "falhou", span = inteira) {
+                    Text("Não deu para carregar o catálogo de skins.", color = TextoFraco, fontSize = 13.sp)
+                }
             }
-            if (linhas.isEmpty()) {
-                item {
+            if (!buscando) {
+                item(key = "titulo-marcadas", span = inteira) { TituloSecao("SUAS MARCADAS") }
+                if (marcadas.isEmpty()) {
+                    item(key = "vazia", span = inteira) {
+                        Text(
+                            "Sua lista está vazia. Abra um pacote e toque na ⭐ para receber " +
+                                "um aviso quando a skin aparecer na sua loja.",
+                            color = TextoFraco,
+                            fontSize = 13.sp,
+                        )
+                    }
+                }
+                items(marcadas, key = { "marcada-${it.first}" }, span = { GridItemSpan(maxLineSpan) }) { (id, skin) ->
+                    LinhaSkin(skin, true) { aoAbrirSkin(id) }
+                }
+            }
+            if (!d.falhou) {
+                item(key = "titulo-pacotes", span = inteira) {
+                    TituloSecao("PACOTES", Modifier.padding(top = if (buscando) 0.dp else 8.dp))
+                }
+            }
+            if (d.semPacotes && !d.falhou) {
+                item(key = "sem-pacotes", span = inteira) {
+                    Text("Não deu para carregar os pacotes.", color = TextoFraco, fontSize = 13.sp)
+                }
+            }
+            if (buscando && pacotes.isEmpty()) {
+                item(key = "nada", span = inteira) {
                     Text(
-                        when {
-                            buscando -> "Nenhuma skin com esse nome."
-                            else -> "Sua lista está vazia. Busque uma skin e toque na ⭐ para receber " +
-                                "um aviso quando ela aparecer na sua loja."
-                        },
+                        "Nenhum pacote ou skin com esse nome.",
                         color = TextoFraco,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
                     )
                 }
             }
-            items(linhas, key = { it.first }) { (id, skin) ->
-                LinhaSkin(skin, id in desejos) { aoAbrirSkin(id) }
+            items(pacotes, key = { "pacote-${it.nome}" }) { p ->
+                CartaoPacote(p, textoPacote(p, desejos)) { pacoteAberto = p.nome }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun TituloSecao(texto: String, modifier: Modifier = Modifier) {
+    Text(
+        texto,
+        color = TextoFraco,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 1.sp,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun CartaoPacote(pacote: Pacote, legenda: String, aoTocar: () -> Unit) {
+    Surface(color = Cartao, shape = RoundedCornerShape(8.dp)) {
+        Column(Modifier.fillMaxWidth().clickable(onClick = aoTocar)) {
+            Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(CartaoAlto), contentAlignment = Alignment.Center) {
+                pacote.imagem?.let {
+                    AsyncImage(
+                        model = it,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+            Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+                Text(
+                    pacote.nome,
+                    color = Texto,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(legenda, color = TextoFraco, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -155,7 +270,7 @@ private fun LinhaSkin(skin: SkinDetalhe?, desejada: Boolean, aoTocar: () -> Unit
                 )
                 skin?.arma?.takeIf { it.isNotBlank() }?.let { Text(it, color = TextoFraco, fontSize = 12.sp) }
             }
-            if (desejada) Text("⭐", fontSize = 16.sp)
+            if (desejada) Icon(Icons.Filled.Star, contentDescription = "Marcada", tint = Destaque, modifier = Modifier.size(20.dp))
         }
     }
 }
