@@ -5,6 +5,8 @@ import br.lojavava.dados.FonteCatalogoPerfil
 import br.lojavava.perfil.Tier
 import br.lojavava.perfil.nomeTier
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -72,8 +74,30 @@ class Catalogo(
      * Chave = uuid do nível 1 em minúsculas; skin sem níveis é ignorada.
      */
     override suspend fun detalhes(): Map<String, SkinDetalhe> = withContext(Dispatchers.IO) {
+        travaDetalhes.withLock {
+            // O JSON de `weapons` tem vários MB: interpreta uma vez e guarda em memória
+            // até o arquivo de cache ser renovado (lastModified muda ao regravar).
+            val arquivo = arquivoDe("weapons")
+            val memo = memoDetalhes
+            if (memo != null && arquivo.exists() && arquivo.lastModified() == memo.first &&
+                agora() - memo.first < UM_DIA
+            ) {
+                return@withLock memo.second
+            }
+            val mapa = montarDetalhes(dados("weapons"))
+            memoDetalhes = if (arquivo.exists()) arquivo.lastModified() to mapa else null
+            mapa
+        }
+    }
+
+    private val travaDetalhes = Mutex()
+
+    /** (lastModified do arquivo de `weapons`, mapa interpretado). */
+    private var memoDetalhes: Pair<Long, Map<String, SkinDetalhe>>? = null
+
+    private fun montarDetalhes(armas: List<JsonObject>): Map<String, SkinDetalhe> {
         val mapa = mutableMapOf<String, SkinDetalhe>()
-        for (arma in dados("weapons")) {
+        for (arma in armas) {
             val nomeArma = arma.nome()
             for (skin in arma.lista("skins")) {
                 val niveis = skin.lista("levels")
@@ -106,7 +130,7 @@ class Catalogo(
                 )
             }
         }
-        mapa
+        return mapa
     }
 
     /** Tiers do episódio mais novo (o último da lista de `competitivetiers`). */
@@ -145,7 +169,7 @@ class Catalogo(
     }
 
     private fun dados(endpoint: String): List<JsonObject> {
-        val arquivo = File(cacheDir, "catalogo-" + endpoint.replace('/', '-') + ".json")
+        val arquivo = arquivoDe(endpoint)
         val emCache = if (arquivo.exists() && agora() - arquivo.lastModified() < UM_DIA) {
             lerCache(arquivo)
         } else {
@@ -162,6 +186,8 @@ class Catalogo(
             lerCache(arquivo) ?: throw e
         }
     }
+
+    private fun arquivoDe(endpoint: String) = File(cacheDir, "catalogo-" + endpoint.replace('/', '-') + ".json")
 
     /** Lê o cache; se estiver corrompido, apaga e trata como sem cache. */
     private fun lerCache(arquivo: File): List<JsonObject>? {

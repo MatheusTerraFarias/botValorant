@@ -95,7 +95,7 @@ class PainelClienteTest {
 
     @Test
     fun estado404EhContaNaoEncontrada() = runTest {
-        servidor.enqueue(MockResponse().setResponseCode(404))
+        servidor.enqueue(MockResponse().setResponseCode(404).setBody("""{"erro":"conta não encontrada"}"""))
         try {
             cliente.estado("CHAVE")
             fail("deveria lançar ContaNaoEncontrada")
@@ -159,5 +159,35 @@ class PainelClienteTest {
         assertNull(cliente.historico("CHAVE"))
         servidor.enqueue(MockResponse().setBody("não é json"))
         assertNull(cliente.historico("CHAVE"))
+    }
+
+    private val html404 = "<!DOCTYPE html><html><body>404: This page could not be found.</body></html>"
+
+    @Test
+    fun historico404GenericoEhNuloENaoContaNaoEncontrada() = runTest {
+        servidor.enqueue(MockResponse().setResponseCode(404).setBody(html404))
+        assertNull(cliente.historico("CHAVE"))
+        servidor.enqueue(MockResponse().setResponseCode(404))
+        assertNull(cliente.historico("CHAVE"))
+        servidor.enqueue(MockResponse().setResponseCode(404).setBody("""{"erro":"outra coisa"}"""))
+        assertNull(cliente.historico("CHAVE"))
+    }
+
+    @Test
+    fun estado404GenericoEhNulo() = runTest {
+        servidor.enqueue(MockResponse().setResponseCode(404).setBody(html404))
+        assertNull(cliente.estado("CHAVE"))
+    }
+
+    @Test
+    fun atualizar404GenericoEhIOException() = runTest {
+        servidor.enqueue(MockResponse().setResponseCode(404).setBody(html404))
+        try {
+            cliente.atualizar("CHAVE", "SSID")
+            fail("deveria lançar IOException")
+        } catch (_: ContaNaoEncontrada) {
+            fail("404 genérico não é ContaNaoEncontrada")
+        } catch (_: java.io.IOException) {
+        }
     }
 }

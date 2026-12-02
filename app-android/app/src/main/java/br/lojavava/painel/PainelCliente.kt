@@ -27,7 +27,7 @@ data class Estado(val nome: String, val status: String, val ativo: Boolean)
 /** O painel recusou o código de convite (403). */
 class ConviteInvalido : Exception("Convite inválido")
 
-/** O painel não conhece mais esta chave do app (404). */
+/** O painel não conhece mais esta chave do app (404 com `{"erro":"conta não encontrada"}`). */
 class ContaNaoEncontrada : Exception("Conta não encontrada")
 
 /**
@@ -85,7 +85,7 @@ class PainelCliente(
                 when {
                     resp.code == 403 -> throw ConviteInvalido()
                     resp.code == 400 && rota == "conectar" -> throw ConviteInvalido()
-                    resp.code == 404 -> throw ContaNaoEncontrada()
+                    resp.code == 404 && ehContaNaoEncontrada(resp.body?.string()) -> throw ContaNaoEncontrada()
                     !resp.isSuccessful -> throw IOException("Painel respondeu HTTP ${resp.code} em $rota")
                 }
                 try {
@@ -95,6 +95,18 @@ class PainelCliente(
                 }
             }
         }
+
+    /**
+     * Só o 404 do próprio painel (`{"erro":"conta não encontrada"}`) quer dizer
+     * conta removida. Um 404 genérico (rota ausente, HTML do Next/Vercel) vira
+     * IOException — senão um deploy errado deslogaria todo mundo.
+     */
+    private fun ehContaNaoEncontrada(corpo: String?): Boolean = try {
+        val erro = Json.parseToJsonElement(corpo ?: "").jsonObject["erro"]
+        (erro as? JsonPrimitive)?.takeIf { it.isString }?.content == "conta não encontrada"
+    } catch (_: Exception) {
+        false
+    }
 
     private fun JsonObject.texto(chave: String): String = getValue(chave).jsonPrimitive.content
 }

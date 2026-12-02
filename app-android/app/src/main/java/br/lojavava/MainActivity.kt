@@ -17,11 +17,13 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,6 +65,7 @@ import br.lojavava.ui.LoginTela
 import br.lojavava.ui.SkinTela
 import br.lojavava.ui.LojaTela
 import br.lojavava.ui.LojaViewModel
+import br.lojavava.widget.esquecerWidget
 import br.lojavava.widget.guardarParaWidget
 import br.lojavava.ui.EstadoLoja
 import br.lojavava.ui.TemaLoja
@@ -145,20 +148,44 @@ class Fluxo(app: Application) : AndroidViewModel(app) {
         tela = Tela.Login()
     }
 
+    /**
+     * Para as abas (Loja, Coleção, Perfil, Histórico) e esquece o que elas leram.
+     * A tela registra isto ao criar os view models; até lá não há nada para parar.
+     */
+    var pararAbas: () -> Unit = {}
+
     /** O painel não reconhece mais a chave (404): apaga tudo e volta ao convite. */
     fun contaRemovida() {
-        guardado.limpar()
-        codigo = null
-        aba = Aba.Loja
+        esquecerConta()
         tela = Tela.Convite(MSG_CONTA_REMOVIDA)
     }
 
     /** "Desconectar deste celular": esquece tudo e volta ao convite. */
     fun desconectar() {
+        esquecerConta()
+        tela = Tela.Convite()
+    }
+
+    /**
+     * Caminho único de "esquecer a conta": para as abas (sessões da Riot em memória),
+     * apaga ssid/chave/nome e a última loja do widget, e redesenha o widget vazio.
+     * A lista de desejos fica: não é dado da conta.
+     */
+    private fun esquecerConta() {
+        pararAbas()
         guardado.limpar()
         codigo = null
         aba = Aba.Loja
-        tela = Tela.Convite()
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            try {
+                esquecerWidget(app)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Sem conseguir apagar, o widget só mostra a loja velha; nada de sessão nele.
+            }
+        }
     }
 
     /** Abre a tela da skin ([nivel1] = uuid do nível 1); qualquer aba pode chamar. */
@@ -255,8 +282,7 @@ class Fluxo(app: Application) : AndroidViewModel(app) {
                 codigo = null
                 Tela.Convite(MSG_CONVITE_INVALIDO)
             } catch (_: ContaNaoEncontrada) {
-                guardado.limpar()
-                codigo = null
+                esquecerConta()
                 Tela.Convite(MSG_CONTA_REMOVIDA)
             } catch (_: Exception) {
                 // Não loga a exceção: a mensagem pode carregar dados sensíveis.
@@ -286,6 +312,49 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun App(fluxo: Fluxo) {
+    // Os view models das abas vivem na Activity; criados aqui (fora do `when`) para o
+    // "esquecer a conta" conseguir pará-los de qualquer tela.
+    val loja: LojaViewModel = viewModel {
+        LojaViewModel(
+            fluxo.riot, fluxo.catalogo, fluxo.painel, fluxo.guardado, fluxo::contaRemovida,
+            aoLojaPronta = { p ->
+                guardarParaWidget(fluxo.getApplication<Application>(), fluxo.guardado.nome ?: "", p.loja, p.skins)
+            },
+        )
+    }
+    val colecao: ColecaoViewModel = viewModel {
+        ColecaoViewModel(
+            fluxo.riot,
+            lerSsid = { fluxo.guardado.ssid },
+            guardarSsid = { fluxo.guardado.ssid = it },
+            sessaoAtual = { loja.sessao },
+        )
+    }
+    val historico: HistoricoViewModel = viewModel {
+        HistoricoViewModel(fluxo.painel, lerChave = { fluxo.guardado.chave }, aoContaRemovida = fluxo::contaRemovida)
+    }
+    val perfil: PerfilViewModel = viewModel {
+        PerfilViewModel(
+            fluxo.riot,
+            fluxo.catalogo,
+            lerSsid = { fluxo.guardado.ssid },
+            guardarSsid = { fluxo.guardado.ssid = it },
+            sessaoAtual = { loja.sessao },
+            carteiraDaLoja = { (loja.estado.value as? EstadoLoja.Pronta)?.carteira },
+        )
+    }
+    // Estado de cada aba (busca, rolagem) sobrevive à ida para a tela da skin e à troca de aba.
+    val abasSalvas = rememberSaveableStateHolder()
+    DisposableEffect(fluxo, loja, colecao, perfil, historico, abasSalvas) {
+        fluxo.pararAbas = {
+            loja.parar()
+            colecao.parar()
+            perfil.parar()
+            historico.parar()
+            Aba.entries.forEach { abasSalvas.removeState(it.name) }
+        }
+        onDispose { fluxo.pararAbas = {} }
+    }
     when (val t = fluxo.tela) {
         is Tela.Convite -> ConviteTela(t.erro, fluxo::aoCodigo)
         is Tela.Login -> {
@@ -298,35 +367,6 @@ fun App(fluxo: Fluxo) {
         is Tela.Loja -> {
             LaunchedEffect(Unit) { fluxo.verificarAtualizacao() }
             BackHandler(enabled = fluxo.aba != Aba.Loja) { fluxo.escolherAba(Aba.Loja) }
-            val loja: LojaViewModel = viewModel {
-                LojaViewModel(
-                    fluxo.riot, fluxo.catalogo, fluxo.painel, fluxo.guardado, fluxo::contaRemovida,
-                    aoLojaPronta = { p ->
-                        guardarParaWidget(fluxo.getApplication<Application>(), fluxo.guardado.nome ?: "", p.loja, p.skins)
-                    },
-                )
-            }
-            val colecao: ColecaoViewModel = viewModel {
-                ColecaoViewModel(
-                    fluxo.riot,
-                    lerSsid = { fluxo.guardado.ssid },
-                    guardarSsid = { fluxo.guardado.ssid = it },
-                    sessaoAtual = { loja.sessao },
-                )
-            }
-            val historico: HistoricoViewModel = viewModel {
-                HistoricoViewModel(fluxo.painel, lerChave = { fluxo.guardado.chave }, aoContaRemovida = fluxo::contaRemovida)
-            }
-            val perfil: PerfilViewModel = viewModel {
-                PerfilViewModel(
-                    fluxo.riot,
-                    fluxo.catalogo,
-                    lerSsid = { fluxo.guardado.ssid },
-                    guardarSsid = { fluxo.guardado.ssid = it },
-                    sessaoAtual = { loja.sessao },
-                    carteiraDaLoja = { (loja.estado.value as? EstadoLoja.Pronta)?.carteira },
-                )
-            }
             val estadoLoja by loja.estado.collectAsState()
             val estadoColecao by colecao.estado.collectAsState()
             // Coleção: uma vez por login, depois que a loja abriu a sessão (ou ao abrir a aba).
@@ -336,49 +376,47 @@ fun App(fluxo: Fluxo) {
             }
             val idsColecao = (estadoColecao as? EstadoColecao.Pronta)?.ids ?: emptySet()
             Abas(fluxo.aba, fluxo::escolherAba) { aba ->
-                when (aba) {
-                    Aba.Loja -> {
-                        LojaTela(
-                            t.nome,
-                            loja,
-                            fluxo.sessaoLoja,
-                            fluxo.estadoAtualizacao,
-                            fluxo::atualizar,
-                            fluxo::reconectar,
-                            fluxo::aoAbrirSkin,
-                            fluxo.listaDesejos,
-                            idsColecao,
-                        ) {
-                            loja.parar()
-                            colecao.parar()
-                            perfil.parar()
-                            fluxo.desconectar()
+                abasSalvas.SaveableStateProvider(aba.name) {
+                    when (aba) {
+                        Aba.Loja -> {
+                            LojaTela(
+                                t.nome,
+                                loja,
+                                fluxo.sessaoLoja,
+                                fluxo.estadoAtualizacao,
+                                fluxo::atualizar,
+                                fluxo::reconectar,
+                                fluxo::aoAbrirSkin,
+                                fluxo.listaDesejos,
+                                idsColecao,
+                                fluxo::desconectar,
+                            )
                         }
-                    }
-                    Aba.Desejos -> DesejosTela(fluxo.listaDesejos, fluxo.catalogo, fluxo::aoAbrirSkin)
-                    Aba.Colecao -> ColecaoTela(
-                        estadoColecao,
-                        fluxo.catalogo,
-                        fluxo::aoAbrirSkin,
-                        fluxo::reconectar,
-                        colecao::recarregar,
-                    )
-                    Aba.Historico -> {
-                        // Uma vez por abertura do app (ou login novo), quando a aba é aberta.
-                        LaunchedEffect(fluxo.sessaoLoja) { historico.carregar(fluxo.sessaoLoja) }
-                        val estadoHistorico by historico.estado.collectAsState()
-                        HistoricoTela(estadoHistorico, fluxo.catalogo, fluxo::aoAbrirSkin, historico::recarregar)
-                    }
-                    Aba.Perfil -> {
-                        // Só ao abrir a aba: são ~12 chamadas à Riot; uma vez por login.
-                        LaunchedEffect(fluxo.sessaoLoja) { perfil.carregar(fluxo.sessaoLoja) }
-                        val estadoPerfil by perfil.estado.collectAsState()
-                        PerfilTela(
-                            estadoPerfil,
-                            (estadoLoja as? EstadoLoja.Pronta)?.carteira,
+                        Aba.Desejos -> DesejosTela(fluxo.listaDesejos, fluxo.catalogo, fluxo::aoAbrirSkin)
+                        Aba.Colecao -> ColecaoTela(
+                            estadoColecao,
+                            fluxo.catalogo,
+                            fluxo::aoAbrirSkin,
                             fluxo::reconectar,
-                            perfil::recarregar,
+                            colecao::recarregar,
                         )
+                        Aba.Historico -> {
+                            // Uma vez por abertura do app (ou login novo), quando a aba é aberta.
+                            LaunchedEffect(fluxo.sessaoLoja) { historico.carregar(fluxo.sessaoLoja) }
+                            val estadoHistorico by historico.estado.collectAsState()
+                            HistoricoTela(estadoHistorico, fluxo.catalogo, fluxo::aoAbrirSkin, historico::recarregar)
+                        }
+                        Aba.Perfil -> {
+                            // Só ao abrir a aba: são ~12 chamadas à Riot; uma vez por login.
+                            LaunchedEffect(fluxo.sessaoLoja) { perfil.carregar(fluxo.sessaoLoja) }
+                            val estadoPerfil by perfil.estado.collectAsState()
+                            PerfilTela(
+                                estadoPerfil,
+                                (estadoLoja as? EstadoLoja.Pronta)?.carteira,
+                                fluxo::reconectar,
+                                perfil::recarregar,
+                            )
+                        }
                     }
                 }
             }

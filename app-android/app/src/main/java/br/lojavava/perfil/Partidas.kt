@@ -38,7 +38,8 @@ fun parseHistorico(json: JsonObject): List<String> =
 /**
  * `match-details/v1/matches/{id}` → [Partida]. Mapa por `mapUrl` ([mapas], chaves em minúsculas;
  * sem catálogo usa o fim do caminho), agente por uuid ([agentes]). Jogador fora da partida
- * → sem resultado e K/D/A zerados. Placar = rodadas do time do jogador primeiro.
+ * → sem resultado e K/D/A zerados. Placar = rodadas do time do jogador primeiro;
+ * vazio quando nenhum time ganhou rodada (Mata-mata, Escalada).
  */
 fun parsePartida(json: JsonObject, puuid: String, mapas: Map<String, String>, agentes: Map<String, String>): Partida {
     val info = json.obj("matchInfo")
@@ -60,7 +61,9 @@ fun parsePartida(json: JsonObject, puuid: String, mapas: Map<String, String>, ag
     val meuTimeId = jogador?.texto("teamId")
     val meuTime = times.firstOrNull { meuTimeId != null && it.texto("teamId") == meuTimeId }
     val venceu = meuTime?.let { (it["won"] as? JsonPrimitive)?.booleanOrNull }
-    val placar = if (meuTime == null) {
+    // Mata-mata/Escalada não têm rodadas (todo time com roundsWon 0): sem placar, nada de "0–0".
+    val temRodadas = times.any { (it.inteiro("roundsWon") ?: 0) > 0 }
+    val placar = if (meuTime == null || !temRodadas) {
         ""
     } else {
         val meus = meuTime.inteiro("roundsWon") ?: 0

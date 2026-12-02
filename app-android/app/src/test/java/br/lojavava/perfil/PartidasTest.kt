@@ -76,4 +76,25 @@ class PartidasTest {
         assertEquals("Personalizado", nomeModo(""))
         assertEquals("premier", nomeModo("premier"))
     }
+
+    @Test
+    fun semRodadasNaoMostraPlacar() {
+        val j = json(
+            """
+            {"matchInfo":{"mapId":"/Game/Maps/Ascent/Ascent","queueID":"deathmatch"},
+             "players":[{"subject":"eu","teamId":"eu","characterId":"add6443a-41bd-e414-f6ad-e58d267f4e95","stats":{"kills":30,"deaths":10,"assists":2}}],
+             "teams":[{"teamId":"eu","won":true,"roundsWon":0},{"teamId":"outro","won":false,"roundsWon":0}]}
+            """.trimIndent(),
+        )
+        assertEquals("", parsePartida(j, "eu", mapas, agentes).placar)
+
+        val escalada = json(
+            """
+            {"matchInfo":{"mapId":"/Game/Maps/Ascent/Ascent","queueID":"ggteam"},
+             "players":[{"subject":"eu","teamId":"Red","characterId":"x","stats":{"kills":5,"deaths":5,"assists":0}}],
+             "teams":[{"teamId":"Red","won":true},{"teamId":"Blue","won":false}]}
+            """.trimIndent(),
+        )
+        assertEquals("", parsePartida(escalada, "eu", mapas, agentes).placar)
+    }
 }

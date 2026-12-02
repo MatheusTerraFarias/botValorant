@@ -6,6 +6,7 @@ import br.lojavava.loja.Oferta
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -100,5 +101,21 @@ class UltimaLojaTest {
         assertEquals("Vira em 5h", textoViraEm(viraEm = 10_000L + 4 * 3600 + 60, agoraSegundos = 10_000L))
         assertEquals("Vira em menos de 1h", textoViraEm(viraEm = 10_000L + 59 * 60, agoraSegundos = 10_000L))
         assertEquals("Loja já virou — abra o HavenHub", textoViraEm(viraEm = 10_000L, agoraSegundos = 10_000L))
+    }
+
+    @Test
+    fun `apagar esquece a loja e as miniaturas`() {
+        val dir = pasta.newFolder("files")
+        gravarUltimaLoja(java.io.File(dir, "ultima_loja.json"), UltimaLoja("Fulano", emptyList(), 0))
+        val miniaturas = java.io.File(dir, "widget").apply { mkdirs() }
+        java.io.File(miniaturas, "aaaa.png").writeText("png")
+        val outro = java.io.File(dir, "outro.txt").apply { writeText("fica") }
+
+        apagarUltimaLoja(dir)
+
+        assertNull(lerUltimaLoja(java.io.File(dir, "ultima_loja.json")))
+        assertFalse(miniaturas.exists())
+        assertTrue(outro.exists())
+        apagarUltimaLoja(dir) // sem nada para apagar: não quebra
     }
 }

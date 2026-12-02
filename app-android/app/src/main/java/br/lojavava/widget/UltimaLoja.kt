@@ -69,6 +69,20 @@ fun ler(ctx: Context): UltimaLoja? = lerUltimaLoja(File(ctx.filesDir, ARQUIVO))
 
 fun pastaMiniaturas(ctx: Context): File = File(ctx.filesDir, PASTA_MINIATURAS)
 
+/** Apaga a última loja e as miniaturas guardadas em [filesDir] (ao esquecer a conta). */
+fun apagarUltimaLoja(filesDir: File) {
+    File(filesDir, ARQUIVO).delete()
+    File(filesDir, "$ARQUIVO.tmp").delete()
+    File(filesDir, PASTA_MINIATURAS).deleteRecursively()
+}
+
+/** Esquece a loja do widget e redesenha (o widget volta a "Abra o HavenHub uma vez"). */
+suspend fun esquecerWidget(ctx: Context) {
+    val app = ctx.applicationContext
+    withContext(Dispatchers.IO) { apagarUltimaLoja(app.filesDir) }
+    atualizarWidget(app)
+}
+
 /** As 4 ofertas diárias com nome e preço; [miniatura] devolve o arquivo da imagem do item. */
 fun montarUltimaLoja(
     nome: String,

@@ -41,6 +41,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -230,7 +233,10 @@ private fun LinhaVariacao(v: Variacao, marcada: Boolean, aoTocar: () -> Unit) {
     }
 }
 
-/** Player do Media3; o ExoPlayer é liberado quando o vídeo sai da tela. */
+/**
+ * Player do Media3; o ExoPlayer é liberado quando o vídeo sai da tela. Com o app em
+ * segundo plano (ON_STOP) o vídeo pausa; ao voltar (ON_START) só retoma se estava tocando.
+ */
 @OptIn(UnstableApi::class)
 @Composable
 private fun Video(url: String) {
@@ -243,7 +249,28 @@ private fun Video(url: String) {
             prepare()
         }
     }
-    DisposableEffect(player) { onDispose { player.release() } }
+    val dono = LocalLifecycleOwner.current
+    DisposableEffect(player, dono) {
+        var retomar = false
+        val observador = LifecycleEventObserver { _, evento ->
+            when (evento) {
+                Lifecycle.Event.ON_STOP -> {
+                    retomar = player.playWhenReady
+                    player.pause()
+                }
+                Lifecycle.Event.ON_START -> if (retomar) {
+                    retomar = false
+                    player.play()
+                }
+                else -> Unit
+            }
+        }
+        dono.lifecycle.addObserver(observador)
+        onDispose {
+            dono.lifecycle.removeObserver(observador)
+            player.release()
+        }
+    }
     AndroidView(
         factory = { PlayerView(it).apply { this.player = player } },
         update = { it.player = player },

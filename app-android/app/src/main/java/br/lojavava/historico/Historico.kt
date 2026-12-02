@@ -100,6 +100,14 @@ class HistoricoViewModel(
         recarregar()
     }
 
+    /** Cancela e esquece o que foi lido (ex.: ao desconectar ou conta removida). */
+    fun parar() {
+        trabalho?.cancel()
+        trabalho = null
+        sessaoCarregada = null
+        _estado.value = EstadoHistorico.Carregando
+    }
+
     fun recarregar() {
         trabalho?.cancel()
         _estado.value = EstadoHistorico.Carregando

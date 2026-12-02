@@ -8,6 +8,8 @@ import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertSame
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -158,6 +160,27 @@ class CatalogoTest {
     fun detalhesComCacheDe24h() = runTest {
         catalogo().detalhes()
         catalogo().detalhes()
+        assertEquals(1, servidor.requestCount)
+    }
+
+    @Test
+    fun detalhesFicaEmMemoriaNaMesmaInstancia() = runTest {
+        val cat = catalogo()
+        val primeiro = cat.detalhes()
+        val segundo = cat.detalhes()
+        assertSame("a 2ª chamada não interpreta o JSON de novo", primeiro, segundo)
+        assertEquals(1, servidor.requestCount)
+    }
+
+    @Test
+    fun detalhesReinterpretaQuandoOArquivoEhRenovado() = runTest {
+        val cat = catalogo()
+        val primeiro = cat.detalhes()
+        val arquivo = java.io.File(pasta.root, "catalogo-weapons.json")
+        arquivo.setLastModified(arquivo.lastModified() - 60_000) // outro processo regravou o cache
+        val segundo = cat.detalhes()
+        assertNotSame(primeiro, segundo)
+        assertEquals(primeiro, segundo)
         assertEquals(1, servidor.requestCount)
     }
 }
