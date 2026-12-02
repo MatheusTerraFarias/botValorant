@@ -62,6 +62,8 @@ class LojaViewModel(
     private val guardado: Cofre,
     private val aoContaRemovida: () -> Unit,
     private val agora: () -> Long = System::currentTimeMillis,
+    /** Recebe cada loja carregada (ex.: guardar para o widget). Falha aqui nunca afeta a loja. */
+    private val aoLojaPronta: suspend (EstadoLoja.Pronta) -> Unit = {},
 ) : ViewModel() {
     private val _estado = MutableStateFlow<EstadoLoja>(EstadoLoja.Carregando)
     val estado: StateFlow<EstadoLoja> = _estado.asStateFlow()
@@ -113,6 +115,7 @@ class LojaViewModel(
         var botPerdeuLogin = false
         val loja = launch {
             _estado.value = buscarLoja(ssid) { botPerdeuLogin }
+            (_estado.value as? EstadoLoja.Pronta)?.let { pronta -> launch { avisarLojaPronta(pronta) } }
             val s = sessao
             if (s != null && _estado.value is EstadoLoja.Pronta) carregarCarteira(s)
         }
@@ -153,6 +156,16 @@ class LojaViewModel(
     } catch (_: Exception) {
         // Não loga a exceção: a mensagem pode carregar dados sensíveis.
         EstadoLoja.Erro(MSG_ERRO_LOJA)
+    }
+
+    private suspend fun avisarLojaPronta(pronta: EstadoLoja.Pronta) {
+        try {
+            aoLojaPronta(pronta)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Widget é extra: não mexe na loja.
+        }
     }
 
     /** Corre depois da loja aparecer; falha só apaga o saldo, nunca a loja. */

@@ -21,6 +21,19 @@
             </intent-filter>
         </activity>
 
+        <!-- Widget da loja (Glance): só nomes, preços e miniaturas -->
+        <receiver
+            android:name=".widget.LojaWidgetReceiver"
+            android:exported="true"
+            android:label="Loja do dia">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/loja_widget_info" />
+        </receiver>
+
         <!-- Entrega o APK da atualização ao instalador do Android -->
         <provider
             android:name="androidx.core.content.FileProvider"

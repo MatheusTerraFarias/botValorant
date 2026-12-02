@@ -60,6 +60,7 @@ import br.lojavava.ui.LoginTela
 import br.lojavava.ui.SkinTela
 import br.lojavava.ui.LojaTela
 import br.lojavava.ui.LojaViewModel
+import br.lojavava.widget.guardarParaWidget
 import br.lojavava.ui.EstadoLoja
 import br.lojavava.ui.TemaLoja
 import kotlinx.coroutines.CancellationException
@@ -295,7 +296,12 @@ fun App(fluxo: Fluxo) {
             LaunchedEffect(Unit) { fluxo.verificarAtualizacao() }
             BackHandler(enabled = fluxo.aba != Aba.Loja) { fluxo.escolherAba(Aba.Loja) }
             val loja: LojaViewModel = viewModel {
-                LojaViewModel(fluxo.riot, fluxo.catalogo, fluxo.painel, fluxo.guardado, fluxo::contaRemovida)
+                LojaViewModel(
+                    fluxo.riot, fluxo.catalogo, fluxo.painel, fluxo.guardado, fluxo::contaRemovida,
+                    aoLojaPronta = { p ->
+                        guardarParaWidget(fluxo.getApplication<Application>(), fluxo.guardado.nome ?: "", p.loja, p.skins)
+                    },
+                )
             }
             val colecao: ColecaoViewModel = viewModel {
                 ColecaoViewModel(

@@ -99,7 +99,8 @@ class LojaViewModelTest {
         painel: FonteEstado = PainelFalso { Estado("Fulano", "ok", true) },
         cofre: Cofre = CofreFalso(),
         aoContaRemovida: () -> Unit = {},
-    ) = LojaViewModel(riot, CatalogoFalso(), painel, cofre, aoContaRemovida, agora = { 1_000L })
+        aoLojaPronta: suspend (EstadoLoja.Pronta) -> Unit = {},
+    ) = LojaViewModel(riot, CatalogoFalso(), painel, cofre, aoContaRemovida, agora = { 1_000L }, aoLojaPronta = aoLojaPronta)
 
     @Test
     fun estadoExpiradoMostraAvisoDoBot() = runTest(despachante) {
@@ -111,6 +112,34 @@ class LojaViewModelTest {
         assertEquals("Vandal Teste", e.skins["aaaaaaaa-0000-0000-0000-000000000001"]!!.nome)
         assertEquals(875, e.loja.diaria.single().preco)
         assertEquals(1_000L, e.carregadaEm)
+    }
+
+    @Test
+    fun lojaProntaVaiParaOWidget() = runTest(despachante) {
+        val prontas = mutableListOf<EstadoLoja.Pronta>()
+        val v = vm(aoLojaPronta = { prontas += it })
+        v.recarregar()
+        advanceUntilIdle()
+        assertEquals(1, prontas.size)
+        assertEquals(875, prontas.single().loja.diaria.single().preco)
+        assertEquals("Vandal Teste", prontas.single().skins["aaaaaaaa-0000-0000-0000-000000000001"]!!.nome)
+    }
+
+    @Test
+    fun widgetQuebradoNaoDerrubaALoja() = runTest(despachante) {
+        val v = vm(aoLojaPronta = { throw IOException("disco cheio") })
+        v.recarregar()
+        advanceUntilIdle()
+        assertTrue(v.estado.value is EstadoLoja.Pronta)
+    }
+
+    @Test
+    fun lojaComErroNaoVaiParaOWidget() = runTest(despachante) {
+        val prontas = mutableListOf<EstadoLoja.Pronta>()
+        val v = vm(riot = RiotFalso(erro = IOException()), aoLojaPronta = { prontas += it })
+        v.recarregar()
+        advanceUntilIdle()
+        assertTrue(prontas.isEmpty())
     }
 
     @Test
