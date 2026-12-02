@@ -2,11 +2,15 @@ package br.lojavava.desejos
 
 import br.lojavava.loja.SkinDetalhe
 
-/** Grupo de skins sem pacote (tema sem bundle de mesmo nome, ou skin sem tema). */
+/** Grupo das skins sem tema (linha) conhecido. */
 const val PACOTE_OUTRAS = "Outras"
 
-/** Um pacote (bundle) da loja: [imagem] do bundle (ou da 1ª skin) e as skins dele, por nome. */
-data class Pacote(val nome: String, val imagem: String?, val skins: List<SkinDetalhe>)
+/**
+ * Uma linha de skins (tema): [imagem] é a do bundle de mesmo nome quando existe
+ * ([banner] = true, mostrar cortada como faixa) ou a da 1ª skin ([banner] = false,
+ * mostrar inteira e centralizada).
+ */
+data class Pacote(val nome: String, val imagem: String?, val skins: List<SkinDetalhe>, val banner: Boolean = false)
 
 private fun chave(nome: String) = nome.trim().lowercase()
 
@@ -19,30 +23,35 @@ private fun ehPadrao(skin: SkinDetalhe, nomeTema: String?): Boolean {
 }
 
 /**
- * Agrupa as skins por pacote: skin → tema ([SkinDetalhe.tema] em [temas]) → bundle de
- * mesmo nome em [bundles] (sem diferenciar maiúsculas, ignorando espaços nas pontas).
- * Pacotes em ordem de nome; sem bundle vai para [PACOTE_OUTRAS], no fim. Skins padrão ficam de fora.
+ * Agrupa as skins pela linha (tema, [SkinDetalhe.tema] em [temas]), com o nome do tema
+ * no cartão. Se houver bundle de mesmo nome em [bundles] (sem diferenciar maiúsculas,
+ * ignorando espaços nas pontas), usa a imagem dele; senão, a da 1ª skin.
+ * Linhas em ordem de nome; só skin sem tema vai para [PACOTE_OUTRAS], no fim.
+ * Skins padrão ficam de fora.
  */
 fun agruparPacotes(
     detalhes: Map<String, SkinDetalhe>,
     temas: Map<String, String>,
     bundles: Map<String, String?>,
 ): List<Pacote> {
-    val porChave = bundles.entries.associateBy({ chave(it.key) }, { it.key.trim() to it.value })
-    val grupos = linkedMapOf<String, MutableList<SkinDetalhe>>()
+    val imagemBundle = bundles.entries.associate { chave(it.key) to it.value }
+    val grupos = linkedMapOf<String, Pair<String, MutableList<SkinDetalhe>>>()
     val outras = mutableListOf<SkinDetalhe>()
     for (skin in detalhes.values) {
-        val nomeTema = temas[skin.tema.lowercase()]
+        val nomeTema = temas[skin.tema.lowercase()]?.trim()
         if (ehPadrao(skin, nomeTema)) continue
-        val k = nomeTema?.let(::chave)
-        if (k != null && k.isNotEmpty() && k in porChave) grupos.getOrPut(k) { mutableListOf() }.add(skin)
-        else outras.add(skin)
+        if (nomeTema.isNullOrEmpty()) {
+            outras.add(skin)
+            continue
+        }
+        grupos.getOrPut(chave(nomeTema)) { nomeTema to mutableListOf() }.second.add(skin)
     }
     val porNome = compareBy<SkinDetalhe>({ normalizar(it.nome) }, { it.nivel1 })
-    val pacotes = grupos.map { (k, skins) ->
-        val (nome, imagem) = porChave.getValue(k)
-        val ordenadas = skins.sortedWith(porNome)
-        Pacote(nome, imagem ?: ordenadas.firstNotNullOfOrNull { it.imagem }, ordenadas)
+    val pacotes = grupos.map { (k, grupo) ->
+        val ordenadas = grupo.second.sortedWith(porNome)
+        val doBundle = imagemBundle[k]
+        if (doBundle != null) Pacote(grupo.first, doBundle, ordenadas, banner = true)
+        else Pacote(grupo.first, ordenadas.firstNotNullOfOrNull { it.imagem }, ordenadas)
     }.sortedBy { normalizar(it.nome) }
     if (outras.isEmpty()) return pacotes
     val ordenadas = outras.sortedWith(porNome)

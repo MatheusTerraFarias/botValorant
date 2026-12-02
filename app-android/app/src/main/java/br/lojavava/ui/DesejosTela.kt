@@ -76,7 +76,7 @@ private suspend fun <T> ouNull(bloco: suspend () -> T): T? = try {
 }
 
 /**
- * Aba "Desejos": "Suas marcadas" no topo, a busca e a grade de pacotes (bundles).
+ * Aba "Desejos": "Suas marcadas" no topo, a busca e a grade de pacotes (linhas de skin).
  * Tocar num pacote abre [PacoteTela]; tocar numa skin abre a tela dela.
  */
 @Composable
@@ -222,8 +222,8 @@ private fun CartaoPacote(pacote: Pacote, legenda: String, aoTocar: () -> Unit) {
                     AsyncImage(
                         model = it,
                         contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
+                        contentScale = if (pacote.banner) ContentScale.Crop else ContentScale.Fit,
+                        modifier = if (pacote.banner) Modifier.fillMaxSize() else Modifier.fillMaxSize().padding(12.dp),
                     )
                 }
             }

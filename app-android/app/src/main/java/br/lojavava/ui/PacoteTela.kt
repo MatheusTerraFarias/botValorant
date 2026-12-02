@@ -94,8 +94,8 @@ fun PacoteTela(
                     AsyncImage(
                         model = pacote.imagem,
                         contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
+                        contentScale = if (pacote.banner) ContentScale.Crop else ContentScale.Fit,
+                        modifier = if (pacote.banner) Modifier.fillMaxSize() else Modifier.fillMaxSize().padding(12.dp),
                     )
                 }
             }

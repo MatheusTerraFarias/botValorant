@@ -69,29 +69,39 @@ class PacotesTest {
         skin("v-reaver", "Vandal Reaver", "t-reaver"),
         skin("s-reaver", "Sheriff Reaver", "t-reaver", arma = "Sheriff"),
         skin("p-prime", "Phantom Prime", "t-prime", arma = "Phantom", imagem = "http://i/pp.png"),
-        skin("x-sem", "Spectre Avulsa", "t-sem", arma = "Spectre"),
+        skin("x-sem", "Spectre Avulsa", "t-sem", arma = "Spectre", imagem = "http://i/x.png"),
         skin("y-nada", "Bulldog Misteriosa", "", arma = "Bulldog"),
         skin("c-padrao", "Classic Padrão", "t-padrao", arma = "Classic"),
         skin("f-padrao", "Faca Padrão", "", arma = "Faca"),
     ).associateBy { it.nivel1 }
 
     @Test
-    fun `agrupa skins pelo nome do tema igual ao do bundle sem diferenciar maiusculas`() {
+    fun `agrupa pela linha com o nome do tema e imagem do bundle de mesmo nome`() {
         val p = agruparPacotes(detalhes, temas, bundles)
-        assertEquals(listOf("Prime", "Reaver", PACOTE_OUTRAS), p.map { it.nome })
+        assertEquals(listOf("PRIME", "Reaver", "Tema Sem Bundle", PACOTE_OUTRAS), p.map { it.nome })
         val reaver = p[1]
         assertEquals("http://i/reaver.png", reaver.imagem)
+        assertTrue(reaver.banner)
         assertEquals(listOf("s-reaver", "v-reaver"), reaver.skins.map { it.nivel1 }) // por nome
-        // bundle sem imagem: usa a da 1ª skin
+        // bundle sem imagem: usa a da 1ª skin, inteira
         assertEquals("http://i/pp.png", p[0].imagem)
+        assertFalse(p[0].banner)
     }
 
     @Test
-    fun `sem bundle vai para Outras no fim e padrao fica de fora`() {
+    fun `tema sem bundle vira grupo proprio com imagem da skin`() {
+        val sem = agruparPacotes(detalhes, temas, bundles).first { it.nome == "Tema Sem Bundle" }
+        assertEquals(listOf("x-sem"), sem.skins.map { it.nivel1 })
+        assertEquals("http://i/x.png", sem.imagem)
+        assertFalse(sem.banner)
+    }
+
+    @Test
+    fun `so skin sem tema vai para Outras no fim e padrao fica de fora`() {
         val p = agruparPacotes(detalhes, temas, bundles)
         val outras = p.last()
         assertEquals(PACOTE_OUTRAS, outras.nome)
-        assertEquals(listOf("y-nada", "x-sem"), outras.skins.map { it.nivel1 })
+        assertEquals(listOf("y-nada"), outras.skins.map { it.nivel1 })
         assertFalse(p.flatMap { it.skins }.any { it.nivel1 == "c-padrao" || it.nivel1 == "f-padrao" })
     }
 
@@ -109,6 +119,7 @@ class PacotesTest {
         assertEquals(listOf("Reaver"), filtrarPacotes(p, "réaver").map { it.nome })
         assertEquals(listOf("Reaver"), filtrarPacotes(p, "sheriff").map { it.nome })
         assertEquals(listOf(PACOTE_OUTRAS), filtrarPacotes(p, "bulldog").map { it.nome })
+        assertEquals(listOf("Tema Sem Bundle"), filtrarPacotes(p, "spectre").map { it.nome })
         assertEquals(p, filtrarPacotes(p, "  "))
     }
 
@@ -117,7 +128,7 @@ class PacotesTest {
         val reaver = agruparPacotes(detalhes, temas, bundles).first { it.nome == "Reaver" }
         assertEquals("2 armas · 0 marcadas", textoPacote(reaver, emptySet()))
         assertEquals("2 armas · 1 marcada", textoPacote(reaver, setOf("v-reaver")))
-        val prime = agruparPacotes(detalhes, temas, bundles).first { it.nome == "Prime" }
+        val prime = agruparPacotes(detalhes, temas, bundles).first { it.nome == "PRIME" }
         assertEquals("1 arma · 1 marcada", textoPacote(prime, setOf("p-prime")))
     }
 
