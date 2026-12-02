@@ -108,7 +108,7 @@ fun ColecaoTela(
     val aberta = armaAberta?.let { id -> categorias?.flatMap { it.second }?.firstOrNull { it.armaId == id } }
     if (aberta != null && loadout != EstadoLoadout.LoginExpirou) {
         BackHandler { armaAberta = null }
-        ArmaTela(aberta, aoAbrirSkin, aoVoltar = { armaAberta = null })
+        ArmaTela(aberta, loadout is EstadoLoadout.Pronto, aoAbrirSkin, aoVoltar = { armaAberta = null })
         return
     }
 

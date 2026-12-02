@@ -100,7 +100,7 @@ fun PacoteTela(
                 }
             }
         }
-        item(key = "botao", span = { GridItemSpan(maxLineSpan) }) {
+        if (!pacote.sintetico) item(key = "botao", span = { GridItemSpan(maxLineSpan) }) {
             if (todas) {
                 OutlinedButton(onClick = { aoDesejarPacote(ids) }, modifier = Modifier.fillMaxWidth()) {
                     Text("Tirar o pacote dos desejos", color = Texto)

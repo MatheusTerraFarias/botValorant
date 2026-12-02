@@ -14,7 +14,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -76,7 +79,7 @@ fun AcessorioTela(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = aoVoltar) {
-                Text("←", color = Texto, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Voltar", tint = Texto)
             }
             Text(
                 if (d == null) "" else detalhe?.nome?.takeIf { it.isNotBlank() } ?: "Item novo",

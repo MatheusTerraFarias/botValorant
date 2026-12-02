@@ -41,7 +41,7 @@ import br.lojavava.loja.SkinDetalhe
  * Não dá para equipar pelo app.
  */
 @Composable
-fun ArmaTela(arma: ArmaColecao, aoAbrirSkin: (String) -> Unit, aoVoltar: () -> Unit) {
+fun ArmaTela(arma: ArmaColecao, loadoutPronto: Boolean, aoAbrirSkin: (String) -> Unit, aoVoltar: () -> Unit) {
     val forma = RoundedCornerShape(8.dp)
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
@@ -66,7 +66,7 @@ fun ArmaTela(arma: ArmaColecao, aoAbrirSkin: (String) -> Unit, aoVoltar: () -> U
                 }
             }
         }
-        item(key = "equipada", span = { GridItemSpan(maxLineSpan) }) {
+        if (loadoutPronto) item(key = "equipada", span = { GridItemSpan(maxLineSpan) }) {
             Surface(color = CartaoAlto, shape = forma) {
                 Column(
                     Modifier
@@ -104,7 +104,7 @@ fun ArmaTela(arma: ArmaColecao, aoAbrirSkin: (String) -> Unit, aoVoltar: () -> U
             CartaoSkinArma(
                 skin = s,
                 imagem = if (s.nivel1 == arma.skinPadrao) arma.imagemPadrao ?: s.imagem else s.imagem ?: arma.imagemPadrao,
-                equipada = s.nivel1 == arma.nivelEquipada,
+                equipada = loadoutPronto && s.nivel1 == arma.nivelEquipada,
             ) { aoAbrirSkin(s.nivel1) }
         }
     }

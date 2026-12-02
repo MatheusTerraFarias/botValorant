@@ -10,7 +10,13 @@ const val PACOTE_OUTRAS = "Outras"
  * ([banner] = true, mostrar cortada como faixa) ou a da 1ª skin ([banner] = false,
  * mostrar inteira e centralizada).
  */
-data class Pacote(val nome: String, val imagem: String?, val skins: List<SkinDetalhe>, val banner: Boolean = false)
+data class Pacote(val nome: String, val imagem: String?, val skins: List<SkinDetalhe>, val banner: Boolean = false, val sintetico: Boolean = false) {
+    /** Chave estável; o grupo sintético "Outras" nunca colide com um tema de mesmo nome. */
+    val chave: String get() = if (sintetico) CHAVE_OUTRAS else "tema#$nome"
+}
+
+/** Chave do grupo sintético "Outras". */
+const val CHAVE_OUTRAS = "outras#sintetico"
 
 private fun chave(nome: String) = nome.trim().lowercase()
 
@@ -55,7 +61,7 @@ fun agruparPacotes(
     }.sortedBy { normalizar(it.nome) }
     if (outras.isEmpty()) return pacotes
     val ordenadas = outras.sortedWith(porNome)
-    return pacotes + Pacote(PACOTE_OUTRAS, ordenadas.firstNotNullOfOrNull { it.imagem }, ordenadas)
+    return pacotes + Pacote(PACOTE_OUTRAS, ordenadas.firstNotNullOfOrNull { it.imagem }, ordenadas, sintetico = true)
 }
 
 /** Pacotes cujo nome, ou o nome de alguma skin, contém [termo] (sem acento/maiúsculas). Vazio → todos. */

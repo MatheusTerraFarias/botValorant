@@ -97,6 +97,18 @@ class PacotesTest {
     }
 
     @Test
+    fun `Outras sintetico tem chave propria mesmo com tema chamado Outras`() {
+        val d = detalhes + skin("z-tema", "Zeta", "t-outras", arma = "Faca").let { it.nivel1 to it }
+        val p = agruparPacotes(d, temas + ("t-outras" to "Outras"), bundles)
+        val chaves = p.map { it.chave }
+        assertEquals(chaves.size, chaves.toSet().size)
+        assertEquals(2, p.count { it.nome == PACOTE_OUTRAS })
+        assertEquals(CHAVE_OUTRAS, p.last().chave)
+        assertTrue(p.last().sintetico)
+        assertFalse(p.dropLast(1).any { it.sintetico })
+    }
+
+    @Test
     fun `so skin sem tema vai para Outras no fim e padrao fica de fora`() {
         val p = agruparPacotes(detalhes, temas, bundles)
         val outras = p.last()

@@ -463,7 +463,7 @@ fun App(fluxo: Fluxo) {
                             fluxo.catalogo,
                             fluxo::aoAbrirSkin,
                             fluxo::reconectar,
-                            colecao::recarregar,
+                            { colecao.recarregar(); jogador.recarregar() },
                         )
                         Aba.Historico -> {
                             // Uma vez por abertura do app (ou login novo), quando a aba é aberta.

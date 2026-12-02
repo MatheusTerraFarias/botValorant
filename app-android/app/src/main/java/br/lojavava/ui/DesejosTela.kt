@@ -105,7 +105,7 @@ fun DesejosTela(
     val estadoGrade = rememberLazyGridState()
 
     val d = dados
-    val aberto = pacoteAberto?.let { nome -> d?.pacotes?.firstOrNull { it.nome == nome } }
+    val aberto = pacoteAberto?.let { nome -> d?.pacotes?.firstOrNull { it.chave == nome } }
     if (aberto != null) {
         BackHandler { pacoteAberto = null }
         PacoteTela(aberto, desejos, aoAbrirSkin, aoAlternar, aoDesejarPacote, aoVoltar = { pacoteAberto = null })
@@ -194,8 +194,8 @@ fun DesejosTela(
                     )
                 }
             }
-            items(pacotes, key = { "pacote-${it.nome}" }) { p ->
-                CartaoPacote(p, textoPacote(p, desejos)) { pacoteAberto = p.nome }
+            items(pacotes, key = { "pacote-${it.chave}" }) { p ->
+                CartaoPacote(p, textoPacote(p, desejos)) { pacoteAberto = p.chave }
             }
         }
     }

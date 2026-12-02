@@ -344,6 +344,8 @@ private fun Conteudo(
                     imagem = p.skins[o.id]?.imagem,
                     nome = nomeSkin(p.skins[o.id]),
                     selo = "-${o.desconto}%",
+                    corSelo = Perigo,
+                    corTextoSelo = Color.White,
                     desejo = o.id in desejos,
                 jaTem = possui(colecao, o.id),
                     aoTocar = { aoAbrirSkin(o.id) },
@@ -443,6 +445,8 @@ private fun CartaoItem(
     nome: String,
     imagemVertical: String? = null,
     selo: String? = null,
+    corSelo: Color = Destaque,
+    corTextoSelo: Color = Fundo,
     desejo: Boolean = false,
     jaTem: Boolean = false,
     aoTocar: (() -> Unit)? = null,
@@ -498,13 +502,13 @@ private fun CartaoItem(
                 if (selo != null) {
                     Text(
                         selo,
-                        color = Color.White,
+                        color = corTextoSelo,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .clip(RoundedCornerShape(4.dp))
-                            .background(Perigo)
+                            .background(corSelo)
                             .padding(horizontal = 6.dp, vertical = 2.dp),
                     )
                 }

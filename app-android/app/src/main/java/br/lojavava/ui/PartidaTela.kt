@@ -133,7 +133,11 @@ private val LarguraAcs = 44.dp
 
 @Composable
 private fun Colunas() {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 26.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 26.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Text("JOGADOR", color = TextoFraco, fontSize = 11.sp, modifier = Modifier.weight(1f).padding(start = 46.dp))
         Text("K / D / A", color = TextoFraco, fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.width(LarguraKda))
         Text("ACS", color = TextoFraco, fontSize = 11.sp, textAlign = TextAlign.End, modifier = Modifier.width(LarguraAcs))
