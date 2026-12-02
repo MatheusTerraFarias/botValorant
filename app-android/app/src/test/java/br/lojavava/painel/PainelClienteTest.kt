@@ -1,5 +1,7 @@
 package br.lojavava.painel
 
+import br.lojavava.historico.DiaHistorico
+import br.lojavava.loja.Oferta
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -120,5 +122,42 @@ class PainelClienteTest {
         val porta = ServerSocket(0).use { it.localPort } // porta livre, nada escutando
         val fora = PainelCliente(OkHttpClient(), "http://127.0.0.1:$porta")
         assertNull(fora.estado("CHAVE"))
+    }
+
+    @Test
+    fun historicoDevolveDias() = runTest {
+        servidor.enqueue(
+            MockResponse().setBody(
+                """{"dias":[{"data":"2026-12-02","diaria":[{"id":"aaaa","preco":1775}],"mercado":null,"acessorios":null}]}""",
+            ),
+        )
+        assertEquals(
+            listOf(DiaHistorico("2026-12-02", listOf(Oferta("aaaa", 1775)), null, null)),
+            cliente.historico("CHAVE"),
+        )
+        val pedido = servidor.takeRequest()
+        assertEquals("/api/app/historico", pedido.path)
+        val corpo = Json.parseToJsonElement(pedido.body.readUtf8()).jsonObject
+        assertEquals("CHAVE", corpo["chave"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun historico404EhContaNaoEncontrada() = runTest {
+        servidor.enqueue(MockResponse().setResponseCode(404).setBody("""{"erro":"conta não encontrada"}"""))
+        try {
+            cliente.historico("CHAVE")
+            fail("deveria lançar ContaNaoEncontrada")
+        } catch (_: ContaNaoEncontrada) {
+        }
+    }
+
+    @Test
+    fun historicoComFalhaEhNulo() = runTest {
+        servidor.enqueue(MockResponse().setResponseCode(500))
+        assertNull(cliente.historico("CHAVE"))
+        servidor.enqueue(MockResponse().setBody("""{"dias":[{"data":"x"}]}"""))
+        assertNull(cliente.historico("CHAVE"))
+        servidor.enqueue(MockResponse().setBody("não é json"))
+        assertNull(cliente.historico("CHAVE"))
     }
 }

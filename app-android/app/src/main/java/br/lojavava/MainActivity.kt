@@ -55,6 +55,8 @@ import br.lojavava.ui.Abas
 import br.lojavava.ui.ConviteTela
 import br.lojavava.ui.ColecaoTela
 import br.lojavava.ui.DesejosTela
+import br.lojavava.ui.HistoricoTela
+import br.lojavava.historico.HistoricoViewModel
 import br.lojavava.ui.EmBreve
 import br.lojavava.ui.LoginTela
 import br.lojavava.ui.SkinTela
@@ -311,6 +313,9 @@ fun App(fluxo: Fluxo) {
                     sessaoAtual = { loja.sessao },
                 )
             }
+            val historico: HistoricoViewModel = viewModel {
+                HistoricoViewModel(fluxo.painel, lerChave = { fluxo.guardado.chave }, aoContaRemovida = fluxo::contaRemovida)
+            }
             val estadoLoja by loja.estado.collectAsState()
             val estadoColecao by colecao.estado.collectAsState()
             // Coleção: uma vez por login, depois que a loja abriu a sessão (ou ao abrir a aba).
@@ -346,7 +351,12 @@ fun App(fluxo: Fluxo) {
                         fluxo::reconectar,
                         colecao::recarregar,
                     )
-                    Aba.Historico -> EmBreve("Histórico")
+                    Aba.Historico -> {
+                        // Uma vez por abertura do app (ou login novo), quando a aba é aberta.
+                        LaunchedEffect(fluxo.sessaoLoja) { historico.carregar(fluxo.sessaoLoja) }
+                        val estadoHistorico by historico.estado.collectAsState()
+                        HistoricoTela(estadoHistorico, fluxo.catalogo, fluxo::aoAbrirSkin, historico::recarregar)
+                    }
                     Aba.Perfil -> EmBreve("Perfil")
                 }
             }

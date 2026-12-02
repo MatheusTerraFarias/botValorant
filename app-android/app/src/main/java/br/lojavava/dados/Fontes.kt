@@ -1,5 +1,6 @@
 package br.lojavava.dados
 
+import br.lojavava.historico.DiaHistorico
 import br.lojavava.loja.Item
 import br.lojavava.loja.SkinDetalhe
 import br.lojavava.painel.Estado
@@ -44,6 +45,12 @@ interface FonteCatalogo {
 /** Estado da conta no painel ([br.lojavava.painel.PainelCliente]). */
 interface FonteEstado {
     suspend fun estado(chave: String): Estado?
+}
+
+/** Lojas guardadas pelo bot ([br.lojavava.painel.PainelCliente]). */
+interface FonteHistorico {
+    /** Dias mais novos primeiro; null em falha. Lança [br.lojavava.painel.ContaNaoEncontrada] no 404. */
+    suspend fun historico(chave: String): List<DiaHistorico>?
 }
 
 /** O que fica guardado no aparelho ([br.lojavava.dados.Guardado]). */

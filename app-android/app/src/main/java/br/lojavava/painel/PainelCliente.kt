@@ -2,6 +2,9 @@ package br.lojavava.painel
 
 import br.lojavava.BuildConfig
 import br.lojavava.dados.FonteEstado
+import br.lojavava.dados.FonteHistorico
+import br.lojavava.historico.DiaHistorico
+import br.lojavava.historico.parseHistorico
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -34,7 +37,7 @@ class ContaNaoEncontrada : Exception("Conta não encontrada")
 class PainelCliente(
     private val http: OkHttpClient,
     private val base: String = BuildConfig.PAINEL_URL,
-) : FonteEstado {
+) : FonteEstado, FonteHistorico {
     /** Troca convite + ssid por (nome, chave). Lança [ConviteInvalido] no 403 (ou 400, código malformado). */
     suspend fun conectar(codigo: String, ssid: String): Conectado {
         val r = postar("conectar", "codigo" to codigo, "ssid" to ssid)
@@ -52,6 +55,17 @@ class PainelCliente(
     override suspend fun estado(chave: String): Estado? = try {
         val r = postar("estado", "chave" to chave)
         Estado(r.texto("nome"), r.texto("status"), r.getValue("ativo").jsonPrimitive.boolean)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: ContaNaoEncontrada) {
+        throw e
+    } catch (_: Exception) {
+        null
+    }
+
+    /** Lojas guardadas pelo bot; null em qualquer falha, 404 lança [ContaNaoEncontrada]. */
+    override suspend fun historico(chave: String): List<DiaHistorico>? = try {
+        parseHistorico(postar("historico", "chave" to chave))
     } catch (e: CancellationException) {
         throw e
     } catch (e: ContaNaoEncontrada) {
