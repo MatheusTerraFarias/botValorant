@@ -48,7 +48,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import br.lojavava.atualizacao.EstadoAtualizacao
+import android.content.Intent
+import android.widget.Toast
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.FileProvider
+import br.lojavava.compartilhar.dataBrasilia
+import br.lojavava.compartilhar.gerarImagemLoja
+import br.lojavava.compartilhar.textoCompartilhar
 import br.lojavava.loja.Item
+import kotlinx.coroutines.launch
 import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
@@ -76,11 +85,39 @@ fun LojaTela(
     var ultimaPronta by remember { mutableStateOf<EstadoLoja.Pronta?>(null) }
     if (estado is EstadoLoja.Pronta) ultimaPronta = estado as EstadoLoja.Pronta
     var confirmarSaida by remember { mutableStateOf(false) }
+    val ctx = LocalContext.current
+    val escopo = rememberCoroutineScope()
+    var compartilhando by remember { mutableStateOf(false) }
+    val aoCompartilhar: (() -> Unit)? = ultimaPronta?.takeIf { !compartilhando }?.let { p ->
+        {
+            compartilhando = true
+            escopo.launch {
+                try {
+                    val arq = gerarImagemLoja(ctx, nome, p.loja, p.skins)
+                    val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.arquivos", arq)
+                    val envio = Intent(Intent.ACTION_SEND).apply {
+                        type = "image/png"
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        putExtra(Intent.EXTRA_TEXT, textoCompartilhar(nome.ifBlank { "Valorant" }, dataBrasilia()))
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    ctx.startActivity(Intent.createChooser(envio, "Compartilhar loja"))
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    Toast.makeText(ctx, "Não deu para gerar a imagem", Toast.LENGTH_SHORT).show()
+                } finally {
+                    compartilhando = false
+                }
+            }
+        }
+    }
 
     Column(Modifier.fillMaxSize().background(Fundo)) {
         Topo(
             titulo = if (nome.isBlank()) "Loja" else "Loja de $nome",
             aoReconectar = aoReconectar,
+            aoCompartilhar = aoCompartilhar,
             aoDesconectar = { confirmarSaida = true },
         )
         val mostrada = when (val e = estado) {
@@ -174,7 +211,12 @@ private fun FaixaAtualizacao(estado: EstadoAtualizacao, aoAtualizar: () -> Unit)
 }
 
 @Composable
-private fun Topo(titulo: String, aoReconectar: () -> Unit, aoDesconectar: () -> Unit) {
+private fun Topo(
+    titulo: String,
+    aoReconectar: () -> Unit,
+    aoCompartilhar: (() -> Unit)?,
+    aoDesconectar: () -> Unit,
+) {
     var menu by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
@@ -198,6 +240,14 @@ private fun Topo(titulo: String, aoReconectar: () -> Unit, aoDesconectar: () -> 
                 onDismissRequest = { menu = false },
                 containerColor = Cartao,
             ) {
+                DropdownMenuItem(
+                    text = { Text("Compartilhar loja", color = if (aoCompartilhar != null) Texto else TextoFraco) },
+                    enabled = aoCompartilhar != null,
+                    onClick = {
+                        menu = false
+                        aoCompartilhar?.invoke()
+                    },
+                )
                 DropdownMenuItem(
                     text = { Text("Entrar de novo na Riot", color = Texto) },
                     onClick = {

@@ -2,4 +2,6 @@
 <paths>
     <!-- APK da atualização, baixado para cache/atualizacao/ -->
     <cache-path name="atualizacao" path="atualizacao/" />
+    <!-- Imagem da loja para compartilhar -->
+    <cache-path name="compartilhar" path="compartilhar/" />
 </paths>
