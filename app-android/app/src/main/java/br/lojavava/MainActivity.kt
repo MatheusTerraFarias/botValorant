@@ -66,6 +66,7 @@ import br.lojavava.perfil.JogadorViewModel
 import br.lojavava.perfil.nomeTopo
 import br.lojavava.ui.LoginTela
 import br.lojavava.ui.SkinTela
+import br.lojavava.ui.AcessorioTela
 import br.lojavava.ui.LojaTela
 import br.lojavava.ui.LojaViewModel
 import br.lojavava.widget.esquecerWidget
@@ -90,6 +91,9 @@ sealed interface Tela {
 
     /** Detalhe de uma skin; [anterior] é para onde o "voltar" leva. */
     data class Skin(val nivel1: String, val anterior: Tela) : Tela
+
+    /** Inspeção de um acessório ([tipo] = ItemTypeID; [preco] em CR quando veio da loja). */
+    data class Acessorio(val id: String, val tipo: String, val preco: Int?, val anterior: Tela) : Tela
 }
 
 /**
@@ -208,6 +212,22 @@ class Fluxo(app: Application) : AndroidViewModel(app) {
     /** Sai da tela da skin para a tela de onde veio. */
     fun fecharSkin() {
         (tela as? Tela.Skin)?.let { tela = it.anterior }
+    }
+
+    /** Abre a inspeção de um acessório da loja. */
+    fun aoAbrirAcessorio(id: String, tipo: String, preco: Int?) {
+        val atual = tela
+        val anterior = when (atual) {
+            is Tela.Skin -> atual.anterior
+            is Tela.Acessorio -> atual.anterior
+            else -> atual
+        }
+        tela = Tela.Acessorio(id.lowercase(), tipo.lowercase(), preco, anterior)
+    }
+
+    /** Sai da inspeção do acessório para a tela de onde veio. */
+    fun fecharAcessorio() {
+        (tela as? Tela.Acessorio)?.let { tela = it.anterior }
     }
 
     fun voltar() {
@@ -414,6 +434,7 @@ fun App(fluxo: Fluxo) {
                                 fluxo::atualizar,
                                 fluxo::reconectar,
                                 fluxo::aoAbrirSkin,
+                                { id, tipo, preco -> fluxo.aoAbrirAcessorio(id, tipo, preco) },
                                 fluxo.listaDesejos,
                                 idsColecao,
                                 fluxo::desconectar,
@@ -476,6 +497,10 @@ fun App(fluxo: Fluxo) {
                 alternarDesejo(fluxo, t.nivel1),
                 fluxo::fecharSkin,
             )
+        }
+        is Tela.Acessorio -> {
+            BackHandler { fluxo.fecharAcessorio() }
+            AcessorioTela(t.id, t.tipo, t.preco, fluxo.catalogo, fluxo::fecharAcessorio)
         }
     }
 }

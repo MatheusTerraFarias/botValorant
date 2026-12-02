@@ -22,7 +22,7 @@ class CatalogoTest {
     private val respostas = mapOf(
         "/weapons/skinlevels" to """{"data":[{"uuid":"AB-1","displayName":"Vândalo Teste","displayIcon":"http://i/1.png"},{"uuid":"AB-2","displayName":null,"displayIcon":null}]}""",
         "/buddies/levels" to """{"data":[{"uuid":"B-1","displayName":"Chaveiro X","displayIcon":"http://i/b.png"},{"uuid":"B-2","displayName":null}]}""",
-        "/sprays" to """{"data":[{"uuid":"S-1","displayName":"Spray X","displayIcon":"http://i/s.png","fullTransparentIcon":"http://i/st.png"}]}""",
+        "/sprays" to """{"data":[{"uuid":"S-1","displayName":"Spray X","displayIcon":"http://i/s.png","fullTransparentIcon":"http://i/st.png","animationGif":"http://i/s.gif"},{"uuid":"S-2","displayName":"Spray Parado","displayIcon":null,"fullTransparentIcon":null,"fullIcon":"http://i/sf.png","animationGif":null}]}""",
         "/playercards" to """{"data":[{"uuid":"C-1","displayName":"Card X","displayIcon":"http://i/c.png","wideArt":"http://i/cw.png","largeArt":"http://i/cl.png","smallArt":"http://i/cs.png"},{"uuid":"C-2","displayName":"Sem arte","smallArt":null}]}""",
         "/weapons" to javaClass.classLoader!!.getResource("weapons_skins.json")!!.readText(),
         "/competitivetiers" to """{"data":[
@@ -84,6 +84,45 @@ class CatalogoTest {
         assertEquals(Item("Card X", "http://i/cw.png", "http://i/cl.png"), cat["c-1"])
         assertEquals(Item("O Brabo", null), cat["t-1"])
         assertEquals(Item("Título Y", null), cat["t-2"])
+    }
+
+    @Test
+    fun detalheDoSprayAnimado() = runTest {
+        val c = catalogo()
+        assertEquals(
+            AcessorioDetalhe("s-1", "Spray", "Spray X", listOf("Spray" to "http://i/st.png"), "http://i/s.gif", null),
+            c.acessorioDetalhe("S-1"),
+        )
+        assertEquals(
+            AcessorioDetalhe("s-2", "Spray", "Spray Parado", listOf("Spray" to "http://i/sf.png"), null, null),
+            c.acessorioDetalhe("s-2"),
+        )
+    }
+
+    @Test
+    fun detalheDoCardNasTresArtes() = runTest {
+        val c = catalogo()
+        assertEquals(
+            AcessorioDetalhe(
+                "c-1", "Card", "Card X",
+                listOf("Em pé" to "http://i/cl.png", "Deitado" to "http://i/cw.png", "Pequeno" to "http://i/cs.png"),
+                null, null,
+            ),
+            c.acessorioDetalhe("c-1"),
+        )
+        assertEquals(AcessorioDetalhe("c-2", "Card", "Sem arte", emptyList(), null, null), c.acessorioDetalhe("c-2"))
+    }
+
+    @Test
+    fun detalheDoChaveiroEDoTitulo() = runTest {
+        val c = catalogo()
+        assertEquals(
+            AcessorioDetalhe("b-1", "Chaveiro", "Chaveiro X", listOf("Chaveiro" to "http://i/b.png"), null, null),
+            c.acessorioDetalhe("b-1"),
+        )
+        assertEquals(AcessorioDetalhe("t-1", "Título", "Título X", emptyList(), null, "O Brabo"), c.acessorioDetalhe("t-1"))
+        assertEquals(AcessorioDetalhe("t-2", "Título", "Título Y", emptyList(), null, null), c.acessorioDetalhe("t-2"))
+        assertEquals(null, c.acessorioDetalhe("nao-existe"))
     }
 
     @Test

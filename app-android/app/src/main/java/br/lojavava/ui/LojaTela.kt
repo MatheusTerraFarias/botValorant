@@ -81,6 +81,8 @@ fun LojaTela(
     aoAtualizar: () -> Unit,
     aoReconectar: () -> Unit,
     aoAbrirSkin: (nivel1: String) -> Unit,
+    /** Toque num acessório: (uuid, ItemTypeID, preço em CR). */
+    aoAbrirAcessorio: (id: String, tipo: String, preco: Int) -> Unit = { _, _, _ -> },
     desejos: Set<String> = emptySet(),
     /** Skins que a conta já tem (vazio enquanto a coleção não chega ou se falhar). */
     colecao: Set<String> = emptySet(),
@@ -155,7 +157,7 @@ fun LojaTela(
             modifier = Modifier.fillMaxSize(),
         ) {
             when {
-                mostrada != null -> Conteudo(mostrada, desejos, colecao, aoAbrirSkin)
+                mostrada != null -> Conteudo(mostrada, desejos, colecao, aoAbrirSkin, aoAbrirAcessorio)
                 estado is EstadoLoja.LoginExpirou -> Aviso(
                     titulo = "Seu login expirou",
                     texto = "A Riot pediu para você entrar de novo.",
@@ -311,6 +313,7 @@ private fun Conteudo(
     desejos: Set<String>,
     colecao: Set<String>,
     aoAbrirSkin: (String) -> Unit,
+    aoAbrirAcessorio: (String, String, Int) -> Unit,
 ) {
     val loja = p.loja
     LazyColumn(
@@ -368,6 +371,7 @@ private fun Conteudo(
                     imagemVertical = item?.imagemVertical,
                     nome = nomeAcessorio(item),
                     selo = tipoAcessorio(o.tipo),
+                    aoTocar = { aoAbrirAcessorio(o.id, o.tipo, o.preco) },
                 ) { Preco(precoCr(o.preco)) }
             }
         }

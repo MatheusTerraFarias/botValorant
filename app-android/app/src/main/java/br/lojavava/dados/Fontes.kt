@@ -46,6 +46,9 @@ interface FonteCatalogo {
 
     /** Armas por uuid (minúsculo), com categoria pt-BR, imagem e skin padrão. */
     suspend fun armas(): Map<String, br.lojavava.loja.ArmaCatalogo>
+
+    /** Detalhe de um acessório (chaveiro, spray, card ou título) pelo uuid; null se não achar. */
+    suspend fun acessorioDetalhe(id: String): br.lojavava.loja.AcessorioDetalhe? = null
 }
 
 /** Temas e pacotes (bundles) da valorant-api, para agrupar os desejos ([br.lojavava.loja.Catalogo]). */

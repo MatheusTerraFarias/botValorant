@@ -73,6 +73,41 @@ class Catalogo(
         cat
     }
 
+    /**
+     * Procura o [id] em chaveiros, sprays, cards e títulos (nessa ordem) e monta o detalhe.
+     * Imagens ausentes ficam de fora; sem nada, a tela mostra só o nome.
+     */
+    override suspend fun acessorioDetalhe(id: String): AcessorioDetalhe? = withContext(Dispatchers.IO) {
+        val chave = id.lowercase()
+        fun achar(endpoint: String) = dados(endpoint).firstOrNull { it.texto("uuid")?.lowercase() == chave }
+        fun imagens(vararg pares: Pair<String, String?>) =
+            pares.mapNotNull { (rotulo, url) -> url?.let { rotulo to it } }
+
+        achar("buddies/levels")?.let { b ->
+            return@withContext AcessorioDetalhe(
+                chave, "Chaveiro", b.nome(), imagens("Chaveiro" to b.texto("displayIcon")), null, null,
+            )
+        }
+        achar("sprays")?.let { s ->
+            val imagem = s.texto("fullTransparentIcon") ?: s.texto("displayIcon") ?: s.texto("fullIcon")
+            return@withContext AcessorioDetalhe(
+                chave, "Spray", s.nome(), imagens("Spray" to imagem), s.texto("animationGif"), null,
+            )
+        }
+        achar("playercards")?.let { c ->
+            return@withContext AcessorioDetalhe(
+                chave, "Card", c.nome(),
+                imagens("Em pé" to c.texto("largeArt"), "Deitado" to c.texto("wideArt"), "Pequeno" to c.texto("smallArt")),
+                null, null,
+            )
+        }
+        achar("playertitles")?.let { t ->
+            val texto = t.texto("titleText")
+            return@withContext AcessorioDetalhe(chave, "Título", t.nome().ifEmpty { texto ?: "" }, emptyList(), null, texto)
+        }
+        null
+    }
+
     /** Card sem `smallArt` fica de fora (o topo mostra só o nick). */
     override suspend fun cards(): Map<String, String> = withContext(Dispatchers.IO) {
         dados("playercards").mapNotNull { c -> c.texto("smallArt")?.let { c.uuid() to it } }.toMap()
