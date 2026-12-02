@@ -16,7 +16,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -47,6 +49,7 @@ import br.lojavava.colecao.ArmaColecao
 import br.lojavava.colecao.EstadoColecao
 import br.lojavava.colecao.agruparPorArma
 import br.lojavava.colecao.contarSkins
+import br.lojavava.colecao.contarSkinsColecao
 import br.lojavava.colecao.filtrarColecao
 import br.lojavava.colecao.montarColecao
 import br.lojavava.dados.FonteCatalogo
@@ -91,6 +94,8 @@ fun ColecaoTela(
     }
     var termo by rememberSaveable { mutableStateOf("") }
     var armaAberta by rememberSaveable { mutableStateOf<String?>(null) }
+    // Fica aqui (sempre na composição, salvável): a rolagem da grade volta igual da arma/skin.
+    val estadoGrade = rememberLazyGridState()
 
     val d = dados
     val categorias = remember(estado, d, loadout) {
@@ -112,7 +117,11 @@ fun ColecaoTela(
             if (estado is EstadoColecao.Pronta && d != null) agruparPorArma(estado.ids, d.skins) else null
         }
         Text(
-            if (grupos != null) "Coleção (${contarSkins(grupos)} skins)" else "Coleção",
+            when {
+                categorias != null -> "Coleção (${contarSkinsColecao(categorias)} skins)"
+                grupos != null -> "Coleção (${contarSkins(grupos)} skins)"
+                else -> "Coleção"
+            },
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
             color = Texto,
@@ -162,7 +171,7 @@ fun ColecaoTela(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         )
         if (categorias != null && termo.isBlank()) {
-            GradeArmas(categorias) { armaAberta = it.armaId }
+            GradeArmas(categorias, estadoGrade) { armaAberta = it.armaId }
             return@Column
         }
         val filtrados = remember(grupos, termo) { filtrarColecao(grupos, termo) }
@@ -203,8 +212,13 @@ fun ColecaoTela(
 }
 
 @Composable
-private fun GradeArmas(categorias: List<Pair<String, List<ArmaColecao>>>, aoAbrir: (ArmaColecao) -> Unit) {
+private fun GradeArmas(
+    categorias: List<Pair<String, List<ArmaColecao>>>,
+    estado: LazyGridState,
+    aoAbrir: (ArmaColecao) -> Unit,
+) {
     LazyVerticalGrid(
+        state = estado,
         columns = GridCells.Fixed(2),
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
