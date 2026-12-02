@@ -1,6 +1,6 @@
 package br.lojavava.riot
 
-import br.lojavava.dados.FonteLoja
+import br.lojavava.dados.FonteRiot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -38,13 +38,15 @@ data class RiotUrls(
     val versao: String = "https://valorant-api.com/v1/version",
     /** `{puuid}` é substituído pelo puuid do jogador (shard `na`). */
     val loja: String = "https://pd.na.a.pvp.net/store/v3/storefront/{puuid}",
+    /** Base das chamadas [RiotCliente.get] (shard `na`). */
+    val pd: String = "https://pd.na.a.pvp.net",
 )
 
-/** Troca o cookie ssid por token e busca a loja, na mesma sequência de `riot.py`. */
+/** Troca o cookie ssid por uma sessão e faz as chamadas da Riot, como `riot.py`. */
 class RiotCliente(
     private val http: OkHttpClient,
     private val base: RiotUrls = RiotUrls(),
-) : FonteLoja {
+) : FonteRiot {
     private val semRedirecionar = http.newBuilder()
         .followRedirects(false)
         .followSslRedirects(false)
@@ -52,8 +54,8 @@ class RiotCliente(
 
     private val jsonVazio = "{}".toRequestBody("application/json".toMediaType())
 
-    /** Devolve (json_da_loja, ssid_atual). Lança [CookieExpirado] se o ssid não vale mais. */
-    override suspend fun buscarLoja(ssid: String): Pair<JsonObject, String> = withContext(Dispatchers.IO) {
+    /** Login: authorize + entitlements + userinfo + versão. Lança [CookieExpirado]. */
+    override suspend fun abrirSessao(ssid: String): SessaoRiot = withContext(Dispatchers.IO) {
         val (token, ssidAtual) = reauth(ssid)
         val auth = "Bearer $token"
 
@@ -73,17 +75,34 @@ class RiotCliente(
         val versao = pedir(Request.Builder().url(base.versao).build(), "versão")
             .getValue("data").jsonObject.getValue("riotClientVersion").jsonPrimitive.content
 
-        val loja = pedir(
-            Request.Builder().url(base.loja.replace("{puuid}", puuid))
-                .header("Authorization", auth)
-                .header("X-Riot-Entitlements-JWT", entitlements)
-                .header("X-Riot-ClientVersion", versao)
-                .header("X-Riot-ClientPlatform", CLIENT_PLATFORM)
+        SessaoRiot(token, entitlements, puuid, versao, ssidAtual)
+    }
+
+    override suspend fun loja(s: SessaoRiot): JsonObject = withContext(Dispatchers.IO) {
+        pedir(
+            Request.Builder().url(base.loja.replace("{puuid}", s.puuid))
+                .cabecalhos(s)
                 .post(jsonVazio).build(),
             "loja",
         )
-        loja to ssidAtual
     }
+
+    override suspend fun carteira(s: SessaoRiot): JsonObject = get(s, "store/v1/wallet/${s.puuid}")
+
+    override suspend fun get(s: SessaoRiot, caminho: String): JsonObject = withContext(Dispatchers.IO) {
+        pedir(
+            Request.Builder().url("${base.pd.trimEnd('/')}/${caminho.trimStart('/')}")
+                .cabecalhos(s)
+                .build(),
+            caminho.substringBefore('/'),
+        )
+    }
+
+    private fun Request.Builder.cabecalhos(s: SessaoRiot): Request.Builder =
+        header("Authorization", "Bearer ${s.token}")
+            .header("X-Riot-Entitlements-JWT", s.entitlements)
+            .header("X-Riot-ClientVersion", s.versao)
+            .header("X-Riot-ClientPlatform", CLIENT_PLATFORM)
 
     private fun reauth(ssid: String): Pair<String, String> {
         val pedido = Request.Builder().url(base.authorize)

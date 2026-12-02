@@ -3,11 +3,13 @@ package br.lojavava.ui
 import br.lojavava.dados.Cofre
 import br.lojavava.dados.FonteCatalogo
 import br.lojavava.dados.FonteEstado
-import br.lojavava.dados.FonteLoja
+import br.lojavava.dados.FonteRiot
 import br.lojavava.loja.Item
 import br.lojavava.painel.ContaNaoEncontrada
 import br.lojavava.painel.Estado
+import br.lojavava.loja.Carteira
 import br.lojavava.riot.CookieExpirado
+import br.lojavava.riot.SessaoRiot
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
@@ -23,6 +25,7 @@ import kotlinx.serialization.json.jsonObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -36,13 +39,21 @@ private fun storefront(): JsonObject =
 private class RiotFalso(
     val renovado: String = "SSID-NOVO",
     val erro: Exception? = null,
-) : FonteLoja {
+    val carteira: suspend () -> JsonObject = {
+        Json.parseToJsonElement(
+            """{"Balances":{"85ad13f7-3d1b-5128-9eb2-7cd8ee0b5741":3000}}""",
+        ).jsonObject
+    },
+) : FonteRiot {
     val pedidos = mutableListOf<String>()
-    override suspend fun buscarLoja(ssid: String): Pair<JsonObject, String> {
+    override suspend fun abrirSessao(ssid: String): SessaoRiot {
         pedidos += ssid
         erro?.let { throw it }
-        return storefront() to renovado
+        return SessaoRiot("TOK", "ENT", "PUUID", "v", renovado)
     }
+    override suspend fun loja(s: SessaoRiot): JsonObject = storefront()
+    override suspend fun carteira(s: SessaoRiot): JsonObject = carteira()
+    override suspend fun get(s: SessaoRiot, caminho: String): JsonObject = JsonObject(emptyMap())
 }
 
 private class PainelFalso(val resposta: suspend () -> Estado?) : FonteEstado {
@@ -83,7 +94,7 @@ class LojaViewModelTest {
     fun encerrar() = Dispatchers.resetMain()
 
     private fun vm(
-        riot: FonteLoja = RiotFalso(),
+        riot: FonteRiot = RiotFalso(),
         painel: FonteEstado = PainelFalso { Estado("Fulano", "ok", true) },
         cofre: Cofre = CofreFalso(),
         aoContaRemovida: () -> Unit = {},
@@ -225,6 +236,49 @@ class LojaViewModelTest {
         advanceUntilIdle()
         assertEquals(2, riot.pedidos.size)
     }
+
+    @Test
+    fun carteiraChegaNaLojaESessaoFicaGuardada() = runTest(despachante) {
+        val v = vm()
+        v.recarregar()
+        advanceUntilIdle()
+        val e = v.estado.value as EstadoLoja.Pronta
+        assertEquals(Carteira(3000, 0, 0), e.carteira)
+        assertFalse(e.carteiraFalhou)
+        assertEquals("PUUID", v.sessao?.puuid)
+        assertEquals("SSID-NOVO", v.sessao?.ssid)
+    }
+
+    @Test
+    fun carteira500AindaMostraALoja() = runTest(despachante) {
+        val v = vm(riot = RiotFalso(carteira = { throw IOException("HTTP 500") }))
+        v.recarregar()
+        advanceUntilIdle()
+        val e = v.estado.value as EstadoLoja.Pronta
+        assertNull(e.carteira)
+        assertTrue(e.carteiraFalhou)
+        assertEquals(875, e.loja.diaria.single().preco)
+    }
+
+    @Test
+    fun carteiraTravadaNaoSeguraALoja() = runTest(despachante) {
+        val v = vm(riot = RiotFalso(carteira = { awaitCancellation() }))
+        v.recarregar()
+        advanceUntilIdle()
+        val e = v.estado.value as EstadoLoja.Pronta
+        assertNull(e.carteira)
+        assertFalse(e.carteiraFalhou)
+        v.parar()
+    }
+
+    @Test
+    fun pararEsqueceASessao() = runTest(despachante) {
+        val v = vm()
+        v.recarregar()
+        advanceUntilIdle()
+        v.parar()
+        assertNull(v.sessao)
+    }
 }
 
 class FormatoLojaTest {
@@ -255,5 +309,14 @@ class FormatoLojaTest {
         assertEquals("05:03:09", contador(5L * 3600 + 3 * 60 + 9))
         assertEquals("1d 02:00:00", contador(26L * 3600))
         assertEquals("00:00:00", contador(-5L))
+    }
+
+    @Test
+    fun textoDoSaldo() {
+        assertEquals("VP 1.234 · Radianita 20 · CR 3.000", textoSaldo(Carteira(1234, 20, 3000)))
+        assertEquals(
+            "Dá para comprar 2 de 4 skins de hoje",
+            textoQuantasCabem(3000, listOf(1775, 875, 2175, 1275)),
+        )
     }
 }

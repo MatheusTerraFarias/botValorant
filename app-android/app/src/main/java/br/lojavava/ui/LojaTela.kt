@@ -255,6 +255,7 @@ private fun Conteudo(p: EstadoLoja.Pronta) {
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        item { FaixaSaldo(p) }
         item {
             // O contador só recompõe este título, não a lista inteira.
             val falta = restante(loja.diariaSegundos, p.carregadaEm)
@@ -299,6 +300,31 @@ private fun Conteudo(p: EstadoLoja.Pronta) {
                     nome = nomeAcessorio(item),
                     selo = tipoAcessorio(o.tipo),
                 ) { Preco(precoCr(o.preco)) }
+            }
+        }
+    }
+}
+
+/** Saldo da conta no topo da loja; carrega à parte e nunca segura a loja. */
+@Composable
+private fun FaixaSaldo(p: EstadoLoja.Pronta) {
+    Surface(color = Cartao, shape = RoundedCornerShape(8.dp)) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            val c = p.carteira
+            when {
+                c != null -> {
+                    Text(textoSaldo(c), color = Texto, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text(
+                        textoQuantasCabem(c.vp, p.loja.diaria.map { it.preco }),
+                        color = TextoFraco,
+                        fontSize = 13.sp,
+                    )
+                }
+                p.carteiraFalhou -> Text("Saldo indisponível", color = TextoFraco, fontSize = 13.sp)
+                else -> Text("Carregando saldo…", color = TextoFraco, fontSize = 13.sp)
             }
         }
     }

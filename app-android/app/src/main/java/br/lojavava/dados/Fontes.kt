@@ -2,11 +2,33 @@ package br.lojavava.dados
 
 import br.lojavava.loja.Item
 import br.lojavava.painel.Estado
+import br.lojavava.riot.SessaoRiot
 import kotlinx.serialization.json.JsonObject
 
 /** Quem busca a loja na Riot ([br.lojavava.riot.RiotCliente]). */
 interface FonteLoja {
     suspend fun buscarLoja(ssid: String): Pair<JsonObject, String>
+}
+
+/**
+ * Riot com sessão: [abrirSessao] faz o login uma vez e as chamadas seguintes
+ * reaproveitam o token. [buscarLoja] (uma tacada só) continua para o worker.
+ */
+interface FonteRiot : FonteLoja {
+    /** Lança [br.lojavava.riot.CookieExpirado] se o ssid não vale mais. */
+    suspend fun abrirSessao(ssid: String): SessaoRiot
+
+    suspend fun loja(s: SessaoRiot): JsonObject
+
+    suspend fun carteira(s: SessaoRiot): JsonObject
+
+    /** GET em `pd.na.a.pvp.net/$caminho` com os cabeçalhos da sessão. */
+    suspend fun get(s: SessaoRiot, caminho: String): JsonObject
+
+    override suspend fun buscarLoja(ssid: String): Pair<JsonObject, String> {
+        val s = abrirSessao(ssid)
+        return loja(s) to s.ssid
+    }
 }
 
 /** Nomes e imagens dos itens ([br.lojavava.loja.Catalogo]). */

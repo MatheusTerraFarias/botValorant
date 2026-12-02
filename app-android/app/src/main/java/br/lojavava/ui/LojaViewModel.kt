@@ -5,13 +5,17 @@ import androidx.lifecycle.viewModelScope
 import br.lojavava.dados.Cofre
 import br.lojavava.dados.FonteCatalogo
 import br.lojavava.dados.FonteEstado
-import br.lojavava.dados.FonteLoja
+import br.lojavava.dados.FonteRiot
+import br.lojavava.loja.Carteira
 import br.lojavava.loja.Item
 import br.lojavava.loja.Loja
 import br.lojavava.loja.TIPOS
+import br.lojavava.loja.parseCarteira
 import br.lojavava.loja.parseLoja
+import br.lojavava.loja.quantasCabem
 import br.lojavava.painel.ContaNaoEncontrada
 import br.lojavava.riot.CookieExpirado
+import br.lojavava.riot.SessaoRiot
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -36,6 +40,10 @@ sealed interface EstadoLoja {
         val botPerdeuLogin: Boolean,
         /** Quando a loja foi lida (ms), base dos contadores. */
         val carregadaEm: Long = 0L,
+        /** Saldo da conta; null = ainda carregando ou falhou (ver [carteiraFalhou]). */
+        val carteira: Carteira? = null,
+        /** A carteira não veio; a loja aparece mesmo assim. */
+        val carteiraFalhou: Boolean = false,
     ) : EstadoLoja
 
     data object LoginExpirou : EstadoLoja
@@ -48,7 +56,7 @@ sealed interface EstadoLoja {
  * da conta. O ssid renovado pela Riot fica só no aparelho; o painel só recebe a chave.
  */
 class LojaViewModel(
-    private val riot: FonteLoja,
+    private val riot: FonteRiot,
     private val catalogo: FonteCatalogo,
     private val painel: FonteEstado,
     private val guardado: Cofre,
@@ -57,6 +65,10 @@ class LojaViewModel(
 ) : ViewModel() {
     private val _estado = MutableStateFlow<EstadoLoja>(EstadoLoja.Carregando)
     val estado: StateFlow<EstadoLoja> = _estado.asStateFlow()
+
+    /** Login aberto na Riot da última carga, para as outras telas reaproveitarem. */
+    var sessao: SessaoRiot? = null
+        private set
 
     private var sessaoCarregada: Int? = null
     private var trabalho: Job? = null
@@ -79,6 +91,7 @@ class LojaViewModel(
         trabalho?.cancel()
         trabalho = null
         sessaoCarregada = null
+        sessao = null
         _estado.value = EstadoLoja.Carregando
     }
 
@@ -98,7 +111,11 @@ class LojaViewModel(
             return@coroutineScope
         }
         var botPerdeuLogin = false
-        val loja = launch { _estado.value = buscarLoja(ssid) { botPerdeuLogin } }
+        val loja = launch {
+            _estado.value = buscarLoja(ssid) { botPerdeuLogin }
+            val s = sessao
+            if (s != null && _estado.value is EstadoLoja.Pronta) carregarCarteira(s)
+        }
         try {
             botPerdeuLogin = painel.estado(chave)?.status == "expirado"
             _estado.update { if (it is EstadoLoja.Pronta) it.copy(botPerdeuLogin = botPerdeuLogin) else it }
@@ -116,9 +133,11 @@ class LojaViewModel(
         coroutineScope {
             val skins = async { catalogo.skins() }
             val acessorios = async { catalogo.acessorios() }
-            val (json, renovado) = riot.buscarLoja(ssid)
-            if (renovado != ssid) guardado.ssid = renovado
-            val loja = parseLoja(json)
+            sessao = null
+            val s = riot.abrirSessao(ssid)
+            if (s.ssid != ssid) guardado.ssid = s.ssid
+            val loja = parseLoja(riot.loja(s))
+            sessao = s
             EstadoLoja.Pronta(
                 loja = loja,
                 skins = skins.await(),
@@ -136,9 +155,26 @@ class LojaViewModel(
         EstadoLoja.Erro(MSG_ERRO_LOJA)
     }
 
+    /** Corre depois da loja aparecer; falha só apaga o saldo, nunca a loja. */
+    private suspend fun carregarCarteira(s: SessaoRiot) {
+        val carteira = try {
+            parseCarteira(riot.carteira(s))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+        _estado.update {
+            if (it !is EstadoLoja.Pronta) it
+            else if (carteira == null) it.copy(carteiraFalhou = true)
+            else it.copy(carteira = carteira, carteiraFalhou = false)
+        }
+    }
+
     private fun contaRemovida() {
         guardado.limpar()
         sessaoCarregada = null
+        sessao = null
         aoContaRemovida()
     }
 }
@@ -149,6 +185,14 @@ private fun milhar(n: Int): String = String.format(Locale.US, "%,d", n).replace(
 fun precoVp(n: Int): String = "${milhar(n)} VP"
 
 fun precoCr(n: Int): String = "${milhar(n)} CR"
+
+/** "VP 1.234 · Radianita 20 · CR 3.000" */
+fun textoSaldo(c: Carteira): String =
+    "VP ${milhar(c.vp)} · Radianita ${milhar(c.radianita)} · CR ${milhar(c.kc)}"
+
+/** "Dá para comprar 2 de 4 skins de hoje" */
+fun textoQuantasCabem(vp: Int, precos: List<Int>): String =
+    "Dá para comprar ${quantasCabem(vp, precos)} de ${precos.size} skins de hoje"
 
 fun nomeSkin(item: Item?): String = item?.nome?.takeIf { it.isNotBlank() } ?: "Skin nova"
 
