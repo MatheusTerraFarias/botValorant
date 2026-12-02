@@ -1,0 +1,41 @@
+{
+  "Version": 1,
+  "Subject": "eu-puuid",
+  "NewPlayerExperienceFinished": true,
+  "QueueSkills": {
+    "competitive": {
+      "TotalGamesNeededForRating": 0,
+      "TotalGamesNeededForLeaderboard": 0,
+      "CurrentSeasonGamesNeededForRating": 0,
+      "SeasonalInfoBySeasonID": {
+        "aaaa-atual": {
+          "SeasonID": "aaaa-atual",
+          "NumberOfWins": 9,
+          "NumberOfGames": 20,
+          "Rank": 0,
+          "CompetitiveTier": 18,
+          "RankedRating": 45,
+          "WinsByTier": {"16": 3, "17": 4, "19": 2}
+        },
+        "bbbb-velha": {
+          "SeasonID": "bbbb-velha",
+          "NumberOfWins": 30,
+          "NumberOfGames": 50,
+          "CompetitiveTier": 21,
+          "RankedRating": 10,
+          "WinsByTier": {"21": 5}
+        }
+      }
+    },
+    "unrated": {"SeasonalInfoBySeasonID": null}
+  },
+  "LatestCompetitiveUpdate": {
+    "MatchID": "m-1",
+    "MapID": "/Game/Maps/Ascent/Ascent",
+    "SeasonID": "AAAA-ATUAL",
+    "MatchStartTime": 1764000000000,
+    "TierAfterUpdate": 18,
+    "RankedRatingAfterUpdate": 52,
+    "RankedRatingEarned": 7
+  }
+}

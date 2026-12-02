@@ -1,6 +1,9 @@
 package br.lojavava.loja
 
 import br.lojavava.dados.FonteCatalogo
+import br.lojavava.dados.FonteCatalogoPerfil
+import br.lojavava.perfil.Tier
+import br.lojavava.perfil.nomeTier
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
@@ -18,6 +21,8 @@ import java.io.IOException
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.time.Instant
+import java.time.format.DateTimeParseException
 
 data class Item(val nome: String, val imagem: String?, val imagemVertical: String? = null)
 
@@ -31,7 +36,7 @@ class Catalogo(
     private val cacheDir: File,
     private val api: String = "https://valorant-api.com/v1/",
     private val agora: () -> Long = System::currentTimeMillis,
-) : FonteCatalogo {
+) : FonteCatalogo, FonteCatalogoPerfil {
     override suspend fun skins(): Map<String, Item> = withContext(Dispatchers.IO) {
         dados("weapons/skinlevels").associate {
             it.uuid() to Item(it.nome(), it.texto("displayIcon"))
@@ -102,6 +107,41 @@ class Catalogo(
             }
         }
         mapa
+    }
+
+    /** Tiers do episódio mais novo (o último da lista de `competitivetiers`). */
+    override suspend fun tiers(): Map<Int, Tier> = withContext(Dispatchers.IO) {
+        val episodio = dados("competitivetiers").lastOrNull() ?: return@withContext emptyMap()
+        episodio.lista("tiers").mapNotNull { t ->
+            val n = t.texto("tier")?.toIntOrNull() ?: return@mapNotNull null
+            n to Tier(nomeTier(t.texto("tierName") ?: ""), t.texto("largeIcon") ?: t.texto("smallIcon"))
+        }.toMap()
+    }
+
+    /** Chave = `mapUrl` em minúsculas (é o `matchInfo.mapId` das partidas). */
+    override suspend fun mapas(): Map<String, String> = withContext(Dispatchers.IO) {
+        dados("maps").mapNotNull { m -> m.texto("mapUrl")?.let { it.lowercase() to m.nome() } }.toMap()
+    }
+
+    override suspend fun agentes(): Map<String, String> = withContext(Dispatchers.IO) {
+        dados("agents").associate { it.uuid() to it.nome() }
+    }
+
+    /** O ato (tem `parentUuid`) com início ≤ agora < fim. */
+    override suspend fun temporadaAtual(): String? = withContext(Dispatchers.IO) {
+        val agoraMs = agora()
+        dados("seasons").firstOrNull { s ->
+            if (s.texto("parentUuid") == null) return@firstOrNull false
+            val inicio = s.instante("startTime") ?: return@firstOrNull false
+            val fim = s.instante("endTime") ?: return@firstOrNull false
+            agoraMs in inicio until fim
+        }?.uuid()
+    }
+
+    private fun JsonObject.instante(chave: String): Long? = try {
+        texto(chave)?.let { Instant.parse(it).toEpochMilli() }
+    } catch (_: DateTimeParseException) {
+        null
     }
 
     private fun dados(endpoint: String): List<JsonObject> {

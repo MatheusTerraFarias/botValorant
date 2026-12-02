@@ -1,0 +1,11 @@
+{
+  "Subject": "eu-puuid",
+  "BeginIndex": 0,
+  "EndIndex": 3,
+  "Total": 150,
+  "History": [
+    {"MatchID": "m-1", "GameStartTime": 1764000000000, "QueueID": "competitive"},
+    {"MatchID": "m-2", "GameStartTime": 1763900000000, "QueueID": "unrated"},
+    {"MatchID": "m-3", "GameStartTime": 1763800000000, "QueueID": ""}
+  ]
+}

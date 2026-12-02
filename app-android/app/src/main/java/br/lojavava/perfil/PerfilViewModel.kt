@@ -1,0 +1,197 @@
+package br.lojavava.perfil
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import br.lojavava.dados.FonteCatalogoPerfil
+import br.lojavava.dados.FonteRiot
+import br.lojavava.loja.Carteira
+import br.lojavava.loja.parseCarteira
+import br.lojavava.riot.CookieExpirado
+import br.lojavava.riot.RiotHttp
+import br.lojavava.riot.SessaoRiot
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+sealed interface EstadoElo {
+    data object Carregando : EstadoElo
+
+    /** [elo] null = sem elo nesta temporada. */
+    data class Pronto(val elo: Elo?) : EstadoElo
+    data object LoginExpirou : EstadoElo
+    data object Erro : EstadoElo
+}
+
+sealed interface EstadoPartidas {
+    data object Carregando : EstadoPartidas
+
+    /** [detalhes]: id ausente = carregando; valor null = não deu para ler aquela partida. */
+    data class Prontas(val ids: List<String>, val detalhes: Map<String, Partida?>) : EstadoPartidas
+    data object LoginExpirou : EstadoPartidas
+    data object Erro : EstadoPartidas
+}
+
+data class EstadoPerfil(
+    val elo: EstadoElo = EstadoElo.Carregando,
+    val partidas: EstadoPartidas = EstadoPartidas.Carregando,
+    /** Saldo lido aqui quando a Loja não tinha; a tela prefere o da Loja. */
+    val carteira: Carteira? = null,
+    val carteiraFalhou: Boolean = false,
+    val tiers: Map<Int, Tier> = emptyMap(),
+)
+
+/**
+ * Elo, últimas 10 partidas e (se a Loja não tiver) o saldo, uma vez por sessão de login.
+ * Reaproveita o login da Loja; com 400/401 ou sem sessão abre uma nova com o ssid guardado
+ * (uma vez por carga, compartilhada entre as partes). Cada parte falha sozinha.
+ */
+class PerfilViewModel(
+    private val riot: FonteRiot,
+    private val catalogo: FonteCatalogoPerfil,
+    private val lerSsid: () -> String?,
+    private val guardarSsid: (String) -> Unit,
+    private val sessaoAtual: () -> SessaoRiot?,
+    private val carteiraDaLoja: () -> Carteira?,
+) : ViewModel() {
+    private val _estado = MutableStateFlow(EstadoPerfil())
+    val estado: StateFlow<EstadoPerfil> = _estado.asStateFlow()
+
+    private var sessaoCarregada: Int? = null
+    private var trabalhos: List<Job> = emptyList()
+
+    private val trava = Mutex()
+    private var sessao: SessaoRiot? = null
+    private var reabriu = false
+    private var falhaLogin: Exception? = null
+
+    fun carregar(sessao: Int) {
+        if (sessao == sessaoCarregada) return
+        sessaoCarregada = sessao
+        recarregar()
+    }
+
+    fun recarregar() {
+        trabalhos.forEach { it.cancel() }
+        reabriu = false
+        falhaLogin = null
+        _estado.value = EstadoPerfil()
+        trabalhos = listOf(
+            viewModelScope.launch { carregarElo() },
+            viewModelScope.launch { carregarPartidas() },
+            viewModelScope.launch { carregarCarteira() },
+        )
+    }
+
+    fun parar() {
+        trabalhos.forEach { it.cancel() }
+        trabalhos = emptyList()
+        sessaoCarregada = null
+        sessao = null
+        _estado.value = EstadoPerfil()
+    }
+
+    private suspend fun carregarElo() {
+        val temporada = semFalha(null) { catalogo.temporadaAtual() }
+        val tiers = semFalha(emptyMap()) { catalogo.tiers() }
+        _estado.update { it.copy(tiers = tiers) }
+        val elo = try {
+            EstadoElo.Pronto(parseElo(comSessao { riot.get(it, "mmr/v1/players/${it.puuid}") }, temporada))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: CookieExpirado) {
+            EstadoElo.LoginExpirou
+        } catch (_: Exception) {
+            // Não loga: a mensagem pode carregar dados sensíveis.
+            EstadoElo.Erro
+        }
+        _estado.update { it.copy(elo = elo) }
+    }
+
+    private suspend fun carregarPartidas() {
+        val (ids, puuid) = try {
+            var dono = ""
+            val json = comSessao {
+                dono = it.puuid
+                riot.get(it, "match-history/v1/history/${it.puuid}?startIndex=0&endIndex=10")
+            }
+            parseHistorico(json).take(10) to dono
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: CookieExpirado) {
+            _estado.update { it.copy(partidas = EstadoPartidas.LoginExpirou) }
+            return
+        } catch (_: Exception) {
+            _estado.update { it.copy(partidas = EstadoPartidas.Erro) }
+            return
+        }
+        _estado.update { it.copy(partidas = EstadoPartidas.Prontas(ids, emptyMap())) }
+        val mapas = semFalha(emptyMap()) { catalogo.mapas() }
+        val agentes = semFalha(emptyMap()) { catalogo.agentes() }
+        // Uma de cada vez (os detalhes são grandes); cada uma aparece assim que chega.
+        for (id in ids) {
+            val partida = semFalha(null) {
+                parsePartida(comSessao { riot.get(it, "match-details/v1/matches/$id") }, puuid, mapas, agentes)
+            }
+            _estado.update { e ->
+                val p = e.partidas as? EstadoPartidas.Prontas ?: return@update e
+                e.copy(partidas = p.copy(detalhes = p.detalhes + (id to partida)))
+            }
+        }
+    }
+
+    private suspend fun carregarCarteira() {
+        if (carteiraDaLoja() != null) {
+            _estado.update { it.copy(carteira = carteiraDaLoja()) }
+            return
+        }
+        val c = semFalha(null) { parseCarteira(comSessao { riot.carteira(it) }) }
+        _estado.update { if (c == null) it.copy(carteiraFalhou = true) else it.copy(carteira = c) }
+    }
+
+    /** Roda [bloco] com a sessão; se ela venceu (400/401) ou não existe, reabre uma vez e tenta de novo. */
+    private suspend fun <T> comSessao(bloco: suspend (SessaoRiot) -> T): T {
+        val s = sessao ?: sessaoAtual()
+        if (s != null) {
+            try {
+                return bloco(s)
+            } catch (e: RiotHttp) {
+                if (e.codigo != 400 && e.codigo != 401) throw e
+                return bloco(sessaoNova(s, e))
+            }
+        }
+        return bloco(sessaoNova(null, null))
+    }
+
+    private suspend fun sessaoNova(velha: SessaoRiot?, erro: Exception?): SessaoRiot = trava.withLock {
+        sessao?.let { if (it !== velha) return@withLock it }
+        falhaLogin?.let { throw it }
+        if (reabriu && erro != null) throw erro
+        reabriu = true
+        try {
+            val ssid = lerSsid() ?: throw CookieExpirado()
+            val nova = riot.abrirSessao(ssid)
+            if (nova.ssid != ssid) guardarSsid(nova.ssid)
+            sessao = nova
+            nova
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            falhaLogin = e
+            throw e
+        }
+    }
+
+    private suspend fun <T> semFalha(padrao: T, bloco: suspend () -> T): T = try {
+        bloco()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        padrao
+    }
+}

@@ -57,7 +57,8 @@ import br.lojavava.ui.ColecaoTela
 import br.lojavava.ui.DesejosTela
 import br.lojavava.ui.HistoricoTela
 import br.lojavava.historico.HistoricoViewModel
-import br.lojavava.ui.EmBreve
+import br.lojavava.ui.PerfilTela
+import br.lojavava.perfil.PerfilViewModel
 import br.lojavava.ui.LoginTela
 import br.lojavava.ui.SkinTela
 import br.lojavava.ui.LojaTela
@@ -316,6 +317,16 @@ fun App(fluxo: Fluxo) {
             val historico: HistoricoViewModel = viewModel {
                 HistoricoViewModel(fluxo.painel, lerChave = { fluxo.guardado.chave }, aoContaRemovida = fluxo::contaRemovida)
             }
+            val perfil: PerfilViewModel = viewModel {
+                PerfilViewModel(
+                    fluxo.riot,
+                    fluxo.catalogo,
+                    lerSsid = { fluxo.guardado.ssid },
+                    guardarSsid = { fluxo.guardado.ssid = it },
+                    sessaoAtual = { loja.sessao },
+                    carteiraDaLoja = { (loja.estado.value as? EstadoLoja.Pronta)?.carteira },
+                )
+            }
             val estadoLoja by loja.estado.collectAsState()
             val estadoColecao by colecao.estado.collectAsState()
             // Coleção: uma vez por login, depois que a loja abriu a sessão (ou ao abrir a aba).
@@ -340,6 +351,7 @@ fun App(fluxo: Fluxo) {
                         ) {
                             loja.parar()
                             colecao.parar()
+                            perfil.parar()
                             fluxo.desconectar()
                         }
                     }
@@ -357,7 +369,17 @@ fun App(fluxo: Fluxo) {
                         val estadoHistorico by historico.estado.collectAsState()
                         HistoricoTela(estadoHistorico, fluxo.catalogo, fluxo::aoAbrirSkin, historico::recarregar)
                     }
-                    Aba.Perfil -> EmBreve("Perfil")
+                    Aba.Perfil -> {
+                        // Só ao abrir a aba: são ~12 chamadas à Riot; uma vez por login.
+                        LaunchedEffect(fluxo.sessaoLoja) { perfil.carregar(fluxo.sessaoLoja) }
+                        val estadoPerfil by perfil.estado.collectAsState()
+                        PerfilTela(
+                            estadoPerfil,
+                            (estadoLoja as? EstadoLoja.Pronta)?.carteira,
+                            fluxo::reconectar,
+                            perfil::recarregar,
+                        )
+                    }
                 }
             }
         }

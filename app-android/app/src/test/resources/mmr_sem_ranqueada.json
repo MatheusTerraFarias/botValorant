@@ -1,0 +1,14 @@
+{
+  "Version": 1,
+  "Subject": "eu-puuid",
+  "QueueSkills": {
+    "unrated": {"SeasonalInfoBySeasonID": null}
+  },
+  "LatestCompetitiveUpdate": {
+    "MatchID": "",
+    "MapID": "",
+    "SeasonID": "",
+    "TierAfterUpdate": 0,
+    "RankedRatingAfterUpdate": 0
+  }
+}

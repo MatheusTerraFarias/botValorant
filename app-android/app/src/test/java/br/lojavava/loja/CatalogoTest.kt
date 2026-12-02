@@ -23,6 +23,16 @@ class CatalogoTest {
         "/sprays" to """{"data":[{"uuid":"S-1","displayName":"Spray X","displayIcon":"http://i/s.png","fullTransparentIcon":"http://i/st.png"}]}""",
         "/playercards" to """{"data":[{"uuid":"C-1","displayName":"Card X","displayIcon":"http://i/c.png","wideArt":"http://i/cw.png","largeArt":"http://i/cl.png"}]}""",
         "/weapons" to javaClass.classLoader!!.getResource("weapons_skins.json")!!.readText(),
+        "/competitivetiers" to """{"data":[
+            {"uuid":"EP-1","tiers":[{"tier":18,"tierName":"VELHO","smallIcon":"http://i/v18.png"}]},
+            {"uuid":"EP-2","tiers":[{"tier":0,"tierName":"SEM CLASSIFICAÇÃO","smallIcon":"http://i/0.png"},
+              {"tier":18,"tierName":"DIAMANTE 1","smallIcon":"http://i/18s.png","largeIcon":"http://i/18.png"}]}]}""",
+        "/maps" to """{"data":[{"uuid":"M-1","displayName":"Ascent","mapUrl":"/Game/Maps/Ascent/Ascent"},{"uuid":"M-2","displayName":"Campo","mapUrl":null}]}""",
+        "/agents" to """{"data":[{"uuid":"ADD6443A-41BD-E414-F6AD-E58D267F4E95","displayName":"Jett"}]}""",
+        "/seasons" to """{"data":[
+            {"uuid":"EP-9","displayName":"EPISÓDIO 9","type":null,"startTime":"2025-01-01T00:00:00Z","endTime":"2026-12-31T00:00:00Z","parentUuid":null},
+            {"uuid":"ATO-1","displayName":"ATO I","type":"EAresSeasonType::Act","startTime":"2025-01-01T00:00:00Z","endTime":"2026-11-01T00:00:00Z","parentUuid":"EP-9"},
+            {"uuid":"ATO-2","displayName":"ATO II","type":"EAresSeasonType::Act","startTime":"2026-11-01T00:00:00Z","endTime":"2026-12-31T00:00:00Z","parentUuid":"EP-9"}]}""",
         "/playertitles" to """{"data":[{"uuid":"T-1","displayName":"Título X","titleText":"O Brabo"},{"uuid":"T-2","displayName":"Título Y","titleText":null}]}""",
     )
 
@@ -119,6 +129,29 @@ class CatalogoTest {
         assertEquals("Faca", faca.arma)
         assertEquals(null, faca.imagem)
         assertEquals(listOf(Variacao("Faca Padrão", null, null)), faca.niveis)
+    }
+
+    @Test
+    fun tiersDoUltimoEpisodioComNomeBonito() = runTest {
+        val t = catalogo().tiers()
+        assertEquals(br.lojavava.perfil.Tier("Diamante 1", "http://i/18.png"), t[18])
+        assertEquals("Sem Classificação", t.getValue(0).nome)
+    }
+
+    @Test
+    fun mapasPeloCaminhoEAgentesPeloUuid() = runTest {
+        assertEquals(mapOf("/game/maps/ascent/ascent" to "Ascent"), catalogo().mapas())
+        assertEquals(mapOf("add6443a-41bd-e414-f6ad-e58d267f4e95" to "Jett"), catalogo().agentes())
+    }
+
+    @Test
+    fun temporadaAtualEhOAtoEmAndamento() = runTest {
+        val dezembro = java.time.Instant.parse("2026-12-02T12:00:00Z").toEpochMilli()
+        val c = Catalogo(OkHttpClient(), pasta.root, servidor.url("/").toString(), agora = { dezembro })
+        assertEquals("ato-2", c.temporadaAtual())
+        val depois = java.time.Instant.parse("2027-02-01T00:00:00Z").toEpochMilli()
+        // Cache "vencido" pelo relógio falso: baixa de novo e não acha ato nenhum.
+        assertEquals(null, Catalogo(OkHttpClient(), pasta.root, servidor.url("/").toString(), agora = { depois }).temporadaAtual())
     }
 
     @Test

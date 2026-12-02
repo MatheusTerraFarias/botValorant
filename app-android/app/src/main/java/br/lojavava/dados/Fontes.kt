@@ -4,6 +4,7 @@ import br.lojavava.historico.DiaHistorico
 import br.lojavava.loja.Item
 import br.lojavava.loja.SkinDetalhe
 import br.lojavava.painel.Estado
+import br.lojavava.perfil.Tier
 import br.lojavava.riot.SessaoRiot
 import kotlinx.serialization.json.JsonObject
 
@@ -40,6 +41,21 @@ interface FonteCatalogo {
 
     /** Níveis e cores das skins, pela chave do nível 1 ([br.lojavava.loja.SkinDetalhe]). */
     suspend fun detalhes(): Map<String, SkinDetalhe>
+}
+
+/** O que a aba Perfil precisa do catálogo ([br.lojavava.loja.Catalogo]), em pt-BR. */
+interface FonteCatalogoPerfil {
+    /** Número do tier → nome e ícone (episódio mais novo). */
+    suspend fun tiers(): Map<Int, Tier>
+
+    /** `mapUrl` em minúsculas → nome do mapa. */
+    suspend fun mapas(): Map<String, String>
+
+    /** uuid do agente em minúsculas → nome. */
+    suspend fun agentes(): Map<String, String>
+
+    /** uuid (minúsculas) do ato em andamento; null se nenhum. */
+    suspend fun temporadaAtual(): String?
 }
 
 /** Estado da conta no painel ([br.lojavava.painel.PainelCliente]). */

@@ -193,7 +193,7 @@ class LojaViewModel(
 }
 
 /** "1.775" — ponto como separador de milhar, igual a `_preco` do bot. */
-private fun milhar(n: Int): String = String.format(Locale.US, "%,d", n).replace(',', '.')
+internal fun milhar(n: Int): String = String.format(Locale.US, "%,d", n).replace(',', '.')
 
 fun precoVp(n: Int): String = "${milhar(n)} VP"
 
