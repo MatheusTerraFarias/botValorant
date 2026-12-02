@@ -4,6 +4,7 @@ from urllib.parse import parse_qs, urlparse
 import pytest
 import responses
 
+from valorant_bot.historico import RepoHistorico
 from valorant_bot.pedidos import RepoPedidos, processar
 
 URL = "https://proj.supabase.co"
@@ -150,4 +151,7 @@ def test_main_roda_forcando_acessorios(monkeypatch):
     monkeypatch.setattr(pedidos, "rodar", lambda *a, **kw: chamadas.append((a, kw)) or 0)
     monkeypatch.setattr(pedidos, "processar", lambda repo, executar: executar())
     assert pedidos.main() == 0
-    assert chamadas == [(("repo", "wpp", "g"), {"forcar_acessorios": True})]
+    (args, kw), = chamadas
+    assert args == ("repo", "wpp", "g")
+    assert kw["forcar_acessorios"] is True
+    assert isinstance(kw["historico"], RepoHistorico)

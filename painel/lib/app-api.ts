@@ -8,6 +8,7 @@ import {
 } from "./contas";
 import { gerarChaveApp, hashChave } from "./chave-app";
 import { normalizarSsid } from "./ssid";
+import { historicoDaConta } from "./historico";
 
 export type Resposta = { status: number; corpo: object };
 
@@ -80,6 +81,18 @@ export async function estado(entrada: unknown): Promise<Resposta> {
     const conta = await contaPorChave(hashChave(chave));
     if (!conta) return NAO_ENCONTRADA;
     return { status: 200, corpo: { nome: conta.nome, status: conta.status, ativo: conta.ativo } };
+  } catch (e) {
+    return falha(e);
+  }
+}
+
+export async function historico(entrada: unknown): Promise<Resposta> {
+  const chave = lerChave(entrada);
+  if (!chave) return INVALIDO;
+  try {
+    const conta = await contaPorChave(hashChave(chave));
+    if (!conta) return NAO_ENCONTRADA;
+    return { status: 200, corpo: { dias: await historicoDaConta(conta.id) } };
   } catch (e) {
     return falha(e);
   }

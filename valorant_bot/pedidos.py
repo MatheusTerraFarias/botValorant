@@ -7,6 +7,7 @@ from typing import Callable
 import requests
 
 from valorant_bot.config import carregar, configurar_logging
+from valorant_bot.historico import RepoHistorico
 from valorant_bot.main import rodar
 
 log = logging.getLogger(__name__)
@@ -95,7 +96,11 @@ def main() -> int:
     cfg = carregar()
     if cfg is None:
         return 2
-    processar(RepoPedidos(cfg.sb_url, cfg.sb_key), lambda: rodar(cfg.repo, cfg.wpp, cfg.grupo, forcar_acessorios=True))
+    historico = RepoHistorico(cfg.sb_url, cfg.sb_key)
+    processar(
+        RepoPedidos(cfg.sb_url, cfg.sb_key),
+        lambda: rodar(cfg.repo, cfg.wpp, cfg.grupo, forcar_acessorios=True, historico=historico),
+    )
     return 0
 
 

@@ -7,6 +7,7 @@ const m = vi.hoisted(() => ({
   assumirConta: vi.fn(),
   contaPorChave: vi.fn(),
   atualizarSsidPorChave: vi.fn(),
+  historicoDaConta: vi.fn(),
 }));
 vi.mock("./convites", async () => {
   const real = await vi.importActual<typeof import("./convites")>("./convites");
@@ -18,8 +19,9 @@ vi.mock("./contas", () => ({
   contaPorChave: m.contaPorChave,
   atualizarSsidPorChave: m.atualizarSsidPorChave,
 }));
+vi.mock("./historico", () => ({ historicoDaConta: m.historicoDaConta }));
 
-import { conectar, atualizar, estado } from "./app-api";
+import { conectar, atualizar, estado, historico } from "./app-api";
 import { hashChave } from "./chave-app";
 
 const ssid = "x".repeat(40);
@@ -119,5 +121,37 @@ describe("estado", () => {
   it("desconhecida dá 404", async () => {
     m.contaPorChave.mockResolvedValue(null);
     expect((await estado({ chave })).status).toBe(404);
+  });
+});
+
+describe("historico", () => {
+  const chave = "k".repeat(43);
+  const dias = [
+    { data: "2026-12-02", diaria: [{ id: "s1", preco: 875 }], mercado: null, acessorios: null },
+    { data: "2026-12-01", diaria: [], mercado: [], acessorios: null },
+  ];
+  it("chave válida devolve os dias da conta", async () => {
+    m.contaPorChave.mockResolvedValue({ id: "c1", nome: "Ana", status: "ok", ativo: true });
+    m.historicoDaConta.mockResolvedValue(dias);
+    expect(await historico({ chave })).toEqual({ status: 200, corpo: { dias } });
+    expect(m.contaPorChave).toHaveBeenCalledWith(hashChave(chave));
+    expect(m.historicoDaConta).toHaveBeenCalledWith("c1");
+  });
+  it("chave desconhecida dá 404", async () => {
+    m.contaPorChave.mockResolvedValue(null);
+    expect(await historico({ chave })).toEqual({ status: 404, corpo: { erro: "conta não encontrada" } });
+    expect(m.historicoDaConta).not.toHaveBeenCalled();
+  });
+  it("chave inválida dá 400", async () => {
+    expect((await historico({ chave: "curta" })).status).toBe(400);
+    expect((await historico(null)).status).toBe(400);
+    expect(m.contaPorChave).not.toHaveBeenCalled();
+  });
+  it("erro do Supabase dá 500 sem vazar a chave", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    m.contaPorChave.mockResolvedValue({ id: "c1", nome: "Ana", status: "ok", ativo: true });
+    m.historicoDaConta.mockRejectedValue(new Error(`falhou ${chave}`));
+    expect(await historico({ chave })).toEqual({ status: 500, corpo: { erro: "tente de novo" } });
+    expect(JSON.stringify(spy.mock.calls)).not.toContain(chave);
   });
 });

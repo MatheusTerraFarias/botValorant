@@ -42,3 +42,15 @@ alter table public.convites enable row level security;
 grant select, insert, update, delete on public.convites to service_role;
 alter table public.contas add column if not exists chave_app_hash text unique;
 notify pgrst, 'reload schema';
+
+create table if not exists public.historico_loja (
+  conta_id uuid not null references public.contas(id) on delete cascade,
+  data date not null,
+  diaria jsonb not null default '[]',
+  mercado jsonb,
+  acessorios jsonb,
+  primary key (conta_id, data)
+);
+alter table public.historico_loja enable row level security;
+grant select, insert, update, delete on public.historico_loja to service_role;
+notify pgrst, 'reload schema';

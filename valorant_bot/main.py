@@ -113,8 +113,41 @@ def _secao_acessorios(
         return None
 
 
+def _gravar_historico(historico, conta: dict, ofertas: list, storefront: dict) -> None:
+    """Grava a loja do dia no historico. Nunca propaga erro (o envio no grupo segue)."""
+    if historico is None:
+        return
+    try:
+        diaria = [{"id": o.skin_id, "preco": o.preco} for o in ofertas]
+        try:
+            m = skins.parse_mercado(storefront)
+        except Exception:
+            m = None
+        mercado = (
+            [
+                {"id": o.skin_id, "preco": o.preco, "preco_original": o.preco_original, "desconto": o.desconto}
+                for o in m[0]
+            ]
+            if m is not None
+            else None
+        )
+        try:
+            a = skins.parse_acessorios(storefront)
+        except Exception:
+            a = None
+        acessorios = (
+            [{"id": o.item_id, "tipo": o.tipo_id, "preco": o.preco} for o in a[0]] if a is not None else None
+        )
+        data = datetime.now(BRASILIA).strftime("%Y-%m-%d")
+        historico.gravar(conta["id"], data, diaria, mercado, acessorios)
+    except Exception as e:
+        # So o tipo: a mensagem pode trazer URL/chave do Supabase.
+        log.warning("Falha ao gravar o histórico de %s: %s", conta.get("nome"), type(e).__name__)
+
+
 def _processar_conta(
-    conta: dict, cat: dict, cat_ac: dict | None, wpp: Wuzapi, grupo: str, forcar_acessorios: bool = False
+    conta: dict, cat: dict, cat_ac: dict | None, wpp: Wuzapi, grupo: str, forcar_acessorios: bool = False,
+    historico=None,
 ) -> str | None:
     """Envia UMA mensagem da conta (imagem com o nome da conta; lista em texto so se a imagem falhar); devolve a assinatura dos acessorios se incluidos."""
     nome = conta["nome"]
@@ -157,6 +190,9 @@ def _processar_conta(
         baixo.colunas = 6 if len(cima) == 2 else 3
         blocos.append(bloco)
 
+    # Antes do envio: o historico fica gravado mesmo se a imagem ou o WhatsApp falharem.
+    _gravar_historico(historico, conta, ofertas, storefront)
+
     legenda = "\n\n".join(blocos)
     try:
         foto = grade.montar_painel(cima, baixo)
@@ -176,7 +212,7 @@ def _avisar(wpp: Wuzapi, grupo: str, msg: str) -> None:
         log.error("Falha ao avisar o grupo: %s: %s", type(e).__name__, e)
 
 
-def rodar(repo, wpp: Wuzapi, grupo: str, forcar_acessorios: bool = False) -> int:
+def rodar(repo, wpp: Wuzapi, grupo: str, forcar_acessorios: bool = False, historico=None) -> int:
     try:
         contas = repo.listar_ativas()
     except Exception as e:
@@ -204,7 +240,7 @@ def rodar(repo, wpp: Wuzapi, grupo: str, forcar_acessorios: bool = False) -> int
     for conta in contas:
         ssid_antigo = conta.get("ssid")
         try:
-            assinatura = _processar_conta(conta, cat, cat_ac, wpp, grupo, forcar_acessorios)
+            assinatura = _processar_conta(conta, cat, cat_ac, wpp, grupo, forcar_acessorios, historico)
         except riot.CookieExpirado:
             campos = {"status": "expirado", "status_msg": "Login expirou"}
             codigo = 1

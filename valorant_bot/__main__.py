@@ -1,6 +1,7 @@
 import sys
 
 from valorant_bot.config import carregar, configurar_logging
+from valorant_bot.historico import RepoHistorico
 from valorant_bot.main import rodar
 
 
@@ -9,7 +10,7 @@ def main() -> int:
     cfg = carregar()
     if cfg is None:
         return 2
-    return rodar(cfg.repo, cfg.wpp, cfg.grupo)
+    return rodar(cfg.repo, cfg.wpp, cfg.grupo, historico=RepoHistorico(cfg.sb_url, cfg.sb_key))
 
 
 if __name__ == "__main__":
