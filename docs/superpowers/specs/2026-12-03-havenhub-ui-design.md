@@ -13,3 +13,4 @@
 **Não-metas:** equipar skins, trocar card, ver perfil de outros jogadores.
 **Anti-metas:** nada pode atrasar a Loja; qualquer dado novo que falhar só some daquela parte.
 **Entrega:** versão 1.5 (versionCode 6) publicada com `publicar.sh`.
+7. **Inspecionar acessórios** (pedido depois): tocar num acessório da loja abre a tela dele — spray animado quando houver, card nas 3 artes, chaveiro grande, título em texto.

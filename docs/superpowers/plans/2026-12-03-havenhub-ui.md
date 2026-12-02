@@ -49,8 +49,14 @@
 - [ ] Testes: ACS; ordenação; seu time primeiro; mata-mata (grupo único); nick ausente → agente.
 - [ ] Commit `feat(app): placar da partida com mapa`.
 
-### Task 5: Desejos por pacote + versão 1.5
-**Files:** Modify `ui/DesejosTela.kt`, `desejos/Desejos.kt`, `loja/Catalogo.kt` (themes, bundles; `SkinDetalhe.tema`); Create `desejos/Pacotes.kt`, `ui/PacoteTela.kt`; `build.gradle.kts` versionCode 6 / "1.5".
+### Task 5: Desejos por pacote
+**Files:** Modify `ui/DesejosTela.kt`, `desejos/Desejos.kt`, `loja/Catalogo.kt` (themes, bundles; `SkinDetalhe.tema`); Create `desejos/Pacotes.kt`, `ui/PacoteTela.kt`.
 **Interfaces:** `data class Pacote(val nome: String, val imagem: String?, val skins: List<SkinDetalhe>)`; `fun agruparPacotes(detalhes, temas: Map<String,String>, bundles: Map<String,String?>): List<Pacote>` (nome do tema = nome do bundle, case-insensitive; sem bundle → "Outras" no fim); `Desejos.adicionarTodos(ids)`.
 - [ ] Testes: agrupamento, "Outras", desejar pacote todo.
-- [ ] Commit `feat(app): desejos por pacote (1.5)`.
+- [ ] Commit `feat(app): desejos por pacote`.
+
+### Task 6: Inspecionar acessórios + versão 1.5
+**Files:** Create `ui/AcessorioTela.kt`; Modify `loja/Catalogo.kt` (acessórios guardam também: spray `animationGif`/`fullTransparentIcon`, card `smallArt`/`wideArt`/`largeArt`, chaveiro `displayIcon`, título `titleText`), `MainActivity.kt` (rota `aoAbrirAcessorio(id, tipo)`), `ui/LojaTela.kt` (toque nos cartões de acessório), `build.gradle.kts` versionCode 6 / "1.5", Coil GIF (`io.coil-kt:coil-gif`).
+**Interfaces:** `data class AcessorioDetalhe(val id: String, val tipo: String, val nome: String, val imagens: List<Pair<String,String>>, val animacao: String?, val texto: String?)` (rótulo pt-BR → url; ex. card: "Em pé", "Deitado", "Pequeno"); `FonteCatalogo.acessorioDetalhe(id): AcessorioDetalhe?`.
+- [ ] Tela: nome, tipo, preço quando vier da loja; spray animado (GIF via Coil) quando houver; card nas 3 artes; chaveiro grande; título como texto estilizado. Sem detalhe → só nome.
+- [ ] Testes do parse por tipo; build; commit `feat(app): inspecionar acessórios (1.5)`.
