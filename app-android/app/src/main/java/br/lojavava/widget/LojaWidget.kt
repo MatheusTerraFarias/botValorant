@@ -16,6 +16,8 @@ import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
+import androidx.glance.appwidget.lazy.LazyColumn
+import androidx.glance.appwidget.lazy.items
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.updateAll
 import androidx.glance.background
@@ -76,15 +78,23 @@ private fun carregar(arquivo: File): Bitmap? = try {
     null
 }
 
+// Altura (dp) no tamanho padrão 4x3 (minHeight 180dp):
+// padding 8+8 = 16; cabeçalho (título e "Vira em" numa linha) ~18; espaço 4;
+// 4 linhas x (miniatura 24 + padding 3+3 = 30, + espaço 3) = 132. Total ~170 <= 180.
+// A lista é LazyColumn: se o launcher der menos altura, ela rola em vez de cortar.
+private val ALTURA_MINIATURA = 24.dp
+private val LARGURA_MINIATURA = 48.dp
+
 @Composable
 private fun Conteudo(ultima: UltimaLoja?, imagens: List<Bitmap?>, agora: Long) {
+    val abrir = actionStartActivity<MainActivity>()
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
             .background(FundoWidget)
             .cornerRadius(16.dp)
-            .padding(12.dp)
-            .clickable(actionStartActivity<MainActivity>()),
+            .padding(8.dp)
+            .clickable(abrir),
     ) {
         if (ultima == null) {
             Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -95,19 +105,29 @@ private fun Conteudo(ultima: UltimaLoja?, imagens: List<Bitmap?>, agora: Long) {
             }
             return@Column
         }
-        Text(
-            tituloWidget(ultima.nome),
-            maxLines = 1,
-            style = TextStyle(color = ColorProvider(Destaque), fontSize = 15.sp, fontWeight = FontWeight.Bold),
-        )
-        Text(
-            textoViraEm(ultima.viraEm, agora),
-            style = TextStyle(color = ColorProvider(TextoFracoWidget), fontSize = 12.sp),
-        )
-        Spacer(GlanceModifier.height(6.dp))
-        ultima.itens.forEachIndexed { i, item ->
-            Linha(item, imagens.getOrNull(i))
-            Spacer(GlanceModifier.height(4.dp))
+        Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                tituloWidget(ultima.nome),
+                maxLines = 1,
+                modifier = GlanceModifier.defaultWeight(),
+                style = TextStyle(color = ColorProvider(Destaque), fontSize = 14.sp, fontWeight = FontWeight.Bold),
+            )
+            Spacer(GlanceModifier.width(6.dp))
+            Text(
+                textoViraEm(ultima.viraEm, agora),
+                maxLines = 1,
+                style = TextStyle(color = ColorProvider(TextoFracoWidget), fontSize = 11.sp),
+            )
+        }
+        Spacer(GlanceModifier.height(4.dp))
+        val linhas = ultima.itens.mapIndexed { i, item -> item to imagens.getOrNull(i) }
+        LazyColumn(GlanceModifier.fillMaxWidth().defaultWeight()) {
+            items(linhas) { (item, imagem) ->
+                Column(GlanceModifier.fillMaxWidth().clickable(abrir)) {
+                    Linha(item, imagem)
+                    Spacer(GlanceModifier.height(3.dp))
+                }
+            }
         }
     }
 }
@@ -115,31 +135,31 @@ private fun Conteudo(ultima: UltimaLoja?, imagens: List<Bitmap?>, agora: Long) {
 @Composable
 private fun Linha(item: ItemWidget, imagem: Bitmap?) {
     Row(
-        modifier = GlanceModifier.fillMaxWidth().background(CartaoWidget).cornerRadius(8.dp).padding(6.dp),
+        modifier = GlanceModifier.fillMaxWidth().background(CartaoWidget).cornerRadius(8.dp).padding(3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(GlanceModifier.size(width = 64.dp, height = 32.dp), contentAlignment = Alignment.Center) {
+        Box(GlanceModifier.size(width = LARGURA_MINIATURA, height = ALTURA_MINIATURA), contentAlignment = Alignment.Center) {
             if (imagem != null) {
                 Image(
                     provider = ImageProvider(imagem),
                     contentDescription = item.nome,
                     contentScale = ContentScale.Fit,
-                    modifier = GlanceModifier.size(width = 64.dp, height = 32.dp),
+                    modifier = GlanceModifier.size(width = LARGURA_MINIATURA, height = ALTURA_MINIATURA),
                 )
             }
         }
-        Spacer(GlanceModifier.width(8.dp))
+        Spacer(GlanceModifier.width(6.dp))
         Text(
             item.nome,
             maxLines = 1,
             modifier = GlanceModifier.defaultWeight(),
-            style = TextStyle(color = ColorProvider(TextoWidget), fontSize = 13.sp),
+            style = TextStyle(color = ColorProvider(TextoWidget), fontSize = 12.sp),
         )
         Spacer(GlanceModifier.width(6.dp))
         Text(
             item.preco,
             maxLines = 1,
-            style = TextStyle(color = ColorProvider(Destaque), fontSize = 13.sp, fontWeight = FontWeight.Bold),
+            style = TextStyle(color = ColorProvider(Destaque), fontSize = 12.sp, fontWeight = FontWeight.Bold),
         )
     }
 }
