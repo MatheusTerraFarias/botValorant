@@ -14,7 +14,7 @@ export default async function Login({
   return (
     <main className="centro">
       <form action={entrar} className="cartao login">
-        <h1>Vitrine</h1>
+        <h1>Haven<span style={{ color: "#2EE6C5" }}>Hub</span></h1>
         <label htmlFor="senha">Senha</label>
         <input id="senha" name="senha" type="password" autoComplete="current-password" required autoFocus />
         {erro ? <p className="erro">Senha incorreta.</p> : null}

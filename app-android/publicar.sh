@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Publica uma versão nova do Vitrine: gera o APK de release e sobe vitrine.apk +
+# Publica uma versão nova do HavenHub: gera o APK de release e sobe vitrine.apk +
 # versao.json para o bucket público "app" do Supabase. O app avisa quem tiver
 # versionCode menor. Rodar no Git Bash, de dentro de app-android/:  ./publicar.sh
 # Nunca imprime a chave do Supabase: só os códigos HTTP das subidas.
@@ -74,4 +74,4 @@ subir() {
 subir "$APK" "vitrine.apk" "application/vnd.android.package-archive" || { echo "Falhou ao subir o APK." >&2; exit 1; }
 subir "$VERSAO_JSON" "versao.json" "application/json" || { echo "Falhou ao subir o versao.json." >&2; exit 1; }
 
-echo "Publicado: Vitrine $NOME."
+echo "Publicado: HavenHub $NOME."

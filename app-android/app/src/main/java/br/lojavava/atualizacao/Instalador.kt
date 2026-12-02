@@ -7,7 +7,7 @@ import android.provider.Settings
 import androidx.core.content.FileProvider
 import java.io.File
 
-const val MSG_PERMITIR_INSTALAR = "Permita \"instalar apps\" para o Vitrine e toque na faixa de novo."
+const val MSG_PERMITIR_INSTALAR = "Permita \"instalar apps\" para o HavenHub e toque na faixa de novo."
 const val MSG_FALHA_ATUALIZACAO = "Não deu para baixar a atualização. Toque para tentar de novo."
 
 /** Faixa de atualização na tela da loja. */
@@ -26,7 +26,7 @@ fun arquivoApk(ctx: Context): File =
 
 fun podeInstalar(ctx: Context): Boolean = ctx.packageManager.canRequestPackageInstalls()
 
-/** Abre a tela do Android para permitir que o Vitrine instale apps. */
+/** Abre a tela do Android para permitir que o HavenHub instale apps. */
 fun pedirPermissaoInstalar(ctx: Context) {
     val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${ctx.packageName}"))
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

@@ -23,7 +23,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
-fun textoCompartilhar(nome: String, data: String): String = "Loja de $nome · $data — via Vitrine"
+fun textoCompartilhar(nome: String, data: String): String = "Loja de $nome · $data — via HavenHub"
 
 /** dd/MM no horário de Brasília. */
 fun dataBrasilia(agora: Long = System.currentTimeMillis()): String =
@@ -81,7 +81,7 @@ suspend fun gerarImagemLoja(ctx: Context, nome: String, loja: Loja, skins: Map<S
 
         val tit = if (nome.isBlank()) "Loja" else "Loja de $nome"
         c.drawText(cortar(tit, titulo, largura - 2 * margem), margem, 100f, titulo)
-        c.drawText("${dataBrasilia()} — via Vitrine", margem, 156f, sub)
+        c.drawText("${dataBrasilia()} — via HavenHub", margem, 156f, sub)
 
         var y = cabecalho
         suspend fun desenhar(id: String, texto: String) {

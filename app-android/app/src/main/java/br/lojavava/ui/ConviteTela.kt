@@ -49,7 +49,7 @@ fun ConviteTela(erro: String?, aoContinuar: (String) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("Vitrine", style = MaterialTheme.typography.headlineMedium)
+        Text("HavenHub", style = MaterialTheme.typography.headlineMedium)
         Text("Digite o código de convite que o Matheus te mandou.")
         OutlinedTextField(
             value = codigo,

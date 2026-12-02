@@ -23,7 +23,7 @@ Todo dia às 21:05 (Brasília) manda no grupo do WhatsApp uma imagem por conta c
 
 O bot avisa no grupo ("⚠️ O login de ... expirou. Troque o cookie dessa conta no painel", com o link se `PAINEL_URL` estiver definida). Repita o passo a passo acima e troque o cookie da conta no painel.
 
-## App de celular ("Vitrine")
+## App de celular ("HavenHub")
 
 App Android (pasta `app-android/`) em que cada pessoa vê a própria loja no celular. O login da Riot é feito dentro do app. Se o bot perder o login, o app mostra uma faixa vermelha; entrar de novo pelo app já atualiza o cookie no painel.
 
@@ -55,7 +55,7 @@ O APK sai em `app-android/app/build/outputs/apk/release/app-release.apk`. Para i
 
 1. Em `app-android/app/build.gradle.kts`, aumente `versionCode` (ex.: 2 → 3) e mude `versionName` (ex.: "1.1" → "1.2").
 2. No Git Bash: `cd app-android && ./publicar.sh`. O script gera o APK de release e sobe `vitrine.apk` e `versao.json` para o bucket público `app` do Supabase (usa `../supabase.env`; só mostra os códigos HTTP).
-3. Na próxima vez que a pessoa abrir o app, aparece a faixa "Atualização disponível"; ela toca, o app baixa o APK e abre o instalador do Android (na primeira vez o Android pede para permitir que o Vitrine instale apps).
+3. Na próxima vez que a pessoa abrir o app, aparece a faixa "Atualização disponível"; ela toca, o app baixa o APK e abre o instalador do Android (na primeira vez o Android pede para permitir que o HavenHub instale apps).
 
 Quem ainda está na versão 1.0 (sem essa faixa) precisa receber a 1.1 pelo jeito antigo, uma única vez.
 

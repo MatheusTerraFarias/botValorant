@@ -7,7 +7,7 @@ import org.junit.Test
 class ImagemLojaTest {
     @Test
     fun textoComNomeEData() {
-        assertEquals("Loja de Matheus · 02/12 — via Vitrine", textoCompartilhar("Matheus", "02/12"))
+        assertEquals("Loja de Matheus · 02/12 — via HavenHub", textoCompartilhar("Matheus", "02/12"))
     }
 
     @Test
