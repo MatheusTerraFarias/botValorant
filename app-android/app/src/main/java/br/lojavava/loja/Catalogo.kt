@@ -5,6 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
@@ -59,6 +60,47 @@ class Catalogo(
             cat[i.uuid()] = Item(i.texto("titleText") ?: i.nome(), null)
         }
         cat
+    }
+
+    /**
+     * Níveis e cores de cada skin, de `weapons` (que já traz o nome da arma).
+     * Chave = uuid do nível 1 em minúsculas; skin sem níveis é ignorada.
+     */
+    override suspend fun detalhes(): Map<String, SkinDetalhe> = withContext(Dispatchers.IO) {
+        val mapa = mutableMapOf<String, SkinDetalhe>()
+        for (arma in dados("weapons")) {
+            val nomeArma = arma.nome()
+            for (skin in arma.lista("skins")) {
+                val niveis = skin.lista("levels")
+                val chave = niveis.firstOrNull()?.texto("uuid")?.lowercase() ?: continue
+                val cores = skin.lista("chromas")
+                val nome = limpo(skin.nome())
+                val imagem = skin.texto("displayIcon")
+                    ?: niveis.first().texto("displayIcon")
+                    ?: cores.firstOrNull()?.let { it.texto("fullRender") ?: it.texto("displayIcon") }
+                mapa[chave] = SkinDetalhe(
+                    nivel1 = chave,
+                    nome = nome,
+                    imagem = imagem,
+                    niveis = niveis.map {
+                        Variacao(
+                            limpo(it.nome()).ifEmpty { nome },
+                            it.texto("displayIcon") ?: imagem,
+                            it.texto("streamedVideo"),
+                        )
+                    },
+                    cores = cores.map {
+                        Variacao(
+                            limpo(it.nome()).ifEmpty { nome },
+                            it.texto("fullRender") ?: it.texto("displayIcon") ?: imagem,
+                            it.texto("streamedVideo"),
+                        )
+                    },
+                    arma = nomeArma,
+                )
+            }
+        }
+        mapa
     }
 
     private fun dados(endpoint: String): List<JsonObject> {
@@ -120,6 +162,13 @@ class Catalogo(
     /** displayName pode vir null/vazio; não deixa isso derrubar o catálogo todo. */
     private fun JsonObject.nome(): String = texto("displayName") ?: ""
 
+    /** Nome de chroma vem com quebra de linha ("Skin
+(Variante 1)"); vira uma linha só. */
+    private fun limpo(nome: String): String = nome.replace(ESPACOS, " ").trim()
+
+    private fun JsonObject.lista(chave: String): List<JsonObject> =
+        (this[chave] as? JsonArray)?.mapNotNull { it as? JsonObject } ?: emptyList()
+
     private fun JsonObject.uuid(): String = texto("uuid")!!.lowercase()
 
     /** Valor de texto, tratando ausente, null e "" como ausente (igual ao `or` do Python). */
@@ -128,5 +177,6 @@ class Catalogo(
 
     private companion object {
         const val UM_DIA = 24L * 60 * 60 * 1000
+        val ESPACOS = Regex("""\s+""")
     }
 }

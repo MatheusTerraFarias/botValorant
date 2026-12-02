@@ -1,6 +1,7 @@
 package br.lojavava.dados
 
 import br.lojavava.loja.Item
+import br.lojavava.loja.SkinDetalhe
 import br.lojavava.painel.Estado
 import br.lojavava.riot.SessaoRiot
 import kotlinx.serialization.json.JsonObject
@@ -35,6 +36,9 @@ interface FonteRiot : FonteLoja {
 interface FonteCatalogo {
     suspend fun skins(): Map<String, Item>
     suspend fun acessorios(): Map<String, Item>
+
+    /** Níveis e cores das skins, pela chave do nível 1 ([br.lojavava.loja.SkinDetalhe]). */
+    suspend fun detalhes(): Map<String, SkinDetalhe>
 }
 
 /** Estado da conta no painel ([br.lojavava.painel.PainelCliente]). */

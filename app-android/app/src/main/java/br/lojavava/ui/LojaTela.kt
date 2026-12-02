@@ -68,6 +68,7 @@ fun LojaTela(
     atualizacao: EstadoAtualizacao,
     aoAtualizar: () -> Unit,
     aoReconectar: () -> Unit,
+    aoAbrirSkin: (nivel1: String) -> Unit,
     aoDesconectar: () -> Unit,
 ) {
     LaunchedEffect(sessao) { vm.carregar(sessao) }
@@ -106,7 +107,7 @@ fun LojaTela(
             modifier = Modifier.fillMaxSize(),
         ) {
             when {
-                mostrada != null -> Conteudo(mostrada)
+                mostrada != null -> Conteudo(mostrada, aoAbrirSkin)
                 estado is EstadoLoja.LoginExpirou -> Aviso(
                     titulo = "Seu login expirou",
                     texto = "A Riot pediu para você entrar de novo.",
@@ -248,7 +249,7 @@ private fun ate(desde: Long, segundos: Long): String =
     SimpleDateFormat("dd/MM", Locale.US).format(Date(desde + segundos * 1_000))
 
 @Composable
-private fun Conteudo(p: EstadoLoja.Pronta) {
+private fun Conteudo(p: EstadoLoja.Pronta, aoAbrirSkin: (String) -> Unit) {
     val loja = p.loja
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -265,6 +266,7 @@ private fun Conteudo(p: EstadoLoja.Pronta) {
             CartaoItem(
                 imagem = p.skins[o.id]?.imagem,
                 nome = nomeSkin(p.skins[o.id]),
+                aoTocar = { aoAbrirSkin(o.id) },
             ) { Preco(precoVp(o.preco)) }
         }
 
@@ -275,6 +277,7 @@ private fun Conteudo(p: EstadoLoja.Pronta) {
                     imagem = p.skins[o.id]?.imagem,
                     nome = nomeSkin(p.skins[o.id]),
                     selo = "-${o.desconto}%",
+                    aoTocar = { aoAbrirSkin(o.id) },
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
@@ -370,10 +373,12 @@ private fun CartaoItem(
     nome: String,
     imagemVertical: String? = null,
     selo: String? = null,
+    aoTocar: (() -> Unit)? = null,
     preco: @Composable () -> Unit,
 ) {
     Surface(color = Cartao, shape = RoundedCornerShape(8.dp)) {
-        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        val toque = if (aoTocar != null) Modifier.clickable(onClick = aoTocar) else Modifier
+        Column(Modifier.fillMaxWidth().then(toque).padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Box(Modifier.fillMaxWidth().height(96.dp)) {
                 when {
                     imagemVertical != null -> Row(

@@ -39,6 +39,7 @@ import br.lojavava.riot.CookieExpirado
 import br.lojavava.riot.RiotCliente
 import br.lojavava.ui.ConviteTela
 import br.lojavava.ui.LoginTela
+import br.lojavava.ui.SkinTela
 import br.lojavava.ui.LojaTela
 import br.lojavava.ui.LojaViewModel
 import br.lojavava.ui.TemaLoja
@@ -57,6 +58,9 @@ sealed interface Tela {
     data class Login(val erro: String? = null) : Tela
     data object Carregando : Tela
     data class Loja(val nome: String) : Tela
+
+    /** Detalhe de uma skin; [anterior] é para onde o "voltar" leva. */
+    data class Skin(val nivel1: String, val anterior: Tela) : Tela
 }
 
 /**
@@ -112,6 +116,17 @@ class Fluxo(app: Application) : AndroidViewModel(app) {
         guardado.limpar()
         codigo = null
         tela = Tela.Convite()
+    }
+
+    /** Abre a tela da skin ([nivel1] = uuid do nível 1); qualquer aba pode chamar. */
+    fun aoAbrirSkin(nivel1: String) {
+        val atual = tela
+        tela = Tela.Skin(nivel1.lowercase(), if (atual is Tela.Skin) atual.anterior else atual)
+    }
+
+    /** Sai da tela da skin para a tela de onde veio. */
+    fun fecharSkin() {
+        (tela as? Tela.Skin)?.let { tela = it.anterior }
     }
 
     fun voltar() {
@@ -237,10 +252,22 @@ fun App(fluxo: Fluxo) {
             val loja: LojaViewModel = viewModel {
                 LojaViewModel(fluxo.riot, fluxo.catalogo, fluxo.painel, fluxo.guardado, fluxo::contaRemovida)
             }
-            LojaTela(t.nome, loja, fluxo.sessaoLoja, fluxo.estadoAtualizacao, fluxo::atualizar, fluxo::reconectar) {
+            LojaTela(
+                t.nome,
+                loja,
+                fluxo.sessaoLoja,
+                fluxo.estadoAtualizacao,
+                fluxo::atualizar,
+                fluxo::reconectar,
+                fluxo::aoAbrirSkin,
+            ) {
                 loja.parar()
                 fluxo.desconectar()
             }
+        }
+        is Tela.Skin -> {
+            BackHandler { fluxo.fecharSkin() }
+            SkinTela(t.nivel1, fluxo.catalogo, fluxo::fecharSkin)
         }
     }
 }
