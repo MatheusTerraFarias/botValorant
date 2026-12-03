@@ -151,11 +151,19 @@ describe("historico", () => {
 
 describe("grupo", () => {
   const chave = "k".repeat(43);
-  const membros = [{ id: "c1", nome: "Ana" }];
-  it("chave válida devolve os membros", async () => {
+  const membros = [{ id: "c1", nome: "Ana" }, { id: "c2", nome: "Bia" }];
+  it("chave válida devolve os membros, marcando quem pede", async () => {
     m.contaPorChave.mockResolvedValue({ id: "c1", nome: "Ana", status: "ok", ativo: true });
     m.grupoDoBot.mockResolvedValue(membros);
-    expect(await grupo({ chave })).toEqual({ status: 200, corpo: { membros } });
+    expect(await grupo({ chave })).toEqual({
+      status: 200,
+      corpo: {
+        membros: [
+          { id: "c1", nome: "Ana", voce: true },
+          { id: "c2", nome: "Bia", voce: false },
+        ],
+      },
+    });
     expect(m.contaPorChave).toHaveBeenCalledWith(hashChave(chave));
   });
   it("chave desconhecida dá 404", async () => {

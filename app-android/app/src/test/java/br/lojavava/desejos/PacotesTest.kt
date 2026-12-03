@@ -89,6 +89,22 @@ class PacotesTest {
     }
 
     @Test
+    fun `linha Champions fica fora dos pacotes e da busca`() {
+        val d = detalhes + listOf(
+            skin("ch-23", "Vandal Champions 2023", "t-ch23"),
+            skin("ch-21", "Faca Champions 2021", "t-ch21", arma = "Faca"),
+        ).associateBy { it.nivel1 }
+        val t = temas + mapOf("t-ch23" to "Champions 2023", "t-ch21" to "  champions 2021 ")
+        val p = agruparPacotes(d, t, bundles)
+        assertFalse(p.any { it.nome.contains("Champions", ignoreCase = true) })
+        assertFalse(p.flatMap { it.skins }.any { it.nivel1.startsWith("ch-") })
+        assertTrue(filtrarPacotes(p, "champions").isEmpty())
+        assertTrue(ehChampions(" CHAMPIONS 2025"))
+        assertFalse(ehChampions("Pós-Champions"))
+        assertFalse(ehChampions(null))
+    }
+
+    @Test
     fun `tema sem bundle vira grupo proprio com imagem da skin`() {
         val sem = agruparPacotes(detalhes, temas, bundles).first { it.nome == "Tema Sem Bundle" }
         assertEquals(listOf("x-sem"), sem.skins.map { it.nivel1 })

@@ -16,6 +16,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -48,8 +52,9 @@ import kotlinx.coroutines.CancellationException
 private data class Miniatura(val id: String, val preco: String)
 
 /**
- * Aba "Histórico": as skins que mais apareceram e as lojas dos últimos dias
- * (guardadas pelo bot). Tocar numa skin abre a tela dela.
+ * "Histórico da loja" (aberto pelo cartão do Perfil): as skins que mais apareceram e as
+ * lojas dos últimos dias (guardadas pelo bot). Tocar numa skin abre a tela dela;
+ * [aoVoltar] mostra a seta de voltar.
  */
 @Composable
 fun HistoricoTela(
@@ -57,6 +62,7 @@ fun HistoricoTela(
     catalogo: FonteCatalogo,
     aoAbrirSkin: (String) -> Unit,
     aoTentarDeNovo: () -> Unit,
+    aoVoltar: (() -> Unit)? = null,
 ) {
     // O catálogo só dá nome e imagem; se falhar, as miniaturas ficam sem imagem.
     val skins by produceState<Map<String, SkinDetalhe>>(emptyMap()) {
@@ -70,13 +76,22 @@ fun HistoricoTela(
     }
 
     Column(Modifier.fillMaxSize().background(Fundo)) {
-        Text(
-            "Histórico",
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            color = Texto,
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(start = if (aoVoltar != null) 0.dp else 16.dp, end = 16.dp, top = if (aoVoltar != null) 8.dp else 16.dp, bottom = 8.dp),
+        ) {
+            if (aoVoltar != null) {
+                IconButton(onClick = aoVoltar) {
+                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Voltar", tint = Texto)
+                }
+            }
+            Text(
+                "Histórico da loja",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = Texto,
+            )
+        }
         when (estado) {
             EstadoHistorico.Carregando ->
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }

@@ -2,7 +2,12 @@ package br.lojavava.painel
 
 import br.lojavava.BuildConfig
 import br.lojavava.dados.FonteEstado
+import br.lojavava.dados.FonteGrupo
 import br.lojavava.dados.FonteHistorico
+import br.lojavava.galera.Membro
+import br.lojavava.galera.PartidaMembro
+import br.lojavava.galera.parseGrupo
+import br.lojavava.galera.parsePartidasMembro
 import br.lojavava.historico.DiaHistorico
 import br.lojavava.historico.parseHistorico
 import kotlinx.coroutines.CancellationException
@@ -40,7 +45,7 @@ class ContaNaoEncontrada : Exception("Conta não encontrada")
 class PainelCliente(
     private val http: OkHttpClient,
     private val base: String = BuildConfig.PAINEL_URL,
-) : FonteEstado, FonteHistorico {
+) : FonteEstado, FonteHistorico, FonteGrupo {
     /**
      * Login livre: o painel valida o ssid na Riot e acha (ou cria) a conta pelo puuid.
      * Devolve (nome, chave). Lança [LoginInvalido] no 403; outras falhas viram IOException.
@@ -78,6 +83,29 @@ class PainelCliente(
     } catch (e: CancellationException) {
         throw e
     } catch (e: ContaNaoEncontrada) {
+        throw e
+    } catch (_: Exception) {
+        null
+    }
+
+    /** Ranking da galera; null em qualquer falha, 404 lança [ContaNaoEncontrada]. */
+    override suspend fun grupo(chave: String): List<Membro>? = try {
+        parseGrupo(postar("grupo", "chave" to chave))
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: ContaNaoEncontrada) {
+        throw e
+    } catch (_: Exception) {
+        null
+    }
+
+    /**
+     * Últimas partidas de um membro; null em qualquer falha. Aqui o 404 também vira null:
+     * o painel usa o mesmo 404 para "membro não está mais ativo", e isso não pode deslogar ninguém.
+     */
+    override suspend fun partidasMembro(chave: String, conta: String): List<PartidaMembro>? = try {
+        parsePartidasMembro(postar("partidas-membro", "chave" to chave, "conta" to conta))
+    } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
         null

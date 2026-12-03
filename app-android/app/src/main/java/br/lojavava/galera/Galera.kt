@@ -1,0 +1,253 @@
+package br.lojavava.galera
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import br.lojavava.dados.FonteGrupo
+import br.lojavava.painel.ContaNaoEncontrada
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import java.util.Locale
+
+const val MSG_ERRO_GALERA = "Não deu para carregar a galera"
+
+/**
+ * Uma conta do bot em `/api/app/grupo` (agregados dos últimos 30 dias). Uuids em minúsculas;
+ * [mapaTop] é o `mapId` (caminho do mapa, minúsculo); [voce] marca a conta de quem pede.
+ */
+data class Membro(
+    val id: String,
+    val nome: String,
+    val nick: String?,
+    val card: String?,
+    val tier: Int?,
+    val rr: Int?,
+    val rrSemana: Int,
+    val partidasSemana: Int,
+    val kd: Double?,
+    val hs: Int?,
+    val vitorias: Int?,
+    val agenteTop: String?,
+    val mapaTop: String?,
+    val lojaHoje: List<String>,
+    val loginExpirou: Boolean,
+    val voce: Boolean,
+)
+
+/** Partida resumida de um membro (`/api/app/partidas-membro`). */
+data class PartidaMembro(
+    val matchId: String,
+    val inicio: String?,
+    val fila: String?,
+    val mapa: String?,
+    val agente: String?,
+    val venceu: Boolean?,
+    val k: Int?,
+    val d: Int?,
+    val a: Int?,
+    val score: Int?,
+    val rounds: Int?,
+    val hsCabeca: Int?,
+    val hsTotal: Int?,
+    val rr: Int?,
+)
+
+private fun JsonObject.texto(chave: String): String = getValue(chave).jsonPrimitive.content
+private fun JsonObject.opcional(chave: String): JsonPrimitive? = (this[chave] as? JsonPrimitive)?.takeUnless { it is JsonNull }
+private fun JsonObject.textoOuNull(chave: String): String? = opcional(chave)?.content?.takeIf { it.isNotBlank() }
+private fun JsonObject.inteiroOuNull(chave: String): Int? = opcional(chave)?.int
+private fun JsonObject.idOuNull(chave: String): String? = textoOuNull(chave)?.lowercase()
+
+/** Lê `/api/app/grupo` (já ordenado por elo pelo painel). Lança se vier fora do formato. */
+fun parseGrupo(json: JsonObject): List<Membro> =
+    json.getValue("membros").jsonArray.map { e ->
+        val o = e.jsonObject
+        Membro(
+            id = o.texto("id"),
+            nome = o.texto("nome"),
+            nick = o.textoOuNull("nick"),
+            card = o.idOuNull("card"),
+            tier = o.inteiroOuNull("tier"),
+            rr = o.inteiroOuNull("rr"),
+            rrSemana = o.inteiroOuNull("rrSemana") ?: 0,
+            partidasSemana = o.inteiroOuNull("partidasSemana") ?: 0,
+            kd = o.opcional("kd")?.double,
+            hs = o.inteiroOuNull("hs"),
+            vitorias = o.inteiroOuNull("vitorias"),
+            agenteTop = o.idOuNull("agenteTop"),
+            mapaTop = o.idOuNull("mapaTop"),
+            lojaHoje = o["lojaHoje"]?.takeUnless { it is JsonNull }?.jsonArray?.map { it.jsonPrimitive.content.lowercase() }.orEmpty(),
+            loginExpirou = o.opcional("loginExpirou")?.boolean ?: false,
+            voce = o.opcional("voce")?.boolean ?: false,
+        )
+    }
+
+/** Lê `/api/app/partidas-membro` (mais novas primeiro). Lança se vier fora do formato. */
+fun parsePartidasMembro(json: JsonObject): List<PartidaMembro> =
+    json.getValue("partidas").jsonArray.map { e ->
+        val o = e.jsonObject
+        PartidaMembro(
+            matchId = o.texto("match_id"),
+            inicio = o.textoOuNull("inicio"),
+            fila = o.textoOuNull("fila"),
+            mapa = o.idOuNull("mapa"),
+            agente = o.idOuNull("agente"),
+            venceu = o.opcional("venceu")?.booleanOrNull,
+            k = o.inteiroOuNull("k"),
+            d = o.inteiroOuNull("d"),
+            a = o.inteiroOuNull("a"),
+            score = o.inteiroOuNull("score"),
+            rounds = o.inteiroOuNull("rounds"),
+            hsCabeca = o.inteiroOuNull("hs_cabeca"),
+            hsTotal = o.inteiroOuNull("hs_total"),
+            rr = o.inteiroOuNull("rr"),
+        )
+    }
+
+/** Nick do jogo; sem nick, o nome da conta no bot. */
+fun nomeMembro(m: Membro): String = m.nick?.takeIf { it.isNotBlank() } ?: m.nome
+
+/** A sua entrada na lista (marcada pelo painel); null se não estiver. */
+fun eu(membros: List<Membro>): Membro? = membros.firstOrNull { it.voce }
+
+/** "+38 RR na semana" / "−12 RR na semana" / "0 RR na semana". */
+fun textoRrSemana(rr: Int): String = when {
+    rr > 0 -> "+$rr RR na semana"
+    rr < 0 -> "−${-rr} RR na semana"
+    else -> "0 RR na semana"
+}
+
+/** K/D com duas casas e vírgula ("1,25"); sem dado → "—". */
+fun textoKd(kd: Double?): String = kd?.let { String.format(Locale.US, "%.2f", it).replace('.', ',') } ?: "—"
+
+/** "27%"; sem dado → "—". */
+fun textoPct(n: Int?): String = n?.let { "$it%" } ?: "—"
+
+/** Tiers 0–2 são "sem classificação". */
+private const val PRIMEIRO_TIER = 3
+
+private fun temElo(tier: Int?): Boolean = tier != null && tier >= PRIMEIRO_TIER
+
+/** "Ouro 2 · 55 RR"; sem tier (ou sem classificação) → "Sem elo". */
+fun textoElo(tier: Int?, rr: Int?, nomeTier: (Int) -> String): String =
+    if (!temElo(tier)) "Sem elo" else "${nomeTier(tier!!)} · ${rr ?: 0} RR"
+
+/** Quem leva a linha da comparação; [Nenhum] = não dá para comparar (sem dado ou não é número). */
+enum class Vencedor { Eu, Ele, Empate, Nenhum }
+
+data class LinhaComparacao(val rotulo: String, val eu: String, val ele: String, val vencedor: Vencedor)
+
+/** Nomes do catálogo para a comparação ([agente]/[mapa] → null se não achar). */
+class NomesComparacao(
+    val tier: (Int) -> String,
+    val agente: (String) -> String?,
+    val mapa: (String) -> String?,
+)
+
+private fun <T : Comparable<T>> quemGanha(eu: T?, ele: T?): Vencedor = when {
+    eu == null || ele == null -> Vencedor.Nenhum
+    eu > ele -> Vencedor.Eu
+    eu < ele -> Vencedor.Ele
+    else -> Vencedor.Empate
+}
+
+/** Valor do elo para comparar: tier e depois RR; sem elo → null. */
+private fun valorElo(m: Membro): Int? = if (temElo(m.tier)) m.tier!! * 1000 + (m.rr ?: 0) else null
+
+/**
+ * "Comparar comigo": elo, K/D, HS%, vitórias %, partidas na semana (maior ganha) e
+ * agente/mapa favorito (só informativo). No elo, quem tem elo ganha de quem não tem;
+ * nos números, linha sem dado de um dos lados não tem vencedor.
+ */
+fun comparar(eu: Membro, ele: Membro, nomes: NomesComparacao): List<LinhaComparacao> {
+    val elo = valorElo(eu) to valorElo(ele)
+    val vencedorElo = when {
+        elo.first == null && elo.second == null -> Vencedor.Nenhum
+        elo.first == null -> Vencedor.Ele
+        elo.second == null -> Vencedor.Eu
+        else -> quemGanha(elo.first, elo.second)
+    }
+    val agente = { m: Membro -> m.agenteTop?.let(nomes.agente) ?: "—" }
+    val mapa = { m: Membro -> m.mapaTop?.let(nomes.mapa) ?: "—" }
+    return listOf(
+        LinhaComparacao("Elo", textoElo(eu.tier, eu.rr, nomes.tier), textoElo(ele.tier, ele.rr, nomes.tier), vencedorElo),
+        LinhaComparacao("K/D", textoKd(eu.kd), textoKd(ele.kd), quemGanha(eu.kd, ele.kd)),
+        LinhaComparacao("HS%", textoPct(eu.hs), textoPct(ele.hs), quemGanha(eu.hs, ele.hs)),
+        LinhaComparacao("Vitórias", textoPct(eu.vitorias), textoPct(ele.vitorias), quemGanha(eu.vitorias, ele.vitorias)),
+        LinhaComparacao(
+            "Partidas na semana",
+            eu.partidasSemana.toString(),
+            ele.partidasSemana.toString(),
+            quemGanha(eu.partidasSemana, ele.partidasSemana),
+        ),
+        LinhaComparacao("Agente favorito", agente(eu), agente(ele), Vencedor.Nenhum),
+        LinhaComparacao("Mapa favorito", mapa(eu), mapa(ele), Vencedor.Nenhum),
+    )
+}
+
+sealed interface EstadoGalera {
+    data object Carregando : EstadoGalera
+    data class Pronto(val membros: List<Membro>) : EstadoGalera
+    data object Erro : EstadoGalera
+}
+
+/**
+ * Lê o ranking do painel uma vez por login, quando a aba Galera abre. Falha fica só
+ * nesta aba (com "Tentar de novo"); 404 da chave chama [aoContaRemovida].
+ */
+class GaleraViewModel(
+    private val fonte: FonteGrupo,
+    private val lerChave: () -> String?,
+    private val aoContaRemovida: () -> Unit,
+) : ViewModel() {
+    private val _estado = MutableStateFlow<EstadoGalera>(EstadoGalera.Carregando)
+    val estado: StateFlow<EstadoGalera> = _estado.asStateFlow()
+
+    private var sessaoCarregada: Int? = null
+    private var trabalho: Job? = null
+
+    fun carregar(sessao: Int) {
+        if (sessao == sessaoCarregada) return
+        sessaoCarregada = sessao
+        recarregar()
+    }
+
+    /** Cancela e esquece o que foi lido (ex.: ao desconectar ou conta removida). */
+    fun parar() {
+        trabalho?.cancel()
+        trabalho = null
+        sessaoCarregada = null
+        _estado.value = EstadoGalera.Carregando
+    }
+
+    fun recarregar() {
+        trabalho?.cancel()
+        _estado.value = EstadoGalera.Carregando
+        trabalho = viewModelScope.launch {
+            val chave = lerChave()
+            _estado.value = if (chave == null) EstadoGalera.Erro else try {
+                fonte.grupo(chave)?.let { EstadoGalera.Pronto(it) } ?: EstadoGalera.Erro
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: ContaNaoEncontrada) {
+                aoContaRemovida()
+                EstadoGalera.Erro
+            } catch (_: Exception) {
+                EstadoGalera.Erro
+            }
+        }
+    }
+}

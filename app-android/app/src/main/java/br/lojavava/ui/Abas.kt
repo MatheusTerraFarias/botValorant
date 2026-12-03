@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.GridView
-import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.outlined.Storefront
@@ -27,7 +27,7 @@ enum class Aba(val rotulo: String, val icone: ImageVector) {
     Loja("Loja", Icons.Outlined.Storefront),
     Desejos("Desejos", Icons.Outlined.StarBorder),
     Colecao("Coleção", Icons.Outlined.GridView),
-    Historico("Histórico", Icons.Outlined.History),
+    Galera("Galera", Icons.Outlined.Groups),
     Perfil("Perfil", Icons.Outlined.Person),
 }
 

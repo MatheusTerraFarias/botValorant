@@ -20,6 +20,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -56,6 +60,7 @@ import coil.compose.AsyncImage
  * cada uma com HS% e, nas competitivas, o RR; no topo delas, o HS médio ponderado pelos tiros.
  * Cada parte carrega e falha sozinha. [carteiraDaLoja] tem prioridade sobre a lida aqui.
  * Tocar numa partida abre o placar ([PartidaTela]); voltar mantém a rolagem.
+ * O cartão "Histórico da loja" abre [historico] (recebe o "voltar") como subtela.
  */
 @Composable
 fun PerfilTela(
@@ -68,14 +73,21 @@ fun PerfilTela(
     cardUrl: String? = null,
     /** Seu nick do jogo, para a sua linha no placar (a Riot não manda os nicks). */
     meuNick: String? = null,
+    historico: (@Composable (aoVoltar: () -> Unit) -> Unit)? = null,
 ) {
     var partidaAberta by rememberSaveable { mutableStateOf<String?>(null) }
+    var historicoAberto by rememberSaveable { mutableStateOf(false) }
     // Fica aqui (sempre na composição, salvável): a rolagem volta igual do placar.
     val estadoLista = rememberLazyListState()
     val aberta = partidaAberta?.let { id -> (estado.partidas as? EstadoPartidas.Prontas)?.detalhes?.get(id) }
     if (aberta != null) {
         BackHandler { partidaAberta = null }
         PartidaTela(aberta, aoVoltar = { partidaAberta = null }, meuNick = meuNick)
+        return
+    }
+    if (historico != null && historicoAberto) {
+        BackHandler { historicoAberto = false }
+        historico { historicoAberto = false }
         return
     }
     LazyColumn(
@@ -93,6 +105,9 @@ fun PerfilTela(
             CartaoSaldo(carteiraDaLoja ?: estado.carteira, carteiraDaLoja == null && estado.carteiraFalhou)
         }
         item(key = "elo") { CartaoElo(estado.elo, estado.tiers, aoReconectar) }
+        if (historico != null) {
+            item(key = "historico") { CartaoHistorico { historicoAberto = true } }
+        }
         item(key = "titulo-partidas") {
             val hs = (estado.partidas as? EstadoPartidas.Prontas)?.let { hsMedio(it.detalhes.values.toList()) }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
@@ -152,6 +167,24 @@ private fun Moeda(nome: String, valor: String, modifier: Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(valor, color = Texto, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1)
         Text(nome, color = TextoFraco, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun CartaoHistorico(aoTocar: () -> Unit) {
+    Surface(color = Cartao, shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().clickable(onClick = aoTocar).padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(Icons.Outlined.History, contentDescription = null, tint = Destaque)
+            Column(Modifier.weight(1f)) {
+                Text("Histórico da loja", color = Texto, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text("Suas lojas dos últimos dias, guardadas pelo bot", color = TextoFraco, fontSize = 12.sp)
+            }
+            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = TextoFraco)
+        }
     }
 }
 

@@ -1,0 +1,250 @@
+package br.lojavava.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import br.lojavava.dados.FonteCards
+import br.lojavava.dados.FonteCatalogo
+import br.lojavava.dados.FonteCatalogoPerfil
+import br.lojavava.galera.EstadoGalera
+import br.lojavava.galera.MSG_ERRO_GALERA
+import br.lojavava.galera.Membro
+import br.lojavava.galera.eu
+import br.lojavava.galera.nomeMembro
+import br.lojavava.galera.textoElo
+import br.lojavava.galera.textoRrSemana
+import br.lojavava.loja.SkinDetalhe
+import br.lojavava.perfil.AgenteInfo
+import br.lojavava.perfil.MapaInfo
+import br.lojavava.perfil.Tier
+import coil.compose.AsyncImage
+import kotlinx.coroutines.CancellationException
+
+/** Nomes e imagens do catálogo usados pela Galera; cada parte que falhar fica vazia. */
+internal data class CatalogoGalera(
+    val cards: Map<String, String> = emptyMap(),
+    val tiers: Map<Int, Tier> = emptyMap(),
+    val agentes: Map<String, AgenteInfo> = emptyMap(),
+    val mapas: Map<String, MapaInfo> = emptyMap(),
+    val skins: Map<String, SkinDetalhe> = emptyMap(),
+) {
+    fun nomeTier(n: Int): String = tiers[n]?.nome?.takeIf { it.isNotBlank() } ?: "Tier $n"
+    fun elo(m: Membro): String = textoElo(m.tier, m.rr, ::nomeTier)
+    fun iconeTier(m: Membro): String? = m.tier?.let { tiers[it]?.icone }
+    fun card(m: Membro): String? = m.card?.let { cards[it] }
+}
+
+private suspend fun <T> ouVazio(vazio: T, bloco: suspend () -> T): T = try {
+    bloco()
+} catch (e: CancellationException) {
+    throw e
+} catch (_: Exception) {
+    vazio
+}
+
+/**
+ * Aba "Galera": ranking por elo de todas as contas do bot. Tocar num membro abre o
+ * perfil dele ([MembroTela]) e de lá o "Comparar comigo" ([CompararTela]); voltar
+ * mantém a rolagem. Falha na leitura mostra o erro com "Tentar de novo".
+ */
+@Composable
+fun GaleraTela(
+    estado: EstadoGalera,
+    catalogo: FonteCatalogo,
+    fonteCards: FonteCards,
+    fontePerfil: FonteCatalogoPerfil,
+    aoAbrirSkin: (String) -> Unit,
+    aoTentarDeNovo: () -> Unit,
+) {
+    val cat by produceState(CatalogoGalera()) {
+        value = CatalogoGalera(
+            cards = ouVazio(emptyMap()) { fonteCards.cards() },
+            tiers = ouVazio(emptyMap()) { fontePerfil.tiers() },
+            agentes = ouVazio(emptyMap()) { fontePerfil.agentes() },
+            mapas = ouVazio(emptyMap()) { fontePerfil.mapas() },
+            skins = ouVazio(emptyMap()) { catalogo.detalhes() },
+        )
+    }
+    var aberto by rememberSaveable { mutableStateOf<String?>(null) }
+    var comparando by rememberSaveable { mutableStateOf(false) }
+    // Fica aqui (sempre na composição, salvável): a rolagem volta igual do membro.
+    val estadoLista = rememberLazyListState()
+
+    val membros = (estado as? EstadoGalera.Pronto)?.membros.orEmpty()
+    val membro = aberto?.let { id -> membros.firstOrNull { it.id == id } }
+    val voce = eu(membros)
+    if (membro != null && comparando && voce != null) {
+        BackHandler { comparando = false }
+        CompararTela(voce, membro, cat, aoVoltar = { comparando = false })
+        return
+    }
+    if (membro != null) {
+        BackHandler { aberto = null }
+        MembroTela(
+            membro,
+            cat,
+            podeComparar = voce != null && !membro.voce,
+            aoAbrirSkin = aoAbrirSkin,
+            aoComparar = { comparando = true },
+            aoVoltar = { aberto = null },
+        )
+        return
+    }
+
+    Column(Modifier.fillMaxSize().background(Fundo)) {
+        Text(
+            "Galera",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = Texto,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
+        )
+        when (estado) {
+            EstadoGalera.Carregando ->
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            EstadoGalera.Erro -> Column(
+                Modifier.fillMaxSize().padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(MSG_ERRO_GALERA, color = TextoFraco, textAlign = TextAlign.Center)
+                Button(onClick = aoTentarDeNovo) { Text("Tentar de novo") }
+            }
+            is EstadoGalera.Pronto -> if (membros.isEmpty()) {
+                Text(
+                    "Ninguém no ranking ainda",
+                    color = TextoFraco,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(24.dp),
+                )
+            } else {
+                LazyColumn(
+                    Modifier.fillMaxSize(),
+                    state = estadoLista,
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    itemsIndexed(membros, key = { _, m -> "membro-${m.id}" }) { i, m ->
+                        LinhaMembro(i + 1, m, cat) {
+                            comparando = false
+                            aberto = m.id
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LinhaMembro(posicao: Int, m: Membro, cat: CatalogoGalera, aoTocar: () -> Unit) {
+    Surface(color = Cartao, shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().clickable(onClick = aoTocar).padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                "$posicao",
+                color = TextoFraco,
+                fontWeight = FontWeight.Bold,
+                fontSize = 14.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.width(20.dp),
+            )
+            ArteCard(cat.card(m), 44.dp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    nomeMembro(m) + if (m.voce) " (você)" else "",
+                    color = Texto,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                LinhaElo(m, cat, tamanhoIcone = 18.dp, fonte = 13)
+            }
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(textoRrSemana(m.rrSemana), color = corRrSemana(m.rrSemana), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                if (m.loginExpirou) SeloLoginExpirou()
+            }
+        }
+    }
+}
+
+/** Ícone do tier + "Ouro 2 · 55 RR" (ou "Sem elo"). */
+@Composable
+internal fun LinhaElo(m: Membro, cat: CatalogoGalera, tamanhoIcone: Dp, fonte: Int) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        cat.iconeTier(m)?.let {
+            AsyncImage(model = it, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.size(tamanhoIcone))
+        }
+        Text(cat.elo(m), color = Texto, fontSize = fonte.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+internal fun corRrSemana(rr: Int): Color = when {
+    rr > 0 -> Destaque
+    rr < 0 -> Perigo
+    else -> TextoFraco
+}
+
+/** Selo cinza da conta do bot com login vencido (o bot não consegue atualizar os dados dela). */
+@Composable
+internal fun SeloLoginExpirou() {
+    Text(
+        "login expirou",
+        color = TextoFraco,
+        fontSize = 11.sp,
+        modifier = Modifier
+            .background(CartaoAlto, RoundedCornerShape(50))
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+    )
+}
+
+/** Arte do card do jogador (quadrada); sem arte, um quadrado vazio do mesmo tamanho. */
+@Composable
+internal fun ArteCard(url: String?, tamanho: Dp) {
+    val forma = RoundedCornerShape(8.dp)
+    Box(Modifier.size(tamanho).clip(forma).background(CartaoAlto)) {
+        if (url != null) {
+            AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        }
+    }
+}

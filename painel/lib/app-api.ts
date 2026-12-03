@@ -146,7 +146,8 @@ export async function grupo(entrada: unknown): Promise<Resposta> {
   try {
     const conta = await contaPorChave(hashChave(chave));
     if (!conta) return NAO_ENCONTRADA;
-    return { status: 200, corpo: { membros: await grupoDoBot() } };
+    const membros = (await grupoDoBot()).map((m) => ({ ...m, voce: m.id === conta.id }));
+    return { status: 200, corpo: { membros } };
   } catch (e) {
     return falha(e);
   }

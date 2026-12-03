@@ -33,7 +33,8 @@ private fun ehPadrao(skin: SkinDetalhe, nomeTema: String?): Boolean {
  * no cartão. Se houver bundle de mesmo nome em [bundles] (sem diferenciar maiúsculas,
  * ignorando espaços nas pontas), usa a imagem dele; senão, a da 1ª skin.
  * Linhas em ordem de nome; só skin sem tema vai para [PACOTE_OUTRAS], no fim.
- * Skins padrão e de passe (algum nível em [passe], ver [ehDePasse]) ficam de fora;
+ * Skins padrão, de passe (algum nível em [passe], ver [ehDePasse]) e da linha Champions
+ * ([ehChampions]) ficam de fora;
  * pacote sem nenhuma skin não aparece.
  */
 fun agruparPacotes(
@@ -47,7 +48,7 @@ fun agruparPacotes(
     val outras = mutableListOf<SkinDetalhe>()
     for (skin in detalhes.values) {
         val nomeTema = temas[skin.tema.lowercase()]?.trim()
-        if (ehPadrao(skin, nomeTema) || ehDePasse(skin, passe)) continue
+        if (ehPadrao(skin, nomeTema) || ehDePasse(skin, passe) || ehChampions(nomeTema)) continue
         if (nomeTema.isNullOrEmpty()) {
             outras.add(skin)
             continue
@@ -87,3 +88,10 @@ fun todosMarcados(ids: Collection<String>, desejos: Set<String>): Boolean =
 /** Se algum nível da skin (o 1 ou [SkinDetalhe.outrosNiveis]) é prêmio de contrato ([passe], minúsculos). */
 fun ehDePasse(skin: SkinDetalhe, passe: Set<String>): Boolean =
     passe.isNotEmpty() && (skin.nivel1.lowercase() in passe || skin.outrosNiveis.any { it.lowercase() in passe })
+
+/**
+ * Linha Champions (tema começando com "Champions", sem diferenciar maiúsculas): foi vendida
+ * só durante o torneio e não volta à loja, então fica fora dos pacotes (como as de passe).
+ */
+fun ehChampions(nomeTema: String?): Boolean =
+    nomeTema?.trim()?.startsWith("champions", ignoreCase = true) == true

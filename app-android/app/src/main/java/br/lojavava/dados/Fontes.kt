@@ -98,6 +98,15 @@ interface FonteHistorico {
     suspend fun historico(chave: String): List<DiaHistorico>?
 }
 
+/** Ranking e partidas da galera do bot ([br.lojavava.painel.PainelCliente]). */
+interface FonteGrupo {
+    /** Membros ordenados por elo; null em falha. Lança [br.lojavava.painel.ContaNaoEncontrada] no 404. */
+    suspend fun grupo(chave: String): List<br.lojavava.galera.Membro>?
+
+    /** Últimas 20 partidas de [conta]; null em qualquer falha (404 incluso: pode ser só o membro inativo). */
+    suspend fun partidasMembro(chave: String, conta: String): List<br.lojavava.galera.PartidaMembro>?
+}
+
 /** O que fica guardado no aparelho ([br.lojavava.dados.Guardado]). */
 interface Cofre {
     var ssid: String?

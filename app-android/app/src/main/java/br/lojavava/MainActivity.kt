@@ -60,6 +60,8 @@ import br.lojavava.ui.ColecaoTela
 import br.lojavava.ui.DesejosTela
 import br.lojavava.ui.HistoricoTela
 import br.lojavava.historico.HistoricoViewModel
+import br.lojavava.galera.GaleraViewModel
+import br.lojavava.ui.GaleraTela
 import br.lojavava.ui.PerfilTela
 import br.lojavava.perfil.PerfilViewModel
 import br.lojavava.perfil.JogadorViewModel
@@ -356,6 +358,9 @@ fun App(fluxo: Fluxo) {
     val historico: HistoricoViewModel = viewModel {
         HistoricoViewModel(fluxo.painel, lerChave = { fluxo.guardado.chave }, aoContaRemovida = fluxo::contaRemovida)
     }
+    val galera: GaleraViewModel = viewModel {
+        GaleraViewModel(fluxo.painel, lerChave = { fluxo.guardado.chave }, aoContaRemovida = fluxo::contaRemovida)
+    }
     val perfil: PerfilViewModel = viewModel {
         PerfilViewModel(
             fluxo.riot,
@@ -378,12 +383,13 @@ fun App(fluxo: Fluxo) {
     }
     // Estado de cada aba (busca, rolagem) sobrevive à ida para a tela da skin e à troca de aba.
     val abasSalvas = rememberSaveableStateHolder()
-    DisposableEffect(fluxo, loja, colecao, perfil, historico, jogador, abasSalvas) {
+    DisposableEffect(fluxo, loja, colecao, perfil, historico, galera, jogador, abasSalvas) {
         fluxo.pararAbas = {
             loja.parar()
             colecao.parar()
             perfil.parar()
             historico.parar()
+            galera.parar()
             jogador.parar()
             Aba.entries.forEach { abasSalvas.removeState(it.name) }
         }
@@ -456,11 +462,18 @@ fun App(fluxo: Fluxo) {
                             fluxo::reconectar,
                             { colecao.recarregar(); jogador.recarregar() },
                         )
-                        Aba.Historico -> {
+                        Aba.Galera -> {
                             // Uma vez por abertura do app (ou login novo), quando a aba é aberta.
-                            LaunchedEffect(fluxo.sessaoLoja) { historico.carregar(fluxo.sessaoLoja) }
-                            val estadoHistorico by historico.estado.collectAsState()
-                            HistoricoTela(estadoHistorico, fluxo.catalogo, fluxo::aoAbrirSkin, historico::recarregar)
+                            LaunchedEffect(fluxo.sessaoLoja) { galera.carregar(fluxo.sessaoLoja) }
+                            val estadoGalera by galera.estado.collectAsState()
+                            GaleraTela(
+                                estadoGalera,
+                                fluxo.catalogo,
+                                fluxo.catalogo,
+                                fluxo.catalogo,
+                                fluxo::aoAbrirSkin,
+                                galera::recarregar,
+                            )
                         }
                         Aba.Perfil -> {
                             // Só ao abrir a aba: são ~12 chamadas à Riot; uma vez por login.
@@ -474,6 +487,18 @@ fun App(fluxo: Fluxo) {
                                 nome = nomeTopo(estadoJogador.nick, t.nome, padrao = "Perfil"),
                                 cardUrl = estadoJogador.cardUrl,
                                 meuNick = estadoJogador.nick,
+                                historico = { aoVoltar ->
+                                    // Uma vez por abertura do app (ou login novo), quando o histórico é aberto.
+                                    LaunchedEffect(fluxo.sessaoLoja) { historico.carregar(fluxo.sessaoLoja) }
+                                    val estadoHistorico by historico.estado.collectAsState()
+                                    HistoricoTela(
+                                        estadoHistorico,
+                                        fluxo.catalogo,
+                                        fluxo::aoAbrirSkin,
+                                        historico::recarregar,
+                                        aoVoltar,
+                                    )
+                                },
                             )
                         }
                     }

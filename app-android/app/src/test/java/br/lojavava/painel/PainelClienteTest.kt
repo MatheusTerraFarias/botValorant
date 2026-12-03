@@ -215,4 +215,61 @@ class PainelClienteTest {
         } catch (_: java.io.IOException) {
         }
     }
+
+    @Test
+    fun grupoDevolveMembros() = runTest {
+        servidor.enqueue(
+            MockResponse().setBody(
+                """{"membros":[{"id":"c1","nome":"Ana","nick":"Ana#1","card":null,"tier":12,"rr":30,"rrSemana":-5,""" +
+                    """"partidasSemana":2,"kd":0.9,"hs":18,"vitorias":50,"agenteTop":null,"mapaTop":null,""" +
+                    """"lojaHoje":["a"],"loginExpirou":false,"voce":false}]}""",
+            ),
+        )
+        val m = cliente.grupo("CHAVE")!!.single()
+        assertEquals("c1", m.id)
+        assertEquals(-5, m.rrSemana)
+        assertEquals(listOf("a"), m.lojaHoje)
+        val pedido = servidor.takeRequest()
+        assertEquals("/api/app/grupo", pedido.path)
+        val corpo = Json.parseToJsonElement(pedido.body.readUtf8()).jsonObject
+        assertEquals(setOf("chave"), corpo.keys)
+    }
+
+    @Test
+    fun grupo404EhContaNaoEncontradaEFalhaEhNulo() = runTest {
+        servidor.enqueue(MockResponse().setResponseCode(404).setBody("""{"erro":"conta não encontrada"}"""))
+        try {
+            cliente.grupo("CHAVE")
+            fail("deveria lançar ContaNaoEncontrada")
+        } catch (_: ContaNaoEncontrada) {
+        }
+        servidor.enqueue(MockResponse().setResponseCode(500))
+        assertNull(cliente.grupo("CHAVE"))
+        servidor.enqueue(MockResponse().setBody("""{"membros":[{"id":"x"}]}"""))
+        assertNull(cliente.grupo("CHAVE"))
+    }
+
+    @Test
+    fun partidasMembroMandaContaEDevolvePartidas() = runTest {
+        servidor.enqueue(
+            MockResponse().setBody(
+                """{"partidas":[{"match_id":"m1","inicio":null,"fila":"competitive","mapa":null,"agente":null,""" +
+                    """"venceu":false,"k":3,"d":9,"a":1,"score":null,"rounds":13,"hs_cabeca":1,"hs_total":10,"rr":-20}]}""",
+            ),
+        )
+        val p = cliente.partidasMembro("CHAVE", "c2")!!.single()
+        assertEquals("m1", p.matchId)
+        assertEquals(-20, p.rr)
+        val pedido = servidor.takeRequest()
+        assertEquals("/api/app/partidas-membro", pedido.path)
+        val corpo = Json.parseToJsonElement(pedido.body.readUtf8()).jsonObject
+        assertEquals("c2", corpo["conta"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun partidasMembro404EhNuloSemDeslogar() = runTest {
+        // 404 aqui também quer dizer "membro não está mais ativo": não pode apagar a conta de quem pede.
+        servidor.enqueue(MockResponse().setResponseCode(404).setBody("""{"erro":"conta não encontrada"}"""))
+        assertNull(cliente.partidasMembro("CHAVE", "c2"))
+    }
 }
