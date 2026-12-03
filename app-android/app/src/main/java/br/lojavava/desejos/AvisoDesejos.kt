@@ -29,6 +29,7 @@ import br.lojavava.loja.Loja
 import br.lojavava.loja.parseLoja
 import br.lojavava.riot.RiotCliente
 import br.lojavava.widget.LojaWidget
+import br.lojavava.widget.ViradaWidget
 import br.lojavava.widget.guardarParaWidget
 import kotlinx.coroutines.CancellationException
 import okhttp3.OkHttpClient
@@ -37,6 +38,7 @@ import java.util.concurrent.TimeUnit
 
 private const val NOME_TRABALHO = "aviso_desejos"
 private const val CANAL = "desejos"
+private const val CANAL_MERCADO = "mercado_noturno"
 private const val NOME_GENERICO = "Uma skin da sua lista"
 
 fun textoAviso(nome: String): String = "⭐ $nome está na sua loja hoje!"
@@ -45,10 +47,30 @@ fun textoAviso(nome: String): String = "⭐ $nome está na sua loja hoje!"
 interface MemoriaAviso {
     /** [chaveDaLoja] da última loja avisada (0 = nenhuma). */
     var ultimaLojaAvisada: Long
+
+    /** [chaveDaLoja] (fim) do último mercado noturno avisado (0 = nenhum). */
+    var ultimoMercadoAvisado: Long
 }
 
 private class MemoriaSoNestaExecucao : MemoriaAviso {
     override var ultimaLojaAvisada: Long = 0L
+    override var ultimoMercadoAvisado: Long = 0L
+}
+
+/** O aviso do mercado noturno: [chave] identifica aquele mercado (hora em que acaba). */
+data class AvisoMercado(val chave: Long, val texto: String)
+
+/**
+ * Decide o aviso do mercado noturno: null se ele está fechado, se este mercado já foi
+ * avisado ([ultimaChave]) ou se não há oferta. Destaca a de maior desconto.
+ */
+fun avisoDoMercado(loja: Loja, agoraSegundos: Long, ultimaChave: Long, nomes: Map<String, String>): AvisoMercado? {
+    val ofertas = loja.mercado?.takeIf { it.isNotEmpty() && loja.mercadoSegundos > 0 } ?: return null
+    val chave = chaveDaLoja(agoraSegundos, loja.mercadoSegundos)
+    if (chave == ultimaChave) return null
+    val melhor = ofertas.maxByOrNull { it.desconto } ?: return null
+    val nome = nomes[melhor.id]?.takeIf { it.isNotBlank() } ?: "uma skin"
+    return AvisoMercado(chave, "🌙 Mercado noturno aberto — maior desconto: $nome (-${melhor.desconto}%)")
 }
 
 /**
@@ -73,9 +95,10 @@ suspend fun avisarDesejos(
     memoria: MemoriaAviso = MemoriaSoNestaExecucao(),
     agoraSegundos: () -> Long = { System.currentTimeMillis() / 1000 },
     aoLerLoja: (suspend (Loja) -> Unit)? = null,
+    notificarMercado: ((String) -> Unit)? = null,
     notificar: (String) -> Unit,
 ) {
-    if (desejos.isEmpty() && aoLerLoja == null) return
+    if (desejos.isEmpty() && aoLerLoja == null && notificarMercado == null) return
     val ssid = cofre.ssid ?: return
     val loja = try {
         val (json, renovado) = riot.buscarLoja(ssid)
@@ -96,19 +119,29 @@ suspend fun avisarDesejos(
             // Widget é extra: o aviso segue.
         }
     }
+    if (notificarMercado != null) {
+        val aviso = avisoDoMercado(loja, agoraSegundos(), memoria.ultimoMercadoAvisado, nomesOuVazio(nomes))
+        if (aviso != null) {
+            notificarMercado(aviso.texto)
+            memoria.ultimoMercadoAvisado = aviso.chave
+        }
+    }
+    if (desejos.isEmpty()) return
     val chave = chaveDaLoja(agoraSegundos(), loja.diariaSegundos)
     if (chave == memoria.ultimaLojaAvisada) return
     val achados = desejosNaLoja(desejos, loja)
     if (achados.isEmpty()) return
-    val mapa = try {
-        nomes()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Exception) {
-        emptyMap()
-    }
+    val mapa = nomesOuVazio(nomes)
     achados.forEach { id -> notificar(textoAviso(mapa[id]?.takeIf { it.isNotBlank() } ?: NOME_GENERICO)) }
     memoria.ultimaLojaAvisada = chave
+}
+
+private suspend fun nomesOuVazio(nomes: suspend () -> Map<String, String>): Map<String, String> = try {
+    nomes()
+} catch (e: CancellationException) {
+    throw e
+} catch (_: Exception) {
+    emptyMap()
 }
 
 /** Roda uma vez por dia (00:10 UTC) e se reagenda para o próximo dia ao terminar. */
@@ -120,7 +153,9 @@ class AvisoDesejos(contexto: Context, params: WorkerParameters) : CoroutineWorke
             val catalogo = Catalogo(http, ctx.cacheDir)
             val guardado = Guardado(ctx)
             val temWidget = try {
-                GlanceAppWidgetManager(ctx).getGlanceIds(LojaWidget::class.java).isNotEmpty()
+                val gerente = GlanceAppWidgetManager(ctx)
+                gerente.getGlanceIds(LojaWidget::class.java).isNotEmpty() ||
+                    gerente.getGlanceIds(ViradaWidget::class.java).isNotEmpty()
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -153,6 +188,7 @@ class AvisoDesejos(contexto: Context, params: WorkerParameters) : CoroutineWorke
                     }
                     skins + detalhes
                 },
+                notificarMercado = { mostrarAviso(ctx, it, CANAL_MERCADO, "Mercado noturno") },
                 notificar = { mostrarAviso(ctx, it) },
             )
         } catch (e: CancellationException) {
@@ -173,6 +209,9 @@ private class MemoriaPrefs(private val prefs: SharedPreferences) : MemoriaAviso 
     override var ultimaLojaAvisada: Long
         get() = prefs.getLong("loja_avisada", 0L)
         set(v) = prefs.edit().putLong("loja_avisada", v).apply()
+    override var ultimoMercadoAvisado: Long
+        get() = prefs.getLong("mercado_avisado", 0L)
+        set(v) = prefs.edit().putLong("mercado_avisado", v).apply()
 }
 
 /**
@@ -188,7 +227,7 @@ fun agendarAvisoDesejos(ctx: Context, depoisDeRodar: Boolean = false) {
     WorkManager.getInstance(ctx).enqueueUniqueWork(NOME_TRABALHO, politica, pedido)
 }
 
-private fun mostrarAviso(ctx: Context, texto: String) {
+private fun mostrarAviso(ctx: Context, texto: String, canal: String = CANAL, nomeCanal: String = "Lista de desejos") {
     if (Build.VERSION.SDK_INT >= 33 &&
         ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) !=
         PackageManager.PERMISSION_GRANTED
@@ -196,7 +235,7 @@ private fun mostrarAviso(ctx: Context, texto: String) {
     val gerente = NotificationManagerCompat.from(ctx)
     if (!gerente.areNotificationsEnabled()) return
     gerente.createNotificationChannel(
-        NotificationChannel(CANAL, "Lista de desejos", NotificationManager.IMPORTANCE_DEFAULT),
+        NotificationChannel(canal, nomeCanal, NotificationManager.IMPORTANCE_DEFAULT),
     )
     val abrir = PendingIntent.getActivity(
         ctx,
@@ -204,7 +243,7 @@ private fun mostrarAviso(ctx: Context, texto: String) {
         Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
-    val aviso = NotificationCompat.Builder(ctx, CANAL)
+    val aviso = NotificationCompat.Builder(ctx, canal)
         .setSmallIcon(android.R.drawable.star_on)
         .setColor(0xFF2EE6C5.toInt())
         .setContentTitle("HavenHub")

@@ -3,12 +3,14 @@ package br.lojavava.desejos
 import br.lojavava.dados.Cofre
 import br.lojavava.dados.FonteLoja
 import br.lojavava.loja.Loja
+import br.lojavava.loja.OfertaNoturna
 import br.lojavava.riot.CookieExpirado
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
@@ -26,7 +28,10 @@ private class LojaFalsa(val erro: Exception? = null, val renovado: String = "SSI
     }
 }
 
-private class MemoriaFalsa(override var ultimaLojaAvisada: Long = 0L) : MemoriaAviso
+private class MemoriaFalsa(
+    override var ultimaLojaAvisada: Long = 0L,
+    override var ultimoMercadoAvisado: Long = 0L,
+) : MemoriaAviso
 
 private class CofreFalso(override var ssid: String? = "SSID-VELHO") : Cofre {
     override val chave: String? = "CHAVE"
@@ -145,4 +150,51 @@ class AvisoDesejosTest {
         }
         assertEquals(1, avisos.size)
     }
+
+    private fun lojaComMercado(resta: Long = 5_000L, ofertas: List<OfertaNoturna>? = listOf(
+        OfertaNoturna("a", 800, 1000, 20),
+        OfertaNoturna("b", 400, 1000, 60),
+        OfertaNoturna("c", 700, 1000, 30),
+    )) = Loja(emptyList(), 1000L, ofertas, resta, null, 0L)
+
+    @Test
+    fun `texto do mercado destaca o maior desconto`() {
+        val a = avisoDoMercado(lojaComMercado(), 100_000L, 0L, mapOf("b" to "Vandal Teste"))
+        assertEquals("🌙 Mercado noturno aberto — maior desconto: Vandal Teste (-60%)", a!!.texto)
+        assertEquals(chaveDaLoja(100_000L, 5_000L), a.chave)
+    }
+
+    @Test
+    fun `mercado fechado ou ja avisado nao gera aviso`() {
+        assertNull(avisoDoMercado(lojaComMercado(ofertas = null), 100_000L, 0L, emptyMap()))
+        assertNull(avisoDoMercado(lojaComMercado(resta = 0L), 100_000L, 0L, emptyMap()))
+        val chave = chaveDaLoja(100_000L, 5_000L)
+        assertNull(avisoDoMercado(lojaComMercado(), 100_120L, chave, emptyMap()))
+        // Outro mercado (semanas depois) avisa de novo.
+        assertEquals(1, listOfNotNull(avisoDoMercado(lojaComMercado(), 100_000L + 14 * 86_400L, chave, emptyMap())).size)
+    }
+
+    @Test
+    fun `mercado aberto avisa uma vez so mesmo sem desejos`() = runTest {
+        val avisos = mutableListOf<String>()
+        val memoria = MemoriaFalsa()
+        val riot = object : FonteLoja {
+            override suspend fun buscarLoja(ssid: String): Pair<JsonObject, String> = mercadoJson() to ssid
+        }
+        repeat(2) {
+            avisarDesejos(
+                riot, CofreFalso(), emptySet(), { mapOf(idNaLoja to "Vandal Teste") },
+                memoria = memoria, agoraSegundos = { 100_000L + it * 120L },
+                notificarMercado = { avisos += it },
+            ) {}
+        }
+        assertEquals(listOf("🌙 Mercado noturno aberto — maior desconto: Vandal Teste (-40%)"), avisos)
+    }
+
+    private fun mercadoJson(): JsonObject = Json.parseToJsonElement(
+        """{"SkinsPanelLayout":{"SingleItemStoreOffers":[],"SingleItemOffersRemainingDurationInSeconds":1000},
+        "BonusStore":{"BonusStoreRemainingDurationInSeconds":5000,"BonusStoreOffers":[
+        {"DiscountPercent":40,"DiscountCosts":{"85ad13f7-3d1b-5128-9eb2-7cd8ee0b5741":600},
+        "Offer":{"Cost":{"85ad13f7-3d1b-5128-9eb2-7cd8ee0b5741":1000},"Rewards":[{"ItemID":"$idNaLoja"}]}}]}}""",
+    ).jsonObject
 }

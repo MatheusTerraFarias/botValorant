@@ -66,6 +66,7 @@ class LojaWidgetReceiver : GlanceAppWidgetReceiver() {
 suspend fun atualizarWidget(ctx: Context) {
     try {
         LojaWidget().updateAll(ctx)
+        ViradaWidget().updateAll(ctx)
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {

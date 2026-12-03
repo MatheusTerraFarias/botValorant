@@ -81,6 +81,7 @@ suspend fun esquecerWidget(ctx: Context) {
     val app = ctx.applicationContext
     withContext(Dispatchers.IO) { apagarUltimaLoja(app.filesDir) }
     atualizarWidget(app)
+    esquecerEloWidget(app)
 }
 
 /** As 4 ofertas diárias com nome e preço; [miniatura] devolve o arquivo da imagem do item. */

@@ -58,6 +58,8 @@ class PerfilViewModel(
     private val guardarSsid: (String) -> Unit,
     private val sessaoAtual: () -> SessaoRiot?,
     private val carteiraDaLoja: () -> Carteira?,
+    /** Chamado com o elo e a última variação de RR (widget). Falha aqui não afeta a tela. */
+    private val aoLerElo: (suspend (Elo, Map<Int, Tier>, Int?) -> Unit)? = null,
 ) : ViewModel() {
     private val _estado = MutableStateFlow(EstadoPerfil())
     val estado: StateFlow<EstadoPerfil> = _estado.asStateFlow()
@@ -70,6 +72,10 @@ class PerfilViewModel(
     private var reabriu = false
     private var falhaLogin: Exception? = null
 
+    private var eloLido: Elo? = null
+    private var rrLido = false
+    private var ultimoRr: Int? = null
+
     fun carregar(sessao: Int) {
         if (sessao == sessaoCarregada) return
         sessaoCarregada = sessao
@@ -80,6 +86,9 @@ class PerfilViewModel(
         trabalhos.forEach { it.cancel() }
         reabriu = false
         falhaLogin = null
+        eloLido = null
+        rrLido = false
+        ultimoRr = null
         _estado.value = EstadoPerfil()
         trabalhos = listOf(
             viewModelScope.launch { carregarElo() },
@@ -111,6 +120,8 @@ class PerfilViewModel(
             EstadoElo.Erro
         }
         _estado.update { it.copy(elo = elo) }
+        eloLido = (elo as? EstadoElo.Pronto)?.elo
+        publicarWidget()
     }
 
     private suspend fun carregarPartidas() {
@@ -125,9 +136,13 @@ class PerfilViewModel(
             throw e
         } catch (_: CookieExpirado) {
             _estado.update { it.copy(partidas = EstadoPartidas.LoginExpirou) }
+            rrLido = true
+            publicarWidget()
             return
         } catch (_: Exception) {
             _estado.update { it.copy(partidas = EstadoPartidas.Erro) }
+            rrLido = true
+            publicarWidget()
             return
         }
         _estado.update { it.copy(partidas = EstadoPartidas.Prontas(ids, emptyMap())) }
@@ -141,6 +156,9 @@ class PerfilViewModel(
                 },
             )
         }
+        ultimoRr = rr.values.firstOrNull() // a API devolve a mais recente primeiro
+        rrLido = true
+        publicarWidget()
         // Uma de cada vez (os detalhes são grandes); cada uma aparece assim que chega.
         for (id in ids) {
             val partida = semFalha(null) {
@@ -150,6 +168,20 @@ class PerfilViewModel(
                 val p = e.partidas as? EstadoPartidas.Prontas ?: return@update e
                 e.copy(partidas = p.copy(detalhes = p.detalhes + (id to partida)))
             }
+        }
+    }
+
+    /** Quando elo e RR já chegaram (ou o RR não vai chegar), entrega ao widget. */
+    private suspend fun publicarWidget() {
+        val elo = eloLido ?: return
+        val chamar = aoLerElo ?: return
+        if (!rrLido) return
+        try {
+            chamar(elo, _estado.value.tiers, ultimoRr)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Widget é extra.
         }
     }
 

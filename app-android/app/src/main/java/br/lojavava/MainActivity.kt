@@ -82,6 +82,7 @@ import br.lojavava.ui.AcessorioTela
 import br.lojavava.ui.LojaTela
 import br.lojavava.ui.LojaViewModel
 import br.lojavava.widget.esquecerWidget
+import br.lojavava.widget.guardarEloParaWidget
 import br.lojavava.widget.guardarParaWidget
 import br.lojavava.ui.EstadoLoja
 import br.lojavava.ui.TemaLoja
@@ -407,6 +408,7 @@ fun App(fluxo: Fluxo) {
             guardarSsid = { fluxo.guardado.ssid = it },
             sessaoAtual = { loja.sessao },
             carteiraDaLoja = { (loja.estado.value as? EstadoLoja.Pronta)?.carteira },
+            aoLerElo = { elo, tiers, ultimoRr -> guardarEloParaWidget(fluxo.getApplication<Application>(), elo, tiers, ultimoRr) },
         )
     }
     // Nick + loadout (card e skins equipadas): uma vez por login, compartilhado pelas abas.

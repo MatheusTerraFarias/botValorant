@@ -119,3 +119,19 @@ class UltimaLojaTest {
         apagarUltimaLoja(dir) // sem nada para apagar: não quebra
     }
 }
+
+class ViradaEEloWidgetTest {
+    @Test
+    fun `contagem em horas e minutos`() {
+        assertEquals("Loja vira em 5h 12m", textoContagem(1_000_000L + 5 * 3600 + 12 * 60 + 30, 1_000_000L))
+        assertEquals("Loja vira em 42m", textoContagem(1_000_000L + 42 * 60, 1_000_000L))
+        assertEquals("Loja já virou", textoContagem(1_000_000L, 1_000_100L))
+    }
+
+    @Test
+    fun `elo do widget leva tier RR e ultima variacao`() {
+        val d = montarEloWidget(br.lojavava.perfil.Elo(5, 45, 6), mapOf(5 to br.lojavava.perfil.Tier("DIAMANTE 1", "u")), -15, "elo.png")
+        assertEquals(EloWidgetDados("Diamante 1", 45, -15, "elo.png"), d)
+        assertEquals(d, eloDeJson(eloParaJson(d)))
+    }
+}

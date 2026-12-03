@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="widget_descricao">As skins da sua loja de hoje</string>
+    <string name="widget_elo_descricao">Seu elo e o último RR</string>
+    <string name="widget_virada_descricao">Quanto falta para a loja virar</string>
 </resources>
