@@ -59,6 +59,9 @@ fun GraficoRr(serie: List<Int>, modifier: Modifier = Modifier) {
 
 @Composable
 private fun LinhaRr(serie: List<Int>, modifier: Modifier) {
+    val corBorda = Borda
+    val corFraca = TextoFraco
+    val corDestaque = Destaque
     Canvas(modifier) {
         val menor = minOf(serie.min(), 0)
         val maior = maxOf(serie.max(), 0)
@@ -69,13 +72,13 @@ private fun LinhaRr(serie: List<Int>, modifier: Modifier) {
         fun y(v: Int) = margem + altura * (maior - v) / faixa.toFloat()
         fun x(i: Int) = margem + if (serie.size == 1) largura / 2 else largura * i / (serie.size - 1).toFloat()
 
-        val grade = Borda.copy(alpha = 0.5f)
+        val grade = corBorda.copy(alpha = 0.5f)
         for (n in 0..4) {
             val gy = margem + altura * n / 4f
             drawLine(grade, Offset(0f, gy), Offset(size.width, gy), strokeWidth = 1.dp.toPx())
         }
         drawLine(
-            TextoFraco,
+            corFraca,
             Offset(0f, y(0)),
             Offset(size.width, y(0)),
             strokeWidth = 1.dp.toPx(),
@@ -86,10 +89,10 @@ private fun LinhaRr(serie: List<Int>, modifier: Modifier) {
                 moveTo(x(0), y(serie[0]))
                 for (i in 1 until serie.size) lineTo(x(i), y(serie[i]))
             }
-            drawPath(caminho, Destaque, style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawPath(caminho, corDestaque, style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
         serie.forEachIndexed { i, v ->
-            drawCircle(Destaque, radius = 3.5.dp.toPx(), center = Offset(x(i), y(v)))
+            drawCircle(corDestaque, radius = 3.5.dp.toPx(), center = Offset(x(i), y(v)))
         }
     }
 }

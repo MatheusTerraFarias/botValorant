@@ -86,6 +86,10 @@ import br.lojavava.widget.guardarEloParaWidget
 import br.lojavava.widget.guardarParaWidget
 import br.lojavava.ui.EstadoLoja
 import br.lojavava.ui.TemaLoja
+import br.lojavava.ui.ModoTema
+import br.lojavava.ui.PreferenciaTema
+import br.lojavava.ui.SecaoTema
+import br.lojavava.ui.prefsTema
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
@@ -140,6 +144,16 @@ class Fluxo(app: Application) : AndroidViewModel(app) {
     val catalogo = Catalogo(http, app.cacheDir)
     private val atualizacao = AtualizacaoCliente(http)
     val desejos = Desejos(prefsDesejos(app))
+    private val preferenciaTema = PreferenciaTema(prefsTema(app))
+
+    /** Tema escolhido (Sistema/Claro/Escuro); vale na hora, sem reiniciar. */
+    var modoTema: ModoTema by mutableStateOf(preferenciaTema.modo)
+        private set
+
+    fun mudarTema(modo: ModoTema) {
+        preferenciaTema.modo = modo
+        modoTema = modo
+    }
     private val configuracoes = Configuracoes(prefsConfiguracoes(app))
 
     /** R$ por VP (estimativa); null → reais escondidos em todas as telas. */
@@ -358,9 +372,10 @@ class MainActivity : ComponentActivity() {
             // Sem WorkManager não há aviso diário; o resto do app segue igual.
         }
         setContent {
-            TemaLoja {
+            val fluxo: Fluxo = viewModel()
+            TemaLoja(fluxo.modoTema) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    Box(Modifier.safeDrawingPadding()) { App(viewModel()) }
+                    Box(Modifier.safeDrawingPadding()) { App(fluxo) }
                 }
             }
         }
@@ -591,7 +606,9 @@ fun App(fluxo: Fluxo) {
         }
         is Tela.Configuracoes -> {
             BackHandler { fluxo.fecharConfiguracoes() }
-            ConfiguracoesTela(fluxo.taxaVp, fluxo::mudarTaxa, fluxo::fecharConfiguracoes)
+            ConfiguracoesTela(fluxo.taxaVp, fluxo::mudarTaxa, fluxo::fecharConfiguracoes) {
+                SecaoTema(fluxo.modoTema, fluxo::mudarTema)
+            }
         }
         is Tela.Acessorio -> {
             BackHandler { fluxo.fecharAcessorio() }

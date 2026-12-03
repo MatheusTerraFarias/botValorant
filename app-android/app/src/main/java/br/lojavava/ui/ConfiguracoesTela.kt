@@ -11,7 +11,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -109,6 +113,30 @@ fun ConfiguracoesTela(
                 }
             }
             maisSecoes()
+        }
+    }
+}
+
+/** Seção "Tema" das configurações: Sistema, Claro ou Escuro. */
+@Composable
+fun SecaoTema(modo: ModoTema, aoEscolher: (ModoTema) -> Unit) {
+    Surface(color = Cartao, shape = RoundedCornerShape(8.dp)) {
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Tema", color = Texto, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            ModoTema.entries.forEach { m ->
+                Row(
+                    Modifier.fillMaxWidth().selectable(selected = m == modo, role = Role.RadioButton) { aoEscolher(m) },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(
+                        selected = m == modo,
+                        onClick = null,
+                        colors = RadioButtonDefaults.colors(selectedColor = Destaque, unselectedColor = TextoFraco),
+                        modifier = Modifier.padding(vertical = 12.dp, horizontal = 4.dp),
+                    )
+                    Text(m.rotulo, color = Texto, modifier = Modifier.padding(start = 8.dp))
+                }
+            }
         }
     }
 }

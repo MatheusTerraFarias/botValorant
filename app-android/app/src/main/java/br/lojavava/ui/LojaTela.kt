@@ -223,8 +223,8 @@ private fun FaixaAtualizacao(estado: EstadoAtualizacao, aoAtualizar: () -> Unit)
             .clickable(enabled = estado is EstadoAtualizacao.Disponivel, onClick = aoAtualizar)
             .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
-        Text(texto, color = Fundo, fontWeight = FontWeight.Bold)
-        if (aviso != null) Text(aviso, color = Fundo, fontSize = 13.sp)
+        Text(texto, color = SobreDestaque, fontWeight = FontWeight.Bold)
+        if (aviso != null) Text(aviso, color = SobreDestaque, fontSize = 13.sp)
     }
 }
 
@@ -470,7 +470,7 @@ private fun CartaoItem(
     imagemVertical: String? = null,
     selo: String? = null,
     corSelo: Color = Destaque,
-    corTextoSelo: Color = Fundo,
+    corTextoSelo: Color = SobreDestaque,
     desejo: Boolean = false,
     jaTem: Boolean = false,
     aoTocar: (() -> Unit)? = null,
@@ -513,7 +513,7 @@ private fun CartaoItem(
                 if (jaTem) {
                     Text(
                         "✓ Você já tem",
-                        color = Fundo,
+                        color = SobreDestaque,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier

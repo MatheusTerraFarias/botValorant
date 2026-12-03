@@ -247,6 +247,7 @@ private val LarguraAcs = 44.dp
 private val LarguraHs = 40.dp
 
 /** Cor do RR: ganho em Destaque, perda em Perigo, zero apagado. */
+@Composable
 internal fun corRr(rr: Int) = when {
     rr > 0 -> Destaque
     rr < 0 -> Perigo

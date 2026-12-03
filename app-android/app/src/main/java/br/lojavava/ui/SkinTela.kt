@@ -230,7 +230,7 @@ private fun LinhaVariacao(v: Variacao, marcada: Boolean, aoTocar: () -> Unit) {
             if (v.video != null) {
                 Text(
                     "▶",
-                    color = Fundo,
+                    color = SobreDestaque,
                     fontSize = 14.sp,
                     modifier = Modifier
                         .clip(RoundedCornerShape(4.dp))

@@ -219,6 +219,7 @@ internal fun LinhaElo(m: Membro, cat: CatalogoGalera, tamanhoIcone: Dp, fonte: I
     }
 }
 
+@Composable
 internal fun corRrSemana(rr: Int): Color = when {
     rr > 0 -> Destaque
     rr < 0 -> Perigo

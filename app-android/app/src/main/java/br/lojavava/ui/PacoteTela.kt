@@ -118,7 +118,7 @@ fun PacoteTela(
                 Button(
                     onClick = { aoDesejarPacote(ids) },
                     enabled = ids.isNotEmpty(),
-                    colors = ButtonDefaults.buttonColors(containerColor = Destaque, contentColor = Fundo),
+                    colors = ButtonDefaults.buttonColors(containerColor = Destaque, contentColor = SobreDestaque),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Icon(Icons.Filled.Star, contentDescription = null, modifier = Modifier.padding(end = 6.dp))
