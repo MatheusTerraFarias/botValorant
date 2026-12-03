@@ -59,9 +59,36 @@ data class Partida(
     /** `mapId` em minúsculas e uuid do seu agente (minúsculo), para as estatísticas; "" = sem dado. */
     val mapaId: String = "",
     val agenteId: String = "",
+    /** Rounds com vencedor, fim e abates; vazio = a Riot não mandou `roundResults`. */
+    val detalhesRounds: List<RoundInfo> = emptyList(),
 ) {
     /** % de tiros na cabeça; null se não houve tiro. */
     val hs: Int? get() = hsPercentual(tirosCabeca, tirosTotal)
+}
+
+/** Um abate num round; [matador]/[vitima] null = jogador desconhecido no placar. */
+data class AbateInfo(val matador: JogadorPartida?, val vitima: JogadorPartida?)
+
+/**
+ * Um round: [numero] (1..n), time vencedor ([vencedor] = `teamId`), [fim] já em pt-BR,
+ * se a spike foi plantada/desarmada e os [abates] em ordem.
+ */
+data class RoundInfo(
+    val numero: Int,
+    val vencedor: String,
+    val fim: String,
+    val plantou: Boolean,
+    val desarmou: Boolean,
+    val abates: List<AbateInfo>,
+)
+
+/** `roundResultCode` da Riot → texto pt-BR; vazio/desconhecido = "Tempo esgotado". */
+fun fimDoRound(codigo: String?): String = when (codigo?.trim()?.lowercase()) {
+    "elimination" -> "Eliminação"
+    "bomb detonated", "detonate" -> "Spike explodiu"
+    "bomb defused", "defuse" -> "Spike desarmada"
+    "surrendered" -> "Rendição"
+    else -> "Tempo esgotado"
 }
 
 /** Um bloco do placar: título ("Seu time", "Time inimigo", "Jogadores"…) e jogadores por ACS. */
@@ -176,6 +203,7 @@ fun parsePartida(
             hs = tiros[j.texto("subject")?.lowercase()]?.let { (c, t) -> hsPercentual(c, t) },
         )
     }
+    val porSubject = todos.mapIndexedNotNull { i, o -> o.texto("subject")?.lowercase()?.let { it to jogadores[i] } }.toMap()
     val meusTiros = jogador?.texto("subject")?.lowercase()?.let { tiros[it] }
     return Partida(
         mapa = mapa,
@@ -198,7 +226,38 @@ fun parsePartida(
         tirosTotal = meusTiros?.second ?: 0,
         mapaId = caminhoMapa.lowercase(),
         agenteId = jogador?.texto("characterId")?.lowercase() ?: "",
+        detalhesRounds = parseRounds(json, porSubject),
     )
+}
+
+/** Abates de [json]: `kills[]` da raiz ou, sem ele, os de `roundResults[].playerStats[].kills[]`. */
+private fun parseRounds(json: JsonObject, jogadores: Map<String, JogadorPartida>): List<RoundInfo> {
+    val resultados = (json["roundResults"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
+    if (resultados.isEmpty()) return emptyList()
+    fun abate(o: JsonObject) = AbateInfo(
+        matador = o.texto("killer")?.lowercase()?.let { jogadores[it] },
+        vitima = o.texto("victim")?.lowercase()?.let { jogadores[it] },
+    )
+    fun tempo(o: JsonObject) = o.inteiro("timeSinceRoundStartMillis") ?: 0
+    val raiz = (json["kills"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
+    return resultados.mapIndexed { i, r ->
+        val num = r.inteiro("roundNum") ?: i
+        val kills = if (raiz.isNotEmpty()) {
+            raiz.filter { it.inteiro("round") == num }
+        } else {
+            (r["playerStats"] as? JsonArray).orEmpty().flatMap { st ->
+                ((st as? JsonObject)?.get("kills") as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
+            }
+        }
+        RoundInfo(
+            numero = i + 1,
+            vencedor = r.texto("winningTeam") ?: "",
+            fim = fimDoRound(r.texto("roundResultCode")),
+            plantou = !r.texto("bombPlanter").isNullOrBlank(),
+            desarmou = !r.texto("bombDefuser").isNullOrBlank(),
+            abates = kills.sortedBy(::tempo).map(::abate),
+        )
+    }
 }
 
 /** round(100 · cabeça / total); null se não houve tiro. */

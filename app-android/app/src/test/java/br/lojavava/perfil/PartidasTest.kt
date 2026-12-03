@@ -296,4 +296,60 @@ class PartidasTest {
         assertEquals("−15 RR", textoRr(-15))
         assertEquals("0 RR", textoRr(0))
     }
+
+    @Test
+    fun roundsComVencedorFimEAbates() {
+        val j = json(
+            """
+            {"matchInfo":{"mapId":"x","queueID":"competitive"},
+             "players":[
+               {"subject":"EU","gameName":"Eu","teamId":"Blue","characterId":"add6443a-41bd-e414-f6ad-e58d267f4e95","stats":{}},
+               {"subject":"rv","teamId":"Red","characterId":"a3bfb853-43b2-7238-a4f1-ad90e9e46bcc","stats":{}}],
+             "roundResults":[
+               {"roundNum":0,"winningTeam":"Blue","roundResultCode":"Elimination","bombPlanter":null},
+               {"roundNum":1,"winningTeam":"Red","roundResultCode":"Bomb detonated","bombPlanter":"rv"},
+               {"roundNum":2,"winningTeam":"Blue","roundResultCode":"Defuse","bombPlanter":"rv","bombDefuser":"eu"},
+               {"roundNum":3,"winningTeam":"Red","roundResultCode":""}],
+             "kills":[
+               {"round":1,"killer":"rv","victim":"eu","timeSinceRoundStartMillis":9000},
+               {"round":0,"killer":"EU","victim":"rv","timeSinceRoundStartMillis":5000},
+               {"round":0,"killer":"zz","victim":"rv","timeSinceRoundStartMillis":1000}]}
+            """.trimIndent(),
+        )
+        val r = parsePartida(j, "eu", mapas, agentes).detalhesRounds
+        assertEquals(listOf(1, 2, 3, 4), r.map { it.numero })
+        assertEquals(listOf("Blue", "Red", "Blue", "Red"), r.map { it.vencedor })
+        assertEquals(listOf("Eliminação", "Spike explodiu", "Spike desarmada", "Tempo esgotado"), r.map { it.fim })
+        assertEquals(listOf(false, true, true, false), r.map { it.plantou })
+        assertEquals(listOf(false, false, true, false), r.map { it.desarmou })
+        // ordem por tempo; matador desconhecido fica null
+        assertEquals(listOf(null, "Eu"), r[0].abates.map { it.matador?.nick })
+        assertEquals("Reyna", r[0].abates[0].vitima?.nick)
+        assertEquals("Reyna", r[1].abates.single().matador?.nick)
+        assertTrue(r[1].abates.single().vitima!!.voce)
+        assertEquals(emptyList<AbateInfo>(), r[2].abates)
+    }
+
+    @Test
+    fun roundsComAbatesSoNoPlayerStats() {
+        val j = json(
+            """
+            {"matchInfo":{"mapId":"x","queueID":"unrated"},
+             "players":[{"subject":"a","gameName":"A","teamId":"Red","characterId":"x","stats":{}},
+                        {"subject":"b","gameName":"B","teamId":"Blue","characterId":"x","stats":{}}],
+             "roundResults":[{"roundNum":0,"winningTeam":"Red","roundResultCode":"Surrendered",
+               "playerStats":[{"subject":"a","kills":[{"killer":"a","victim":"b"}]},{"subject":"b","kills":null}]}]}
+            """.trimIndent(),
+        )
+        val r = parsePartida(j, "a", mapas, agentes).detalhesRounds.single()
+        assertEquals("Rendição", r.fim)
+        assertEquals(listOf("A" to "B"), r.abates.map { it.matador!!.nick to it.vitima!!.nick })
+    }
+
+    @Test
+    fun semRoundResultsNaoTemDetalhes() {
+        assertEquals(emptyList<RoundInfo>(), parsePartida(json("""{"matchInfo":{"mapId":"x"},"players":[]}"""), "a", mapas, agentes).detalhesRounds)
+        assertEquals("Tempo esgotado", fimDoRound(null))
+        assertEquals("Tempo esgotado", fimDoRound("Qualquer"))
+    }
 }

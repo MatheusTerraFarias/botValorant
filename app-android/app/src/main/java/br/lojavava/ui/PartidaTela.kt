@@ -1,6 +1,7 @@
 package br.lojavava.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,8 +37,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import br.lojavava.perfil.AbateInfo
 import br.lojavava.perfil.JogadorPartida
 import br.lojavava.perfil.Partida
+import br.lojavava.perfil.RoundInfo
 import br.lojavava.perfil.gruposPartida
 import br.lojavava.perfil.horarioPartida
 import br.lojavava.perfil.textoRr
@@ -68,6 +75,30 @@ fun PartidaTela(partida: Partida, aoVoltar: () -> Unit, meuNick: String? = null)
             item(key = "colunas-${g.titulo}") { Colunas() }
             itemsIndexed(g.jogadores, key = { i, _ -> "jogador-${g.titulo}-$i" }) { _, j -> LinhaJogador(j, meuNick) }
         }
+        item(key = "titulo-rounds") {
+            Text(
+                "ROUNDS",
+                color = TextoFraco,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.sp,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 2.dp),
+            )
+        }
+        if (partida.detalhesRounds.isEmpty()) {
+            item(key = "rounds-vazio") {
+                Text(
+                    "Sem detalhes de rounds",
+                    color = TextoFraco,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(8.dp),
+                )
+            }
+        } else {
+            itemsIndexed(partida.detalhesRounds, key = { i, _ -> "round-$i" }) { _, r ->
+                LinhaRound(r, partida.meuTime, meuNick)
+            }
+        }
         if (partida.jogadores.isEmpty()) {
             item(key = "vazio") {
                 Text(
@@ -77,6 +108,76 @@ fun PartidaTela(partida: Partida, aoVoltar: () -> Unit, meuNick: String? = null)
                     modifier = Modifier.fillMaxWidth().padding(16.dp),
                 )
             }
+        }
+    }
+}
+
+/** Nome exibido: na sua linha, sem nick da Riot, usa o [meuNick]. */
+private fun nomeExibido(j: JogadorPartida?, meuNick: String?): String = when {
+    j == null -> "?"
+    j.voce && !meuNick.isNullOrBlank() && j.nick == j.agente -> meuNick
+    else -> j.nick
+}
+
+/** Linha de um round (toque expande os abates "Matador → Vítima"). */
+@Composable
+private fun LinhaRound(r: RoundInfo, meuTime: String?, meuNick: String?) {
+    var aberto by rememberSaveable(r.numero) { mutableStateOf(false) }
+    val (quem, cor) = when {
+        meuTime == null -> r.vencedor.ifEmpty { "—" } to TextoFraco
+        r.vencedor == meuTime -> "Seu time" to Destaque
+        else -> "Inimigo" to Perigo
+    }
+    Surface(
+        color = Cartao,
+        shape = RoundedCornerShape(8.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).clickable { aberto = !aberto },
+    ) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("${r.numero}", color = TextoFraco, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.width(24.dp))
+                Text(
+                    quem,
+                    color = cor,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp,
+                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(cor.copy(alpha = 0.15f))
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                )
+                Text(r.fim, color = Texto, fontSize = 13.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (r.plantou) Text("💣", fontSize = 13.sp)
+                if (r.desarmou) Text("✂", fontSize = 13.sp, color = Destaque)
+            }
+            if (aberto) {
+                if (r.abates.isEmpty()) {
+                    Text("Sem abates registrados", color = TextoFraco, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                }
+                for (a in r.abates) LinhaAbate(a, meuNick)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LinhaAbate(a: AbateInfo, meuNick: String?) {
+    Row(
+        Modifier.fillMaxWidth().padding(top = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        IconeAgente(a.matador)
+        Text(nomeExibido(a.matador, meuNick), color = Texto, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        Text("→", color = TextoFraco, fontSize = 13.sp)
+        IconeAgente(a.vitima)
+        Text(nomeExibido(a.vitima, meuNick), color = TextoFraco, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+    }
+}
+
+@Composable
+private fun IconeAgente(j: JogadorPartida?) {
+    Box(Modifier.size(22.dp).clip(RoundedCornerShape(4.dp)).background(CartaoAlto)) {
+        j?.agenteIcone?.let {
+            AsyncImage(model = it, contentDescription = j.agente, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         }
     }
 }
