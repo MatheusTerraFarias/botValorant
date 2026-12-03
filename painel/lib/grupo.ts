@@ -138,8 +138,23 @@ function agrupar<T extends { conta_id: string }>(linhas: T[]): Map<string, T[]> 
   return mapa;
 }
 
-/** Ranking/estatísticas de todas as contas ativas do bot (4 consultas no total). */
-export async function grupoDoBot(agora: Date = new Date()): Promise<Membro[]> {
+const DIAS_ELO = 7;
+const PAGINA = 1000; // limite padrão de linhas do PostgREST
+
+/** Busca todas as linhas em páginas (offset+limit) até vir uma página curta. */
+async function todasAsPaginas<T>(tabela: string, query: string, pagina: number): Promise<T[]> {
+  const linhas: T[] = [];
+  for (let offset = 0; ; offset += pagina) {
+    const lote = (await (
+      await chamar(tabela, `${query}&limit=${pagina}&offset=${offset}`)
+    ).json()) as T[];
+    linhas.push(...lote);
+    if (lote.length < pagina) return linhas;
+  }
+}
+
+/** Ranking/estatísticas de todas as contas ativas do bot. */
+export async function grupoDoBot(agora: Date = new Date(), pagina = PAGINA): Promise<Membro[]> {
   const contas = (await (
     await chamar("contas", "?ativo=eq.true&select=id,nome,status")
   ).json()) as { id: string; nome: string; status: string }[];
@@ -147,14 +162,19 @@ export async function grupoDoBot(agora: Date = new Date()): Promise<Membro[]> {
 
   const ids = `in.(${contas.map((c) => encodeURIComponent(c.id)).join(",")})`;
   const desde = new Date(agora.getTime() - DIAS_AGREGADOS * 86_400_000).toISOString();
+  const eloDesde = hojeBrasilia(new Date(agora.getTime() - DIAS_ELO * 86_400_000));
   const [elos, partidas, lojas] = await Promise.all([
-    chamar("elo_conta", `?conta_id=${ids}&select=conta_id,data,tier,rr,nick,card&order=data.desc`).then(
-      (r) => r.json() as Promise<Elo[]>,
+    todasAsPaginas<Elo>(
+      "elo_conta",
+      `?conta_id=${ids}&data=gte.${eloDesde}&select=conta_id,data,tier,rr,nick,card&order=data.desc,conta_id.asc`,
+      pagina,
     ),
-    chamar(
+    todasAsPaginas<Partida>(
       "partida_conta",
-      `?conta_id=${ids}&inicio=gte.${encodeURIComponent(desde)}&select=${COLUNAS_PARTIDA}&order=inicio.desc`,
-    ).then((r) => r.json() as Promise<Partida[]>),
+      `?conta_id=${ids}&inicio=gte.${encodeURIComponent(desde)}&select=${COLUNAS_PARTIDA}` +
+        "&order=inicio.desc,conta_id.asc,match_id.asc",
+      pagina,
+    ),
     chamar(
       "historico_loja",
       `?conta_id=${ids}&data=eq.${hojeBrasilia(agora)}&select=conta_id,diaria`,

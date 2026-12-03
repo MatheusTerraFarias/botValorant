@@ -127,7 +127,7 @@ describe("grupoDoBot", () => {
     });
   }
 
-  it("monta os membros ativos com poucas consultas e ordena", async () => {
+  it("monta os membros ativos com consultas em lote e ordena", async () => {
     responder({
       contas: [
         { id: "c1", nome: "Ana", status: "ok" },
@@ -179,6 +179,40 @@ describe("grupoDoBot", () => {
       `inicio=gte.${encodeURIComponent("2026-11-03T18:00:00.000Z")}`,
     );
     expect(urls.find((u) => u.includes("/historico_loja?"))).toContain("data=eq.2026-12-03");
+    const elo = urls.find((u) => u.includes("/elo_conta?"))!;
+    expect(elo).toContain("data=gte.2026-11-26");
+    expect(elo).toContain("&limit=1000&offset=0");
+    expect(urls.find((u) => u.includes("/partida_conta?"))).toContain("&limit=1000&offset=0");
+  });
+
+  it("pagina partida_conta e elo_conta até uma página curta, sem truncar", async () => {
+    const todas = [1, 2, 3, 4, 5].map((i) =>
+      partida({ conta_id: "c1", match_id: String(i), k: 10, d: 5, rr: 10 }),
+    );
+    const elos = [
+      { conta_id: "c1", data: "2026-12-03", tier: 15, rr: 40, nick: "n", card: "x" },
+      { conta_id: "c1", data: "2026-12-02", tier: 14, rr: 10, nick: "n", card: "x" },
+    ];
+    fetchMock.mockImplementation(async (url: string) => {
+      const tabela = url.split("/rest/v1/")[1].split("?")[0];
+      const offset = Number(/offset=(\d+)/.exec(url)?.[1] ?? 0);
+      const limit = Number(/limit=(\d+)/.exec(url)?.[1] ?? 1e9);
+      if (tabela === "contas") return json([{ id: "c1", nome: "Ana", status: "ok" }]);
+      if (tabela === "partida_conta") return json(todas.slice(offset, offset + limit));
+      if (tabela === "elo_conta") return json(elos.slice(offset, offset + limit));
+      return json([]);
+    });
+    const [m] = await grupoDoBot(agora, 2);
+    expect(m.partidasSemana).toBe(5);
+    expect(m.rrSemana).toBe(50);
+    expect(m.tier).toBe(15);
+    const offsets = fetchMock.mock.calls
+      .map((c) => c[0] as string)
+      .filter((u) => u.includes("/partida_conta?"))
+      .map((u) => /offset=(\d+)/.exec(u)?.[1]);
+    expect(offsets).toEqual(["0", "2", "4"]);
+    const elosChamadas = fetchMock.mock.calls.filter((c) => (c[0] as string).includes("/elo_conta?"));
+    expect(elosChamadas).toHaveLength(2); // 2 cheia + 0 curta
   });
 
   it("sem contas ativas não faz as outras consultas", async () => {
