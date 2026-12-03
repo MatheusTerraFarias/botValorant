@@ -40,6 +40,7 @@ class CatalogoTest {
             {"uuid":"BU-2","displayName":"Sem segunda","displayIcon":"http://i/bu2.png","displayIcon2":null},
             {"uuid":"BU-3","displayName":"Reaver","displayIcon":"http://i/outro.png","displayIcon2":null}]}""",
         "/contracts" to javaClass.classLoader!!.getResource("contracts.json")!!.readText(),
+        "/contenttiers" to """{"data":[{"uuid":"CT-PREMIUM","devName":"Premium"},{"uuid":"CT-ULTRA","devName":"Ultra"}]}""",
         "/playertitles" to """{"data":[{"uuid":"T-1","displayName":"Título X","titleText":"O Brabo"},{"uuid":"T-2","displayName":"Título Y","titleText":null}]}""",
     )
 
@@ -208,6 +209,13 @@ class CatalogoTest {
         cat.detalhes()
         cat.armas()
         assertEquals(1, servidor.requestCount)
+    }
+
+    @Test
+    fun precosEstimadosPeloTierDeConteudo() = runTest {
+        val cat = catalogo()
+        assertEquals(mapOf("lv-1" to 1775), cat.precos())
+        assertEquals("ct-premium", cat.detalhes().getValue("lv-1").tierConteudo)
     }
 
     @Test

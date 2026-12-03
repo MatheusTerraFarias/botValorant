@@ -4,6 +4,7 @@ import br.lojavava.dados.FonteCards
 import br.lojavava.dados.FonteCatalogo
 import br.lojavava.dados.FonteCatalogoPerfil
 import br.lojavava.dados.FontePacotes
+import br.lojavava.dados.FontePrecos
 import br.lojavava.perfil.AgenteInfo
 import br.lojavava.perfil.MapaInfo
 import br.lojavava.perfil.Tier
@@ -42,7 +43,7 @@ class Catalogo(
     private val cacheDir: File,
     private val api: String = "https://valorant-api.com/v1/",
     private val agora: () -> Long = System::currentTimeMillis,
-) : FonteCatalogo, FonteCatalogoPerfil, FonteCards, FontePacotes {
+) : FonteCatalogo, FonteCatalogoPerfil, FonteCards, FontePacotes, FontePrecos {
     override suspend fun skins(): Map<String, Item> = withContext(Dispatchers.IO) {
         dados("weapons/skinlevels").associate {
             it.uuid() to Item(it.nome(), it.texto("displayIcon"))
@@ -194,10 +195,23 @@ class Catalogo(
                     armaId = armaId,
                     coresIds = cores.map { it.texto("uuid")?.lowercase() ?: "" },
                     tema = skin.texto("themeUuid")?.lowercase() ?: "",
+                    tierConteudo = skin.texto("contentTierUuid")?.lowercase() ?: "",
                 )
             }
         }
         return mapa
+    }
+
+    /**
+     * Preço estimado (VP) de cada skin pela chave do nível 1: tier de `contenttiers` → preço
+     * padrão; corpo a corpo ×2 ([montarPrecos]). É estimativa: a Riot não publica o preço.
+     */
+    override suspend fun precos(): Map<String, Int> {
+        val tiers = withContext(Dispatchers.IO) {
+            dados("contenttiers").associate { it.uuid() to (it.texto("devName") ?: "") }
+        }
+        val d = armasEDetalhes()
+        return montarPrecos(d.detalhes.values, d.armas, tiers)
     }
 
     /** uuid do tema (minúsculo) → nome, de `themes`. */

@@ -46,6 +46,12 @@ import br.lojavava.desejos.agendarAvisoDesejos
 import br.lojavava.desejos.prefsDesejos
 import br.lojavava.desejos.todosMarcados
 import br.lojavava.loja.Catalogo
+import br.lojavava.loja.Configuracoes
+import br.lojavava.loja.estimarGasto
+import br.lojavava.loja.prefsConfiguracoes
+import br.lojavava.loja.textoGasto
+import br.lojavava.ui.ConfiguracoesTela
+import androidx.compose.runtime.produceState
 import br.lojavava.painel.ContaNaoEncontrada
 import br.lojavava.painel.LoginInvalido
 import br.lojavava.painel.OutraContaRiot
@@ -100,6 +106,9 @@ sealed interface Tela {
 
     /** Inspeção de um acessório ([tipo] = ItemTypeID; [preco] em CR quando veio da loja). */
     data class Acessorio(val id: String, val tipo: String, val preco: Int?, val anterior: Tela) : Tela
+
+    /** Configurações (menu ⋮ da Loja); [anterior] é para onde o "voltar" leva. */
+    data class Configuracoes(val anterior: Tela) : Tela
 }
 
 /** Primeira tela: com chave guardada, a loja; sem chave, direto o login da Riot (sem convite). */
@@ -130,6 +139,24 @@ class Fluxo(app: Application) : AndroidViewModel(app) {
     val catalogo = Catalogo(http, app.cacheDir)
     private val atualizacao = AtualizacaoCliente(http)
     val desejos = Desejos(prefsDesejos(app))
+    private val configuracoes = Configuracoes(prefsConfiguracoes(app))
+
+    /** R$ por VP (estimativa); null → reais escondidos em todas as telas. */
+    var taxaVp: Double? by mutableStateOf(configuracoes.taxaVp)
+        private set
+
+    fun mudarTaxa(taxa: Double?) {
+        configuracoes.taxaVp = taxa
+        taxaVp = configuracoes.taxaVp
+    }
+
+    fun abrirConfiguracoes() {
+        tela = Tela.Configuracoes(tela)
+    }
+
+    fun fecharConfiguracoes() {
+        (tela as? Tela.Configuracoes)?.let { tela = it.anterior }
+    }
 
     /** Skins marcadas com ⭐ (uuid do nível 1); a tela recompõe quando muda. */
     var listaDesejos: Set<String> by mutableStateOf(desejos.lista())
@@ -449,6 +476,8 @@ fun App(fluxo: Fluxo) {
                                 fluxo::desconectar,
                                 nick = estadoJogador.nick,
                                 cardUrl = estadoJogador.cardUrl,
+                                taxaVp = fluxo.taxaVp,
+                                aoConfiguracoes = fluxo::abrirConfiguracoes,
                             )
                         }
                         Aba.Desejos -> {
@@ -464,6 +493,8 @@ fun App(fluxo: Fluxo) {
                                     if (marcando) pedirAviso()
                                 },
                                 aoDesejarPacote = { ids -> if (fluxo.desejarPacote(ids)) pedirAviso() },
+                                fontePrecos = fluxo.catalogo,
+                                taxaVp = fluxo.taxaVp,
                             )
                         }
                         Aba.Colecao -> ColecaoTela(
@@ -491,6 +522,24 @@ fun App(fluxo: Fluxo) {
                             // Só ao abrir a aba: são ~12 chamadas à Riot; uma vez por login.
                             LaunchedEffect(fluxo.sessaoLoja) { perfil.carregar(fluxo.sessaoLoja) }
                             val estadoPerfil by perfil.estado.collectAsState()
+                            // "Quanto já gastei": só com a coleção carregada; falha esconde o cartão.
+                            val gastoVp by produceState<Int?>(null, estadoColecao) {
+                                val ids = (estadoColecao as? EstadoColecao.Pronta)?.ids
+                                value = if (ids == null) null else try {
+                                    val passe = try {
+                                        fluxo.catalogo.niveisDePasse()
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (_: Exception) {
+                                        emptySet()
+                                    }
+                                    estimarGasto(ids, fluxo.catalogo.detalhes(), fluxo.catalogo.precos(), passe)
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (_: Exception) {
+                                    null
+                                }
+                            }
                             PerfilTela(
                                 estadoPerfil,
                                 (estadoLoja as? EstadoLoja.Pronta)?.carteira,
@@ -519,6 +568,7 @@ fun App(fluxo: Fluxo) {
                                         ?.detalhes?.values?.filterNotNull().orEmpty()
                                     EstatisticasTela(estadoEstatisticas, partidasApp, fluxo.catalogo, aoVoltar)
                                 },
+                                gasto = gastoVp?.let { textoGasto(it, fluxo.taxaVp) },
                             )
                         }
                     }
@@ -533,7 +583,13 @@ fun App(fluxo: Fluxo) {
                 t.nivel1 in fluxo.listaDesejos,
                 alternarDesejo(fluxo, t.nivel1),
                 fluxo::fecharSkin,
+                fontePrecos = fluxo.catalogo,
+                taxaVp = fluxo.taxaVp,
             )
+        }
+        is Tela.Configuracoes -> {
+            BackHandler { fluxo.fecharConfiguracoes() }
+            ConfiguracoesTela(fluxo.taxaVp, fluxo::mudarTaxa, fluxo::fecharConfiguracoes)
         }
         is Tela.Acessorio -> {
             BackHandler { fluxo.fecharAcessorio() }

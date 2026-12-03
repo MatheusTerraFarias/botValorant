@@ -78,6 +78,8 @@ fun PerfilTela(
     meuNick: String? = null,
     historico: (@Composable (aoVoltar: () -> Unit) -> Unit)? = null,
     estatisticas: (@Composable (aoVoltar: () -> Unit) -> Unit)? = null,
+    /** "≈ 23.450 VP · ≈ R$ 876,10 (estimativa)"; null (coleção não carregou) esconde o cartão. */
+    gasto: String? = null,
 ) {
     var partidaAberta by rememberSaveable { mutableStateOf<String?>(null) }
     var historicoAberto by rememberSaveable { mutableStateOf(false) }
@@ -113,6 +115,16 @@ fun PerfilTela(
         }
         item(key = "saldo") {
             CartaoSaldo(carteiraDaLoja ?: estado.carteira, carteiraDaLoja == null && estado.carteiraFalhou)
+        }
+        if (gasto != null) {
+            item(key = "gasto") {
+                Surface(color = Cartao, shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
+                        Text("Quanto já gastei", color = Texto, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Text(gasto, color = TextoFraco, fontSize = 13.sp)
+                    }
+                }
+            }
         }
         item(key = "elo") { CartaoElo(estado.elo, estado.tiers, aoReconectar) }
         if (estatisticas != null) {

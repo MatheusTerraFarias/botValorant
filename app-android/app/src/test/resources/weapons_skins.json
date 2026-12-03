@@ -1,6 +1,6 @@
 {"status":200,"data":[
   {"uuid":"W-1","displayName":"Vandal","category":"EEquippableCategory::Rifle","displayIcon":"http://i/vandal.png","skins":[
-    {"uuid":"SK-1","displayName":"Vandal Reaver","themeUuid":"TH-1","displayIcon":"http://i/skin.png",
+    {"uuid":"SK-1","displayName":"Vandal Reaver","themeUuid":"TH-1","contentTierUuid":"CT-PREMIUM","displayIcon":"http://i/skin.png",
      "chromas":[
        {"uuid":"CH-1","displayName":"Vandal Reaver","displayIcon":"http://i/c1.png","fullRender":"http://i/c1full.png","swatch":"http://i/c1s.png","streamedVideo":null},
        {"uuid":"CH-2","displayName":"Vandal Reaver\n(Variante 1 Vermelho)","displayIcon":null,"fullRender":"http://i/c2full.png","swatch":"http://i/c2s.png","streamedVideo":"http://v/c2.mp4"}

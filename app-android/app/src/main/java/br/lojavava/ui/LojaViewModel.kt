@@ -199,9 +199,9 @@ fun precoVp(n: Int): String = "${milhar(n)} VP"
 
 fun precoCr(n: Int): String = "${milhar(n)} CR"
 
-/** "VP 1.234 · Radianita 20 · CR 3.000" */
-fun textoSaldo(c: Carteira): String =
-    "VP ${milhar(c.vp)} · Radianita ${milhar(c.radianita)} · CR ${milhar(c.kc)}"
+/** "VP 1.234 · Radianita 20 · CR 3.000"; com [taxaVp], "VP 260 ≈ R$ 9,72 · …". */
+fun textoSaldo(c: Carteira, taxaVp: Double? = null): String =
+    "${br.lojavava.loja.textoVpReais(c.vp, taxaVp)} · Radianita ${milhar(c.radianita)} · CR ${milhar(c.kc)}"
 
 /** "Dá para comprar 2 de 4 skins de hoje" */
 fun textoQuantasCabem(vp: Int, precos: List<Int>): String =

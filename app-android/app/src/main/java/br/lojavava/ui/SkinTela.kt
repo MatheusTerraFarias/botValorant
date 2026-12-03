@@ -50,6 +50,8 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import br.lojavava.dados.FonteCatalogo
+import br.lojavava.dados.FontePrecos
+import br.lojavava.loja.textoGasto
 import br.lojavava.loja.Item
 import br.lojavava.loja.SkinDetalhe
 import br.lojavava.loja.Variacao
@@ -79,7 +81,13 @@ fun SkinTela(
     desejada: Boolean,
     aoAlternarDesejo: () -> Unit,
     aoVoltar: () -> Unit,
+    /** Preço estimado pelo tier (null → sem preço) e R$ por VP (null → só o VP). */
+    fontePrecos: FontePrecos? = null,
+    taxaVp: Double? = null,
 ) {
+    val preco by produceState<Int?>(null, nivel1, fontePrecos) {
+        value = fontePrecos?.let { f -> tentar { f.precos()[nivel1.lowercase()] } }
+    }
     val dados by produceState<DadosSkin?>(null, nivel1) {
         val detalhe = tentar { catalogo.detalhes()[nivel1] }
         val item = if (detalhe == null) tentar { catalogo.skins()[nivel1] } else null
@@ -153,6 +161,7 @@ fun SkinTela(
                     detalhe?.arma?.takeIf { it.isNotBlank() }?.let {
                         Text(it, color = TextoFraco, fontSize = 13.sp)
                     }
+                    preco?.let { Text(textoGasto(it, taxaVp), color = TextoFraco, fontSize = 13.sp) }
                 }
             }
             if (detalhe == null || (detalhe.niveis.size <= 1 && detalhe.cores.size <= 1)) {

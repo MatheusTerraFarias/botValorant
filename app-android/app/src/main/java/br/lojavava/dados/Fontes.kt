@@ -66,6 +66,12 @@ interface FontePacotes {
     suspend fun niveisDePasse(): Set<String>
 }
 
+/** Preço estimado das skins ([br.lojavava.loja.Catalogo]). */
+interface FontePrecos {
+    /** uuid (minúsculo) do nível 1 → VP estimado pelo tier de conteúdo; skin sem tier fica de fora. */
+    suspend fun precos(): Map<String, Int>
+}
+
 /** Arte pequena dos cards de jogador ([br.lojavava.loja.Catalogo]). */
 interface FonteCards {
     /** uuid do card em minúsculas → `smallArt`. */

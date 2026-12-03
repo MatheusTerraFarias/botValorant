@@ -42,6 +42,8 @@ import br.lojavava.desejos.Pacote
 import br.lojavava.desejos.textoPacote
 import br.lojavava.desejos.todosMarcados
 import br.lojavava.loja.SkinDetalhe
+import br.lojavava.loja.textoGasto
+import br.lojavava.loja.totalPacote
 import coil.compose.AsyncImage
 
 /**
@@ -57,7 +59,11 @@ fun PacoteTela(
     aoAlternar: (String) -> Unit,
     aoDesejarPacote: (List<String>) -> Unit,
     aoVoltar: () -> Unit,
+    /** Preço estimado por nível 1 e R$ por VP (null → só o VP). */
+    precos: Map<String, Int> = emptyMap(),
+    taxaVp: Double? = null,
 ) {
+    val total = totalPacote(pacote.skins, precos)
     val ids = pacote.skins.map { it.nivel1 }
     val todas = todosMarcados(ids, desejos)
     LazyVerticalGrid(
@@ -83,6 +89,9 @@ fun PacoteTela(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(textoPacote(pacote, desejos), color = TextoFraco, fontSize = 13.sp)
+                    if (total != null) {
+                        Text("Pacote todo ${textoGasto(total, taxaVp)}", color = TextoFraco, fontSize = 13.sp)
+                    }
                 }
             }
         }

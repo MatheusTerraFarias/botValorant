@@ -60,6 +60,7 @@ import br.lojavava.compartilhar.dataBrasilia
 import br.lojavava.compartilhar.gerarImagemLoja
 import br.lojavava.compartilhar.textoCompartilhar
 import br.lojavava.loja.Item
+import br.lojavava.loja.textoReais
 import kotlinx.coroutines.launch
 import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
@@ -90,6 +91,9 @@ fun LojaTela(
     /** Nick do jogo (null → [nome] do convite) e arte do card equipado (null → sem quadrado). */
     nick: String? = null,
     cardUrl: String? = null,
+    /** R$ por VP (null → reais escondidos) e abrir as Configurações (menu ⋮). */
+    taxaVp: Double? = null,
+    aoConfiguracoes: () -> Unit = {},
 ) {
     LaunchedEffect(sessao) { vm.carregar(sessao) }
     val estado by vm.estado.collectAsState()
@@ -136,6 +140,7 @@ fun LojaTela(
             pronta = mostrada,
             aoReconectar = aoReconectar,
             aoCompartilhar = aoCompartilhar,
+            aoConfiguracoes = aoConfiguracoes,
             aoDesconectar = { confirmarSaida = true },
         )
         FaixaAtualizacao(atualizacao, aoAtualizar)
@@ -157,7 +162,7 @@ fun LojaTela(
             modifier = Modifier.fillMaxSize(),
         ) {
             when {
-                mostrada != null -> Conteudo(mostrada, desejos, colecao, aoAbrirSkin, aoAbrirAcessorio)
+                mostrada != null -> Conteudo(mostrada, desejos, colecao, taxaVp, aoAbrirSkin, aoAbrirAcessorio)
                 estado is EstadoLoja.LoginExpirou -> Aviso(
                     titulo = "Seu login expirou",
                     texto = "A Riot pediu para você entrar de novo.",
@@ -230,6 +235,7 @@ private fun Topo(
     pronta: EstadoLoja.Pronta?,
     aoReconectar: () -> Unit,
     aoCompartilhar: (() -> Unit)?,
+    aoConfiguracoes: () -> Unit,
     aoDesconectar: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
@@ -255,6 +261,13 @@ private fun Topo(
                     onClick = {
                         menu = false
                         aoCompartilhar?.invoke()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text("Configurações", color = Texto) },
+                    onClick = {
+                        menu = false
+                        aoConfiguracoes()
                     },
                 )
                 DropdownMenuItem(
@@ -312,6 +325,7 @@ private fun Conteudo(
     p: EstadoLoja.Pronta,
     desejos: Set<String>,
     colecao: Set<String>,
+    taxaVp: Double?,
     aoAbrirSkin: (String) -> Unit,
     aoAbrirAcessorio: (String, String, Int) -> Unit,
 ) {
@@ -321,7 +335,7 @@ private fun Conteudo(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item { FaixaSaldo(p) }
+        item { FaixaSaldo(p, taxaVp) }
         item {
             // O contador só recompõe este título, não a lista inteira.
             val falta = restante(loja.diariaSegundos, p.carregadaEm)
@@ -334,7 +348,10 @@ private fun Conteudo(
                 desejo = o.id in desejos,
                 jaTem = possui(colecao, o.id),
                 aoTocar = { aoAbrirSkin(o.id) },
-            ) { Preco(precoVp(o.preco)) }
+            ) {
+                Preco(precoVp(o.preco))
+                Reais(textoReais(o.preco, taxaVp))
+            }
         }
 
         loja.mercado?.let { mercado ->
@@ -360,6 +377,7 @@ private fun Conteudo(
                         Spacer(Modifier.width(6.dp))
                         Preco(precoVp(o.preco))
                     }
+                    Reais(textoReais(o.preco, taxaVp))
                 }
             }
         }
@@ -382,7 +400,7 @@ private fun Conteudo(
 
 /** Saldo da conta no topo da loja; carrega à parte e nunca segura a loja. */
 @Composable
-private fun FaixaSaldo(p: EstadoLoja.Pronta) {
+private fun FaixaSaldo(p: EstadoLoja.Pronta, taxaVp: Double?) {
     Surface(color = Cartao, shape = RoundedCornerShape(8.dp)) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
@@ -391,7 +409,7 @@ private fun FaixaSaldo(p: EstadoLoja.Pronta) {
             val c = p.carteira
             when {
                 c != null -> {
-                    Text(textoSaldo(c), color = Texto, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text(textoSaldo(c, taxaVp), color = Texto, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     Text(
                         textoQuantasCabem(c.vp, p.loja.diaria.map { it.preco }),
                         color = TextoFraco,
@@ -437,6 +455,12 @@ private fun Secao(titulo: String, detalhe: String) {
 @Composable
 private fun Preco(texto: String) {
     Text(texto, color = Texto, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+}
+
+/** "≈ R$ 66,32" abaixo do VP; null (taxa vazia/zero) não mostra nada. */
+@Composable
+private fun Reais(texto: String?) {
+    if (texto != null) Text(texto, color = TextoFraco, fontSize = 12.sp)
 }
 
 @Composable

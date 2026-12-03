@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import br.lojavava.dados.FonteCatalogo
 import br.lojavava.dados.FontePacotes
+import br.lojavava.dados.FontePrecos
 import br.lojavava.desejos.Pacote
 import br.lojavava.desejos.agruparPacotes
 import br.lojavava.desejos.filtrarPacotes
@@ -88,7 +89,14 @@ fun DesejosTela(
     aoAbrirSkin: (String) -> Unit,
     aoAlternar: (String) -> Unit,
     aoDesejarPacote: (List<String>) -> Unit,
+    /** Preço estimado das skins (para o total do pacote) e R$ por VP (null → sem reais). */
+    fontePrecos: FontePrecos? = null,
+    taxaVp: Double? = null,
 ) {
+    // Só para o total do pacote; falhou → o pacote não mostra total.
+    val precos by produceState<Map<String, Int>>(emptyMap(), fontePrecos) {
+        value = fontePrecos?.let { f -> ouNull { f.precos() } }.orEmpty()
+    }
     val dados by produceState<CatalogoDesejos?>(null) {
         val skins = ouNull { catalogo.detalhes() }
         val temas = ouNull { fontePacotes.temas() }
@@ -111,7 +119,10 @@ fun DesejosTela(
     val aberto = pacoteAberto?.let { nome -> d?.pacotes?.firstOrNull { it.chave == nome } }
     if (aberto != null) {
         BackHandler { pacoteAberto = null }
-        PacoteTela(aberto, desejos, aoAbrirSkin, aoAlternar, aoDesejarPacote, aoVoltar = { pacoteAberto = null })
+        PacoteTela(
+            aberto, desejos, aoAbrirSkin, aoAlternar, aoDesejarPacote, aoVoltar = { pacoteAberto = null },
+            precos = precos, taxaVp = taxaVp,
+        )
         return
     }
 
