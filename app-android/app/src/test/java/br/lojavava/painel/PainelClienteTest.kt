@@ -79,6 +79,29 @@ class PainelClienteTest {
     }
 
     @Test
+    fun atualizar403DeOutraContaTrazONome() = runTest {
+        servidor.enqueue(
+            MockResponse().setResponseCode(403).setBody("""{"erro":"outra conta Riot","nome":"Ana"}"""),
+        )
+        try {
+            cliente.atualizar("CHAVE", "SSID")
+            fail("deveria lançar OutraContaRiot")
+        } catch (e: OutraContaRiot) {
+            assertEquals("Ana", e.nome)
+        }
+    }
+
+    @Test
+    fun atualizar403DeLoginEhLoginInvalido() = runTest {
+        servidor.enqueue(MockResponse().setResponseCode(403).setBody("""{"erro":"login inválido"}"""))
+        try {
+            cliente.atualizar("CHAVE", "SSID")
+            fail("deveria lançar LoginInvalido")
+        } catch (_: LoginInvalido) {
+        }
+    }
+
+    @Test
     fun atualizar404EhContaNaoEncontrada() = runTest {
         servidor.enqueue(MockResponse().setResponseCode(404).setBody("""{"erro":"conta não encontrada"}"""))
         try {

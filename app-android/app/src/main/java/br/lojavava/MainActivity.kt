@@ -48,6 +48,7 @@ import br.lojavava.desejos.todosMarcados
 import br.lojavava.loja.Catalogo
 import br.lojavava.painel.ContaNaoEncontrada
 import br.lojavava.painel.LoginInvalido
+import br.lojavava.painel.OutraContaRiot
 import br.lojavava.painel.PainelCliente
 import br.lojavava.riot.CookieExpirado
 import br.lojavava.riot.RiotCliente
@@ -103,6 +104,7 @@ fun telaInicial(chave: String?, nome: String?): Tela =
 fun telaDeErroNoLogin(e: Exception, novoLogin: Boolean): Tela = Tela.Login(
     when {
         e is CookieExpirado -> MSG_LOGIN_RECUSADO
+        e is OutraContaRiot -> "Essa é outra conta Riot. Entre com a conta ${e.nome}."
         e is LoginInvalido -> MSG_LOGIN_INVALIDO
         novoLogin -> MSG_SEM_SERVIDOR
         else -> MSG_FALHA

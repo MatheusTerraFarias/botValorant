@@ -27,6 +27,9 @@ data class Estado(val nome: String, val status: String, val ativo: Boolean)
 /** O painel não aceitou o login na Riot (403 em `entrar`). */
 class LoginInvalido : Exception("Login inválido")
 
+/** Reconexão com uma conta Riot diferente da conta da chave (403 em `atualizar`); [nome] = conta certa. */
+class OutraContaRiot(val nome: String) : Exception("Outra conta Riot")
+
 /** O painel não conhece mais esta chave do app (404 com `{"erro":"conta não encontrada"}`). */
 class ContaNaoEncontrada : Exception("Conta não encontrada")
 
@@ -47,7 +50,10 @@ class PainelCliente(
         return Conectado(r.texto("nome"), r.texto("chave"))
     }
 
-    /** Manda o ssid novo; devolve o nome. Lança [ContaNaoEncontrada] no 404. */
+    /**
+     * Manda o ssid novo; devolve o nome. Lança [ContaNaoEncontrada] no 404,
+     * [OutraContaRiot] se o ssid é de outra conta Riot e [LoginInvalido] se a Riot recusou.
+     */
     suspend fun atualizar(chave: String, ssid: String): String =
         postar("atualizar", "chave" to chave, "ssid" to ssid).texto("nome")
 
@@ -85,13 +91,14 @@ class PainelCliente(
                 .post(corpo.toRequestBody("application/json".toMediaType()))
                 .build()
             http.newCall(pedido).execute().use { resp ->
+                val texto = resp.body?.string()
                 when {
-                    resp.code == 403 && rota == "entrar" -> throw LoginInvalido()
-                    resp.code == 404 && ehContaNaoEncontrada(resp.body?.string()) -> throw ContaNaoEncontrada()
+                    resp.code == 403 && (rota == "entrar" || rota == "atualizar") -> throw erro403(texto)
+                    resp.code == 404 && ehContaNaoEncontrada(texto) -> throw ContaNaoEncontrada()
                     !resp.isSuccessful -> throw IOException("Painel respondeu HTTP ${resp.code} em $rota")
                 }
                 try {
-                    Json.parseToJsonElement(resp.body!!.string()).jsonObject
+                    Json.parseToJsonElement(texto ?: "").jsonObject
                 } catch (e: IllegalArgumentException) {
                     throw IOException("Resposta inválida do painel em $rota")
                 }
@@ -103,6 +110,16 @@ class PainelCliente(
      * conta removida. Um 404 genérico (rota ausente, HTML do Next/Vercel) vira
      * IOException — senão um deploy errado deslogaria todo mundo.
      */
+    /** `{"erro":"outra conta Riot","nome":…}` → [OutraContaRiot]; qualquer outro 403 → [LoginInvalido]. */
+    private fun erro403(corpo: String?): Exception = try {
+        val o = Json.parseToJsonElement(corpo ?: "").jsonObject
+        val erro = (o["erro"] as? JsonPrimitive)?.content
+        val nome = (o["nome"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+        if (erro == "outra conta Riot" && nome != null) OutraContaRiot(nome) else LoginInvalido()
+    } catch (_: Exception) {
+        LoginInvalido()
+    }
+
     private fun ehContaNaoEncontrada(corpo: String?): Boolean = try {
         val erro = Json.parseToJsonElement(corpo ?: "").jsonObject["erro"]
         (erro as? JsonPrimitive)?.takeIf { it.isString }?.content == "conta não encontrada"

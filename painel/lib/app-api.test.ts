@@ -19,7 +19,7 @@ vi.mock("./contas", () => ({
   inserirContaApp: m.inserirContaApp,
   assumirConta: m.assumirConta,
   contaPorChave: m.contaPorChave,
-  atualizarSsidPorChave: m.atualizarSsidPorChave,
+  atualizarSsidDaMesmaConta: m.atualizarSsidPorChave,
   assumirContaPorPuuid: vi.fn(),
   inserirContaPuuid: vi.fn(),
 }));
@@ -96,21 +96,9 @@ describe("conectar", () => {
 });
 
 describe("atualizar", () => {
-  const chave = "k".repeat(43);
-  it("chave desconhecida dá 404", async () => {
-    m.atualizarSsidPorChave.mockResolvedValue(null);
-    expect(await atualizar({ chave, ssid })).toEqual({
-      status: 404,
-      corpo: { erro: "conta não encontrada" },
-    });
-  });
-  it("chave conhecida dá 200", async () => {
-    m.atualizarSsidPorChave.mockResolvedValue("Ana");
-    expect(await atualizar({ chave, ssid })).toEqual({ status: 200, corpo: { nome: "Ana" } });
-    expect(m.atualizarSsidPorChave).toHaveBeenCalledWith(hashChave(chave), ssid);
-  });
-  it("chave curta dá 400", async () => {
+  it("chave curta ou sem ssid dá 400 (casos com Riot em entrar.test.ts)", async () => {
     expect((await atualizar({ chave: "curta", ssid })).status).toBe(400);
+    expect((await atualizar({ chave: "k".repeat(43), ssid: " " })).status).toBe(400);
   });
 });
 

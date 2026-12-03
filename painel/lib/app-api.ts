@@ -4,7 +4,7 @@ import {
   inserirContaApp,
   assumirConta,
   contaPorChave,
-  atualizarSsidPorChave,
+  atualizarSsidDaMesmaConta,
   assumirContaPorPuuid,
   inserirContaPuuid,
 } from "./contas";
@@ -92,13 +92,25 @@ export async function entrar(entrada: unknown): Promise<Resposta> {
   }
 }
 
+/**
+ * Reconectar: o ssid novo tem de ser da mesma conta Riot da chave. A Riot diz o puuid;
+ * o PATCH só pega a linha da chave com puuid vazio (preenche) ou igual.
+ */
 export async function atualizar(entrada: unknown): Promise<Resposta> {
   const chave = lerChave(entrada);
   const ssid = lerSsid(entrada);
   if (!chave || !ssid) return INVALIDO;
   try {
-    const nome = await atualizarSsidPorChave(hashChave(chave), ssid);
-    return nome === null ? NAO_ENCONTRADA : { status: 200, corpo: { nome } };
+    const riot = await entrarNaRiot(ssid);
+    if (riot.tipo === "invalido") return LOGIN_INVALIDO;
+    if (riot.tipo === "fora") return RIOT_FORA;
+    const hash = hashChave(chave);
+    const r = await atualizarSsidDaMesmaConta(hash, riot.puuid, riot.ssid);
+    if (r.tipo === "ok") return { status: 200, corpo: { nome: r.nome } };
+    // Nada mudou: chave desconhecida (404) ou conta Riot diferente (403).
+    const conta = await contaPorChave(hash);
+    if (!conta) return NAO_ENCONTRADA;
+    return { status: 403, corpo: { erro: "outra conta Riot", nome: conta.nome } };
   } catch (e) {
     return falha(e);
   }

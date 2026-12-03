@@ -107,12 +107,27 @@ export async function contaPorChave(
   return linhas[0] ?? null;
 }
 
-export async function atualizarSsidPorChave(hash: string, ssid: string): Promise<string | null> {
-  const res = await chamar(`?chave_app_hash=eq.${encodeURIComponent(hash)}&select=nome`, {
-    method: "PATCH",
-    body: { ssid, status: "novo", status_msg: null },
-    representation: true,
-  });
+/**
+ * Reconexão: troca o ssid da conta da chave só se ela for da mesma conta Riot
+ * (puuid vazio, que é preenchido aqui, ou igual). Um PATCH só, atômico.
+ * "nenhuma" = chave desconhecida ou puuid diferente; "conflito" = o puuid já é de outra linha.
+ */
+export async function atualizarSsidDaMesmaConta(
+  hash: string,
+  puuid: string,
+  ssid: string,
+): Promise<{ tipo: "ok"; nome: string } | { tipo: "nenhuma" } | { tipo: "conflito" }> {
+  const p = encodeURIComponent(puuid);
+  const res = await chamar(
+    `?chave_app_hash=eq.${encodeURIComponent(hash)}&or=(puuid.is.null,puuid.eq.${p})&select=nome`,
+    {
+      method: "PATCH",
+      body: { ssid, status: "novo", status_msg: null, puuid },
+      representation: true,
+      aceitar: [409],
+    },
+  );
+  if (res.status === 409) return { tipo: "conflito" };
   const linhas = (await res.json()) as { nome: string }[];
-  return linhas[0]?.nome ?? null;
+  return linhas[0] ? { tipo: "ok", nome: linhas[0].nome } : { tipo: "nenhuma" };
 }

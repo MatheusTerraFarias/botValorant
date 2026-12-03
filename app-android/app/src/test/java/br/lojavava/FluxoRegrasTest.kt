@@ -1,6 +1,7 @@
 package br.lojavava
 
 import br.lojavava.painel.LoginInvalido
+import br.lojavava.painel.OutraContaRiot
 import br.lojavava.riot.CookieExpirado
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -43,5 +44,13 @@ class FluxoRegrasTest {
     @Test
     fun falhaNaReconexaoMantemAMensagemDeSempre() {
         assertEquals(Tela.Login(MSG_FALHA), telaDeErroNoLogin(IOException("x"), novoLogin = false))
+    }
+
+    @Test
+    fun reconectarComOutraContaRiotPedeAContaCerta() {
+        assertEquals(
+            Tela.Login("Essa é outra conta Riot. Entre com a conta Ana."),
+            telaDeErroNoLogin(OutraContaRiot("Ana"), novoLogin = false),
+        )
     }
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { entrar } from "./app-api";
+import { entrar, atualizar } from "./app-api";
 import { hashChave } from "./chave-app";
 
 // Rota POST /api/app/entrar ponta a ponta: fetch falso para a Riot e o Supabase.
@@ -132,5 +132,63 @@ describe("entrar", () => {
     montar(riotOk(), () => new Response("x", { status: 500 }));
     expect(await entrar({ ssid: SSID })).toEqual({ status: 500, corpo: { erro: "tente de novo" } });
     expect(JSON.stringify(spy.mock.calls)).not.toContain(SSID);
+  });
+});
+
+describe("atualizar (reconectar)", () => {
+  const chave = "k".repeat(43);
+  const hash = hashChave(chave);
+
+  it("mesma conta Riot (ou puuid vazio) troca o ssid e grava o puuid num PATCH só", async () => {
+    montar(riotOk("Zeus", "puuid-1"), () => json([{ nome: "Ana" }]));
+    expect(await atualizar({ chave, ssid: SSID })).toEqual({ status: 200, corpo: { nome: "Ana" } });
+    expect(chamadas).toHaveLength(1);
+    const patch = chamadas[0];
+    expect(patch.method).toBe("PATCH");
+    expect(patch.url).toContain(`chave_app_hash=eq.${hash}`);
+    expect(decodeURIComponent(patch.url)).toContain("or=(puuid.is.null,puuid.eq.puuid-1)");
+    expect(patch.body).toEqual({ ssid: SSID, status: "novo", status_msg: null, puuid: "puuid-1" });
+    expect(patch.body).not.toHaveProperty("ativo");
+  });
+  it("outra conta Riot dá 403 com o nome da conta da chave, sem mexer na linha", async () => {
+    montar(riotOk("Outro", "puuid-2"), (c) =>
+      c.method === "PATCH" ? json([]) : json([{ id: "c1", nome: "Ana", status: "ok", ativo: true }]),
+    );
+    expect(await atualizar({ chave, ssid: SSID })).toEqual({
+      status: 403,
+      corpo: { erro: "outra conta Riot", nome: "Ana" },
+    });
+    expect(chamadas.map((c) => c.method)).toEqual(["PATCH", "GET"]);
+  });
+  it("puuid já ligado a outra linha (409) também é outra conta", async () => {
+    montar(riotOk("Outro", "puuid-2"), (c) =>
+      c.method === "PATCH"
+        ? json({ code: "23505" }, 409)
+        : json([{ id: "c1", nome: "Ana", status: "ok", ativo: true }]),
+    );
+    expect((await atualizar({ chave, ssid: SSID })).status).toBe(403);
+  });
+  it("chave desconhecida dá 404", async () => {
+    montar(riotOk(), () => json([]));
+    expect(await atualizar({ chave, ssid: SSID })).toEqual({
+      status: 404,
+      corpo: { erro: "conta não encontrada" },
+    });
+  });
+  it("ssid inválido dá 403 login inválido e não toca no Supabase", async () => {
+    montar(
+      (url) =>
+        url.startsWith("https://auth.riotgames.com/authorize") ? new Response("", { status: 200 }) : null,
+      () => json([]),
+    );
+    expect(await atualizar({ chave, ssid: SSID })).toEqual({ status: 403, corpo: { erro: "login inválido" } });
+    expect(chamadas).toHaveLength(0);
+  });
+  it("Riot fora dá 503", async () => {
+    montar(
+      (url) => (url.startsWith("https://auth.riotgames.com") ? new Response("", { status: 502 }) : null),
+      () => json([]),
+    );
+    expect((await atualizar({ chave, ssid: SSID })).status).toBe(503);
   });
 });
