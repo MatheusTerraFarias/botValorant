@@ -137,8 +137,8 @@ class FakeRepoStats:
         self.partidas = []
         self.puuids = []
 
-    def ids_gravados(self, conta_id):
-        return set(self.existentes)
+    def ids_gravados(self, conta_id, ids):
+        return set(self.existentes) & set(ids)
 
     def gravar_elo(self, linha):
         self.elos.append(linha)
@@ -218,9 +218,12 @@ def test_repo_stats_upserts_e_consulta():
     responses.add(responses.POST, f"{URL}/rest/v1/elo_conta", status=201)
     responses.add(responses.POST, f"{URL}/rest/v1/partida_conta", status=201)
     repo = RepoStats(URL + "/", KEY)
-    assert repo.ids_gravados("c1") == {"m1", "m9"}
+    assert repo.ids_gravados("c1", ["m1", "m9"]) == {"m1", "m9"}
+    assert repo.ids_gravados("c1", []) == set()
+    assert len(responses.calls) == 1
     get = responses.calls[0].request
     assert "conta_id=eq.c1" in get.url and get.headers["apikey"] == KEY
+    assert "match_id=in.%28m1%2Cm9%29" in get.url or "match_id=in.(m1,m9)" in get.url
     repo.gravar_elo({"conta_id": "c1", "data": "2026-12-03"})
     repo.gravar_partidas([{"conta_id": "c1", "match_id": "m2"}])
     repo.gravar_partidas([])  # nada a gravar: nenhuma chamada

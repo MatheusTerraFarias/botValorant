@@ -166,6 +166,11 @@ describe("grupo", () => {
     });
     expect(m.contaPorChave).toHaveBeenCalledWith(hashChave(chave));
   });
+  it("conta inativa dá 403", async () => {
+    m.contaPorChave.mockResolvedValue({ id: "c1", nome: "Ana", status: "ok", ativo: false });
+    expect(await grupo({ chave })).toEqual({ status: 403, corpo: { erro: "conta inativa" } });
+    expect(m.grupoDoBot).not.toHaveBeenCalled();
+  });
   it("chave desconhecida dá 404", async () => {
     m.contaPorChave.mockResolvedValue(null);
     expect(await grupo({ chave })).toEqual({ status: 404, corpo: { erro: "conta não encontrada" } });
@@ -193,6 +198,11 @@ describe("partidasMembro", () => {
     m.partidasDoMembro.mockResolvedValue(partidas);
     expect(await partidasMembro({ chave, conta })).toEqual({ status: 200, corpo: { partidas } });
     expect(m.partidasDoMembro).toHaveBeenCalledWith(conta, "c1");
+  });
+  it("conta inativa dá 403", async () => {
+    m.contaPorChave.mockResolvedValue({ id: "c1", nome: "Ana", status: "ok", ativo: false });
+    expect(await partidasMembro({ chave, conta })).toEqual({ status: 403, corpo: { erro: "conta inativa" } });
+    expect(m.partidasDoMembro).not.toHaveBeenCalled();
   });
   it("membro inativo/inexistente dá 404", async () => {
     m.contaPorChave.mockResolvedValue({ id: "c1", nome: "Ana", status: "ok", ativo: true });

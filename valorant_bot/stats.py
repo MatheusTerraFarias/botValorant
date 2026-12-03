@@ -20,11 +20,17 @@ class RepoStats:
             "Content-Type": "application/json",
         })
 
-    def ids_gravados(self, conta_id: str) -> set[str]:
-        """match_id das partidas já gravadas da conta."""
+    def ids_gravados(self, conta_id: str, ids: list[str]) -> set[str]:
+        """Dos `ids`, os match_id já gravados da conta."""
+        if not ids:
+            return set()
         r = self._s.get(
             self._base + "partida_conta",
-            params={"select": "match_id", "conta_id": f"eq.{conta_id}"},
+            params={
+                "select": "match_id",
+                "conta_id": f"eq.{conta_id}",
+                "match_id": "in.(" + ",".join(ids) + ")",
+            },
             timeout=TIMEOUT,
         )
         r.raise_for_status()
@@ -144,8 +150,8 @@ def coletar(sessao, conta_id: str, repo, data: str) -> None:
         sessao.get(f"/mmr/v1/players/{puuid}/competitiveupdates?startIndex=0&endIndex=20&queue=competitive")
     )
     historico = sessao.get(f"/match-history/v1/history/{puuid}?startIndex=0&endIndex={ULTIMAS_PARTIDAS}")
-    ids = [h["MatchID"] for h in historico.get("History") or [] if h.get("MatchID")]
-    gravados = repo.ids_gravados(conta_id)
+    ids = list(dict.fromkeys(h["MatchID"] for h in historico.get("History") or [] if h.get("MatchID")))
+    gravados = repo.ids_gravados(conta_id, ids)
     linhas = []
     for match_id in ids:
         if match_id in gravados:

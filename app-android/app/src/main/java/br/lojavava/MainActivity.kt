@@ -543,13 +543,8 @@ fun App(fluxo: Fluxo) {
                             val gastoVp by produceState<Int?>(null, estadoColecao) {
                                 val ids = (estadoColecao as? EstadoColecao.Pronta)?.ids
                                 value = if (ids == null) null else try {
-                                    val passe = try {
-                                        fluxo.catalogo.niveisDePasse()
-                                    } catch (e: CancellationException) {
-                                        throw e
-                                    } catch (_: Exception) {
-                                        emptySet()
-                                    }
+                                    // Sem a lista do passe não dá para excluir as skins dele: falha esconde o cartão.
+                                    val passe = fluxo.catalogo.niveisDePasse()
                                     estimarGasto(ids, fluxo.catalogo.detalhes(), fluxo.catalogo.precos(), passe)
                                 } catch (e: CancellationException) {
                                     throw e

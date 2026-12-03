@@ -140,12 +140,15 @@ export async function historico(entrada: unknown): Promise<Resposta> {
   }
 }
 
+const INATIVA: Resposta = { status: 403, corpo: { erro: "conta inativa" } };
+
 export async function grupo(entrada: unknown): Promise<Resposta> {
   const chave = lerChave(entrada);
   if (!chave) return INVALIDO;
   try {
     const conta = await contaPorChave(hashChave(chave));
     if (!conta) return NAO_ENCONTRADA;
+    if (!conta.ativo) return INATIVA;
     const membros = (await grupoDoBot()).map((m) => ({ ...m, voce: m.id === conta.id }));
     return { status: 200, corpo: { membros } };
   } catch (e) {
@@ -162,6 +165,7 @@ export async function partidasMembro(entrada: unknown): Promise<Resposta> {
   try {
     const conta = await contaPorChave(hashChave(chave));
     if (!conta) return NAO_ENCONTRADA;
+    if (!conta.ativo) return INATIVA;
     const partidas = await partidasDoMembro(alvo, conta.id);
     return partidas === null ? NAO_ENCONTRADA : { status: 200, corpo: { partidas } };
   } catch (e) {

@@ -45,7 +45,7 @@ val PaletaClara = Paleta(
     cartao = Color(0xFFFFFFFF),
     cartaoAlto = Color(0xFFEAEEF2),
     borda = Color(0xFFD5DCE3),
-    destaque = Color(0xFF0FA88F), // teal mais fechado, para contrastar no branco
+    destaque = Color(0xFF0A7C6A), // teal mais fechado, para contrastar no branco
     sobreDestaque = Color(0xFFFFFFFF),
     texto = Color(0xFF12181F),
     textoFraco = Color(0xFF5B6672),
@@ -97,7 +97,9 @@ fun TemaLoja(modo: ModoTema = ModoTema.Sistema, conteudo: @Composable () -> Unit
     if (!view.isInEditMode) {
         SideEffect {
             val janela = (view.context as? Activity)?.window ?: return@SideEffect
-            WindowCompat.getInsetsController(janela, view).isAppearanceLightStatusBars = !escuro
+            val ctl = WindowCompat.getInsetsController(janela, view)
+            ctl.isAppearanceLightStatusBars = !escuro
+            ctl.isAppearanceLightNavigationBars = !escuro
         }
     }
     CompositionLocalProvider(LocalPaleta provides paleta) {
