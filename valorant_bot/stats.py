@@ -1,7 +1,10 @@
 """Coleta de elo e partidas de cada conta (Riot) e gravação no Supabase (PostgREST, chave service_role)."""
+import logging
 from datetime import datetime, timezone
 
 import requests
+
+log = logging.getLogger(__name__)
 
 TIMEOUT = 15
 ULTIMAS_PARTIDAS = 10
@@ -136,7 +139,14 @@ def coletar(sessao, conta_id: str, repo, data: str) -> None:
     for match_id in ids:
         if match_id in gravados:
             continue
-        linha = parse_partida(sessao.get(f"/match-details/v1/matches/{match_id}"), puuid, conta_id, rr_por_partida)
+        try:
+            linha = parse_partida(
+                sessao.get(f"/match-details/v1/matches/{match_id}"), puuid, conta_id, rr_por_partida
+            )
+        except Exception as e:
+            # Uma partida com erro nao trava as outras; so o tipo (a mensagem pode trazer URL).
+            log.warning("Falha ao ler uma partida: %s", type(e).__name__)
+            continue
         if linha is not None and linha["match_id"]:
             linhas.append(linha)
     repo.gravar_partidas(linhas)

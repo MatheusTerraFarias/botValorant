@@ -193,6 +193,19 @@ def test_coletar_sem_card_ainda_grava_elo():
     assert repo.partidas == []
 
 
+@responses.activate
+def test_partida_com_erro_nao_trava_as_outras(caplog):
+    _mock_riot(ids=("m1", "m2", "m3"))
+    responses.replace(responses.GET, f"{PD}/match-details/v1/matches/m2", status=500)
+    repo = FakeRepoStats()
+    with caplog.at_level(logging.WARNING):
+        stats.coletar(_sessao(), "c1", repo, "2026-12-03")
+    assert [p["match_id"] for p in repo.partidas] == ["m1", "m3"]
+    avisos = [r for r in caplog.records if r.levelno == logging.WARNING]
+    assert len(avisos) == 1 and "HTTPError" in avisos[0].getMessage()
+    assert "pvp.net" not in caplog.text
+
+
 # --- RepoStats ---
 
 @responses.activate
