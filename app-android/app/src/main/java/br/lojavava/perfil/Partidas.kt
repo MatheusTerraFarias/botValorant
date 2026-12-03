@@ -56,6 +56,9 @@ data class Partida(
     val tirosTotal: Int = 0,
     /** Pontos de rank ganhos/perdidos (só competitivo); null = sem dado. */
     val rr: Int? = null,
+    /** `mapId` em minúsculas e uuid do seu agente (minúsculo), para as estatísticas; "" = sem dado. */
+    val mapaId: String = "",
+    val agenteId: String = "",
 ) {
     /** % de tiros na cabeça; null se não houve tiro. */
     val hs: Int? get() = hsPercentual(tirosCabeca, tirosTotal)
@@ -193,6 +196,8 @@ fun parsePartida(
         fila = fila,
         tirosCabeca = meusTiros?.first ?: 0,
         tirosTotal = meusTiros?.second ?: 0,
+        mapaId = caminhoMapa.lowercase(),
+        agenteId = jogador?.texto("characterId")?.lowercase() ?: "",
     )
 }
 

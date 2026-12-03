@@ -60,7 +60,11 @@ import br.lojavava.ui.ColecaoTela
 import br.lojavava.ui.DesejosTela
 import br.lojavava.ui.HistoricoTela
 import br.lojavava.historico.HistoricoViewModel
+import br.lojavava.galera.EstadoGalera
 import br.lojavava.galera.GaleraViewModel
+import br.lojavava.perfil.EstadoPartidas
+import br.lojavava.perfil.EstatisticasViewModel
+import br.lojavava.ui.EstatisticasTela
 import br.lojavava.ui.GaleraTela
 import br.lojavava.ui.PerfilTela
 import br.lojavava.perfil.PerfilViewModel
@@ -361,6 +365,13 @@ fun App(fluxo: Fluxo) {
     val galera: GaleraViewModel = viewModel {
         GaleraViewModel(fluxo.painel, lerChave = { fluxo.guardado.chave }, aoContaRemovida = fluxo::contaRemovida)
     }
+    val estatisticas: EstatisticasViewModel = viewModel {
+        EstatisticasViewModel(
+            fluxo.painel,
+            lerChave = { fluxo.guardado.chave },
+            membrosConhecidos = { (galera.estado.value as? EstadoGalera.Pronto)?.membros },
+        )
+    }
     val perfil: PerfilViewModel = viewModel {
         PerfilViewModel(
             fluxo.riot,
@@ -383,13 +394,14 @@ fun App(fluxo: Fluxo) {
     }
     // Estado de cada aba (busca, rolagem) sobrevive à ida para a tela da skin e à troca de aba.
     val abasSalvas = rememberSaveableStateHolder()
-    DisposableEffect(fluxo, loja, colecao, perfil, historico, galera, jogador, abasSalvas) {
+    DisposableEffect(fluxo, loja, colecao, perfil, historico, galera, estatisticas, jogador, abasSalvas) {
         fluxo.pararAbas = {
             loja.parar()
             colecao.parar()
             perfil.parar()
             historico.parar()
             galera.parar()
+            estatisticas.parar()
             jogador.parar()
             Aba.entries.forEach { abasSalvas.removeState(it.name) }
         }
@@ -498,6 +510,14 @@ fun App(fluxo: Fluxo) {
                                         historico::recarregar,
                                         aoVoltar,
                                     )
+                                },
+                                estatisticas = { aoVoltar ->
+                                    // Partidas do servidor: uma vez por login, quando as estatísticas abrem.
+                                    LaunchedEffect(fluxo.sessaoLoja) { estatisticas.carregar(fluxo.sessaoLoja) }
+                                    val estadoEstatisticas by estatisticas.estado.collectAsState()
+                                    val partidasApp = (estadoPerfil.partidas as? EstadoPartidas.Prontas)
+                                        ?.detalhes?.values?.filterNotNull().orEmpty()
+                                    EstatisticasTela(estadoEstatisticas, partidasApp, fluxo.catalogo, aoVoltar)
                                 },
                             )
                         }

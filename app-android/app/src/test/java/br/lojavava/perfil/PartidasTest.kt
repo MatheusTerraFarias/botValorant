@@ -70,6 +70,9 @@ class PartidasTest {
         assertNull(p.mapaSplash)
         assertNull(p.mapaFaixa)
         assertEquals("", p.id)
+        // Chaves cruas (minúsculas) para juntar com as partidas do servidor nas estatísticas.
+        assertEquals("/game/maps/jam/jam", p.mapaId)
+        assertEquals("x", p.agenteId)
     }
 
     @Test
