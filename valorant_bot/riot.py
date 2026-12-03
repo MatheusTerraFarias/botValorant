@@ -12,7 +12,8 @@ AUTHORIZE_URL = (
 ENTITLEMENTS_URL = "https://entitlements.auth.riotgames.com/api/token/v1"
 USERINFO_URL = "https://auth.riotgames.com/userinfo"
 VERSION_URL = "https://valorant-api.com/v1/version"
-STORE_URL = "https://pd.na.a.pvp.net/store/v3/storefront/{puuid}"
+PD_URL = "https://pd.na.a.pvp.net"
+STORE_URL = PD_URL + "/store/v3/storefront/{puuid}"
 
 CLIENT_PLATFORM = (
     "ew0KCSJwbGF0Zm9ybVR5cGUiOiAiUEMiLA0KCSJwbGF0Zm9ybU9TIjogIldpbmRvd3MiLA0KCSJwbGF0"
@@ -56,8 +57,41 @@ def reauth(ssid: str) -> tuple[str, str]:
     return tokens[0], resp.cookies.get("ssid") or ssid
 
 
-def buscar_loja(ssid: str) -> tuple[dict, str]:
-    """Devolve (json_da_loja, ssid_atual)."""
+class Sessao:
+    """Uma reautenticação por conta, reaproveitada pela loja e pelas estatísticas."""
+
+    def __init__(self, token: str, ssid: str, entitlements: str, userinfo: dict, versao: str):
+        self.token = token
+        self.ssid = ssid
+        self.entitlements = entitlements
+        self.userinfo = userinfo
+        self.puuid = userinfo["sub"]
+        self.versao = versao
+
+    def _headers(self) -> dict:
+        return {
+            "Authorization": f"Bearer {self.token}",
+            "X-Riot-Entitlements-JWT": self.entitlements,
+            "X-Riot-ClientVersion": self.versao,
+            "X-Riot-ClientPlatform": CLIENT_PLATFORM,
+        }
+
+    def get(self, caminho: str) -> dict:
+        """GET em pd.na.a.pvp.net (caminho começando com /)."""
+        r = requests.get(PD_URL + caminho, headers=self._headers(), timeout=TIMEOUT)
+        r.raise_for_status()
+        return r.json()
+
+    def loja(self) -> dict:
+        r = requests.post(
+            STORE_URL.format(puuid=self.puuid), headers=self._headers(), json={}, timeout=TIMEOUT
+        )
+        r.raise_for_status()
+        return r.json()
+
+
+def abrir_sessao(ssid: str) -> Sessao:
+    """Reautentica e junta token, entitlements, userinfo (puuid/nick) e versão do cliente."""
     token, ssid_atual = reauth(ssid)
     auth = {"Authorization": f"Bearer {token}"}
 
@@ -67,22 +101,15 @@ def buscar_loja(ssid: str) -> tuple[dict, str]:
 
     r = requests.get(USERINFO_URL, headers=auth, timeout=TIMEOUT)
     r.raise_for_status()
-    puuid = r.json()["sub"]
+    userinfo = r.json()
 
     r = requests.get(VERSION_URL, timeout=TIMEOUT)
     r.raise_for_status()
     versao = r.json()["data"]["riotClientVersion"]
+    return Sessao(token, ssid_atual, entitlements, userinfo, versao)
 
-    r = requests.post(
-        STORE_URL.format(puuid=puuid),
-        headers={
-            **auth,
-            "X-Riot-Entitlements-JWT": entitlements,
-            "X-Riot-ClientVersion": versao,
-            "X-Riot-ClientPlatform": CLIENT_PLATFORM,
-        },
-        json={},
-        timeout=TIMEOUT,
-    )
-    r.raise_for_status()
-    return r.json(), ssid_atual
+
+def buscar_loja(ssid: str) -> tuple[dict, str]:
+    """Devolve (json_da_loja, ssid_atual)."""
+    sessao = abrir_sessao(ssid)
+    return sessao.loja(), sessao.ssid

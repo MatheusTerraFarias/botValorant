@@ -1,0 +1,267 @@
+import json
+import logging
+from datetime import datetime, timezone
+
+import pytest
+import responses
+
+from valorant_bot import main, riot, stats
+from valorant_bot.skins import Oferta
+from valorant_bot.stats import RepoStats
+
+from tests.test_main import GRUPO, FakeRepo, FakeWpp
+from tests.test_main import setup as preparar
+
+PUUID = "PUUID-1"
+PD = "https://pd.na.a.pvp.net"
+URL = "https://proj.supabase.co"
+KEY = "chave-secreta"
+
+
+@pytest.fixture(autouse=True)
+def _sem_pausa(monkeypatch):
+    monkeypatch.setattr(main, "PAUSA_ENTRE_ENVIOS", 0)
+
+
+def _sessao():
+    return riot.Sessao(
+        "TOKEN", "SSID", "ENT", {"sub": PUUID, "acct": {"game_name": "Zeus", "tag_line": "BR1"}}, "v1"
+    )
+
+
+MMR = {"LatestCompetitiveUpdate": {"TierAfterUpdate": 18, "RankedRatingAfterUpdate": 47}}
+
+
+def _detalhe(match_id="m1", com_rounds=True, venceu=True):
+    det = {
+        "matchInfo": {
+            "matchId": match_id,
+            "mapId": "/Game/Maps/Ascent/Ascent",
+            "queueID": "competitive",
+            "gameStartMillis": 1764720000000,
+        },
+        "players": [
+            {
+                "subject": PUUID,
+                "characterId": "agente-uuid",
+                "teamId": "Blue",
+                "stats": {"score": 5400, "roundsPlayed": 20, "kills": 22, "deaths": 15, "assists": 6},
+            },
+            {
+                "subject": "outro",
+                "characterId": "x",
+                "teamId": "Red",
+                "stats": {"score": 1, "roundsPlayed": 20, "kills": 1, "deaths": 1, "assists": 1},
+            },
+        ],
+        "teams": [
+            {"teamId": "Blue", "won": venceu, "roundsPlayed": 20},
+            {"teamId": "Red", "won": not venceu, "roundsPlayed": 20},
+        ],
+    }
+    if com_rounds:
+        det["roundResults"] = [
+            {"playerStats": [
+                {"subject": PUUID, "damage": [
+                    {"headshots": 2, "bodyshots": 3, "legshots": 1},
+                    {"headshots": 1, "bodyshots": 0, "legshots": 0},
+                ]},
+                {"subject": "outro", "damage": [{"headshots": 9, "bodyshots": 9, "legshots": 9}]},
+            ]},
+            {"playerStats": [{"subject": PUUID, "damage": [{"headshots": 0, "bodyshots": 2, "legshots": 1}]}]},
+        ]
+    return det
+
+
+# --- parse ---
+
+def test_parse_mmr():
+    assert stats.parse_mmr(MMR) == (18, 47)
+    assert stats.parse_mmr({}) == (None, None)
+    assert stats.parse_mmr({"LatestCompetitiveUpdate": None}) == (None, None)
+
+
+def test_parse_rr_por_partida():
+    upd = {"Matches": [{"MatchID": "m1", "RankedRatingEarned": 18}, {"MatchID": "m2", "RankedRatingEarned": -15}]}
+    assert stats.parse_rr_por_partida(upd) == {"m1": 18, "m2": -15}
+    assert stats.parse_rr_por_partida({}) == {}
+
+
+def test_parse_hs_soma_so_o_jogador():
+    assert stats.parse_hs(_detalhe(), PUUID) == (3, 10)
+    assert stats.parse_hs(_detalhe(com_rounds=False), PUUID) == (None, None)
+
+
+def test_parse_partida():
+    linha = stats.parse_partida(_detalhe(), PUUID, "c1", {"m1": 18})
+    assert linha == {
+        "conta_id": "c1",
+        "match_id": "m1",
+        "inicio": datetime.fromtimestamp(1764720000, timezone.utc).isoformat(),
+        "fila": "competitive",
+        "mapa": "/Game/Maps/Ascent/Ascent",
+        "agente": "agente-uuid",
+        "venceu": True,
+        "k": 22,
+        "d": 15,
+        "a": 6,
+        "score": 5400,
+        "rounds": 20,
+        "hs_cabeca": 3,
+        "hs_total": 10,
+        "rr": 18,
+    }
+
+
+def test_parse_partida_derrota_sem_rr_e_rounds_pelo_round_results():
+    det = _detalhe(venceu=False)
+    del det["teams"]
+    linha = stats.parse_partida(det, PUUID, "c1", {})
+    assert linha["venceu"] is None
+    assert linha["rounds"] == 2
+    assert linha["rr"] is None
+    det = _detalhe(venceu=False)
+    assert stats.parse_partida(det, PUUID, "c1", {})["venceu"] is False
+
+
+def test_parse_partida_sem_o_jogador_devolve_none():
+    assert stats.parse_partida(_detalhe(), "ninguem", "c1", {}) is None
+
+
+# --- coleta ---
+
+class FakeRepoStats:
+    def __init__(self, existentes=()):
+        self.existentes = set(existentes)
+        self.elos = []
+        self.partidas = []
+
+    def ids_gravados(self, conta_id):
+        return set(self.existentes)
+
+    def gravar_elo(self, linha):
+        self.elos.append(linha)
+
+    def gravar_partidas(self, linhas):
+        self.partidas.extend(linhas)
+
+
+def _mock_riot(ids=("m1", "m2")):
+    responses.add(
+        responses.GET, f"{PD}/personalization/v3/players/{PUUID}/playerloadout",
+        json={"Identity": {"PlayerCardID": "card-1"}},
+    )
+    responses.add(responses.GET, f"{PD}/mmr/v1/players/{PUUID}", json=MMR)
+    responses.add(
+        responses.GET, f"{PD}/mmr/v1/players/{PUUID}/competitiveupdates",
+        json={"Matches": [{"MatchID": "m2", "RankedRatingEarned": 12}]},
+    )
+    responses.add(
+        responses.GET, f"{PD}/match-history/v1/history/{PUUID}",
+        json={"History": [{"MatchID": i, "GameStartTime": 1, "QueueID": "competitive"} for i in ids]},
+    )
+    for i in ids:
+        responses.add(responses.GET, f"{PD}/match-details/v1/matches/{i}", json=_detalhe(i))
+
+
+@responses.activate
+def test_coletar_grava_elo_e_so_partidas_novas():
+    _mock_riot()
+    repo = FakeRepoStats(existentes={"m1"})
+    stats.coletar(_sessao(), "c1", repo, "2026-12-03")
+    assert repo.elos == [{"conta_id": "c1", "data": "2026-12-03", "tier": 18, "rr": 47, "nick": "Zeus", "card": "card-1"}]
+    assert [p["match_id"] for p in repo.partidas] == ["m2"]
+    assert repo.partidas[0]["rr"] == 12
+    urls = [c.request.url for c in responses.calls]
+    assert not any("matches/m1" in u for u in urls)
+    assert any("matches/m2" in u for u in urls)
+    cab = responses.calls[0].request.headers
+    assert cab["Authorization"] == "Bearer TOKEN" and cab["X-Riot-Entitlements-JWT"] == "ENT"
+    hist = next(c.request.url for c in responses.calls if "match-history" in c.request.url)
+    assert "endIndex=10" in hist
+
+
+@responses.activate
+def test_coletar_sem_card_ainda_grava_elo():
+    _mock_riot(ids=())
+    responses.replace(
+        responses.GET, f"{PD}/personalization/v3/players/{PUUID}/playerloadout", status=404
+    )
+    repo = FakeRepoStats()
+    stats.coletar(_sessao(), "c1", repo, "2026-12-03")
+    assert repo.elos[0]["card"] is None and repo.elos[0]["tier"] == 18
+    assert repo.partidas == []
+
+
+# --- RepoStats ---
+
+@responses.activate
+def test_repo_stats_upserts_e_consulta():
+    responses.add(responses.GET, f"{URL}/rest/v1/partida_conta", json=[{"match_id": "m1"}, {"match_id": "m9"}])
+    responses.add(responses.POST, f"{URL}/rest/v1/elo_conta", status=201)
+    responses.add(responses.POST, f"{URL}/rest/v1/partida_conta", status=201)
+    repo = RepoStats(URL + "/", KEY)
+    assert repo.ids_gravados("c1") == {"m1", "m9"}
+    get = responses.calls[0].request
+    assert "conta_id=eq.c1" in get.url and get.headers["apikey"] == KEY
+    repo.gravar_elo({"conta_id": "c1", "data": "2026-12-03"})
+    repo.gravar_partidas([{"conta_id": "c1", "match_id": "m2"}])
+    repo.gravar_partidas([])  # nada a gravar: nenhuma chamada
+    assert len(responses.calls) == 3
+    elo, part = responses.calls[1].request, responses.calls[2].request
+    assert elo.headers["Prefer"] == "resolution=merge-duplicates"
+    assert "conta_id" in elo.url and "data" in elo.url
+    assert part.headers["Prefer"] == "resolution=merge-duplicates"
+    assert "match_id" in part.url
+    assert json.loads(part.body) == [{"conta_id": "c1", "match_id": "m2"}]
+
+
+# --- integração com o envio ---
+
+class FakeSessao:
+    puuid = PUUID
+
+
+def test_rodar_coleta_apos_envio_com_a_mesma_sessao(monkeypatch):
+    preparar(monkeypatch, {"a": ([Oferta("s1", 875)], "a")})
+    ordem = []
+    wpp = FakeWpp()
+    orig = wpp.imagem_bytes
+
+    def imagem(*a):
+        ordem.append("envio")
+        orig(*a)
+
+    wpp.imagem_bytes = imagem
+    monkeypatch.setattr(stats, "coletar", lambda s, cid, repo, data: ordem.append(("coleta", s, cid)))
+    repo_stats = FakeRepoStats()
+    assert main.rodar(FakeRepo([{"nome": "A", "ssid": "a"}]), wpp, GRUPO, stats=repo_stats) == 0
+    assert ordem[0] == "envio"
+    assert ordem[1][0] == "coleta" and ordem[1][2] == "id-A"
+    assert ordem[1][1] is not None
+
+
+def test_falha_da_coleta_nao_impede_envio(monkeypatch, caplog):
+    preparar(monkeypatch, {"a": ([Oferta("s1", 875)], "a")})
+
+    def quebra(*a):
+        raise RuntimeError("segredo-token")
+
+    monkeypatch.setattr(stats, "coletar", quebra)
+    wpp = FakeWpp()
+    repo = FakeRepo([{"nome": "A", "ssid": "a"}])
+    with caplog.at_level(logging.WARNING):
+        assert main.rodar(repo, wpp, GRUPO, stats=FakeRepoStats()) == 0
+    assert ("imagem_bytes", GRUPO, b"JPG", "A") in wpp.chamadas
+    assert repo.atualizacoes[0][1]["status"] == "ok"
+    avisos = [r for r in caplog.records if r.levelno == logging.WARNING and "estatísticas" in r.getMessage()]
+    assert len(avisos) == 1 and "RuntimeError" in avisos[0].getMessage()
+    assert "segredo-token" not in caplog.text
+
+
+def test_sem_repo_stats_nao_coleta(monkeypatch):
+    preparar(monkeypatch, {"a": ([Oferta("s1", 875)], "a")})
+    chamou = []
+    monkeypatch.setattr(stats, "coletar", lambda *a: chamou.append(a))
+    assert main.rodar(FakeRepo([{"nome": "A", "ssid": "a"}]), FakeWpp(), GRUPO) == 0
+    assert chamou == []

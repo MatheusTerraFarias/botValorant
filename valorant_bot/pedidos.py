@@ -9,6 +9,7 @@ import requests
 from valorant_bot.config import carregar, configurar_logging
 from valorant_bot.historico import RepoHistorico
 from valorant_bot.main import rodar
+from valorant_bot.stats import RepoStats
 
 log = logging.getLogger(__name__)
 
@@ -97,9 +98,10 @@ def main() -> int:
     if cfg is None:
         return 2
     historico = RepoHistorico(cfg.sb_url, cfg.sb_key)
+    repo_stats = RepoStats(cfg.sb_url, cfg.sb_key)
     processar(
         RepoPedidos(cfg.sb_url, cfg.sb_key),
-        lambda: rodar(cfg.repo, cfg.wpp, cfg.grupo, forcar_acessorios=True, historico=historico),
+        lambda: rodar(cfg.repo, cfg.wpp, cfg.grupo, forcar_acessorios=True, historico=historico, stats=repo_stats),
     )
     return 0
 

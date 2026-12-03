@@ -5,6 +5,7 @@ import time
 from datetime import datetime, timedelta, timezone
 
 from valorant_bot import grade, riot, skins
+from valorant_bot import stats as estatisticas
 from valorant_bot.skins import Skin
 from valorant_bot.whatsapp import Wuzapi
 
@@ -145,14 +146,26 @@ def _gravar_historico(historico, conta: dict, ofertas: list, storefront: dict) -
         log.warning("Falha ao gravar o histórico de %s: %s", conta.get("nome"), type(e).__name__)
 
 
+def _coletar_stats(stats, sessao, conta: dict) -> None:
+    """Coleta elo e partidas da conta. Nunca propaga erro (o envio da loja nao depende disso)."""
+    if stats is None:
+        return
+    try:
+        data = datetime.now(BRASILIA).strftime("%Y-%m-%d")
+        estatisticas.coletar(sessao, conta["id"], stats, data)
+    except Exception as e:
+        # So o tipo: a mensagem pode trazer URL/token.
+        log.warning("Falha ao coletar as estatísticas de %s: %s", conta.get("nome"), type(e).__name__)
+
+
 def _processar_conta(
     conta: dict, cat: dict, cat_ac: dict | None, wpp: Wuzapi, grupo: str, forcar_acessorios: bool = False,
-    historico=None,
+    historico=None, stats=None,
 ) -> str | None:
     """Envia UMA mensagem da conta (imagem com o nome da conta; lista em texto so se a imagem falhar); devolve a assinatura dos acessorios se incluidos."""
     nome = conta["nome"]
     try:
-        storefront, ssid_atual = riot.buscar_loja(conta["ssid"])
+        sessao = riot.abrir_sessao(conta["ssid"])
     except riot.CookieExpirado:
         log.warning("Cookie expirado para %s", nome)
         url = os.environ.get("PAINEL_URL")
@@ -160,7 +173,19 @@ def _processar_conta(
         wpp.texto(grupo, f"⚠️ O login de {nome} expirou. Troque o cookie dessa conta no painel{sufixo}.")
         raise
     # Persistir o ssid renovado mesmo que o envio falhe depois.
-    conta["ssid"] = ssid_atual
+    conta["ssid"] = sessao.ssid
+    try:
+        return _enviar_loja(conta, sessao.loja(), cat, cat_ac, wpp, grupo, forcar_acessorios, historico)
+    finally:
+        # Depois do envio (mesma sessao, sem novo reauth); isolado.
+        _coletar_stats(stats, sessao, conta)
+
+
+def _enviar_loja(
+    conta: dict, storefront: dict, cat: dict, cat_ac: dict | None, wpp: Wuzapi, grupo: str,
+    forcar_acessorios: bool, historico,
+) -> str | None:
+    nome = conta["nome"]
     ofertas = skins.parse_loja(storefront)
     itens = []
     linhas = [f"🛒 Loja do {nome}"]
@@ -212,7 +237,9 @@ def _avisar(wpp: Wuzapi, grupo: str, msg: str) -> None:
         log.error("Falha ao avisar o grupo: %s: %s", type(e).__name__, e)
 
 
-def rodar(repo, wpp: Wuzapi, grupo: str, forcar_acessorios: bool = False, historico=None) -> int:
+def rodar(
+    repo, wpp: Wuzapi, grupo: str, forcar_acessorios: bool = False, historico=None, stats=None
+) -> int:
     try:
         contas = repo.listar_ativas()
     except Exception as e:
@@ -240,7 +267,7 @@ def rodar(repo, wpp: Wuzapi, grupo: str, forcar_acessorios: bool = False, histor
     for conta in contas:
         ssid_antigo = conta.get("ssid")
         try:
-            assinatura = _processar_conta(conta, cat, cat_ac, wpp, grupo, forcar_acessorios, historico)
+            assinatura = _processar_conta(conta, cat, cat_ac, wpp, grupo, forcar_acessorios, historico, stats)
         except riot.CookieExpirado:
             campos = {"status": "expirado", "status_msg": "Login expirou"}
             codigo = 1

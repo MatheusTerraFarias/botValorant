@@ -1,0 +1,142 @@
+"""Coleta de elo e partidas de cada conta (Riot) e gravação no Supabase (PostgREST, chave service_role)."""
+from datetime import datetime, timezone
+
+import requests
+
+TIMEOUT = 15
+ULTIMAS_PARTIDAS = 10
+
+
+class RepoStats:
+    def __init__(self, url: str, key: str):
+        self._base = url.rstrip("/") + "/rest/v1/"
+        self._s = requests.Session()
+        self._s.headers.update({
+            "apikey": key,
+            "Authorization": f"Bearer {key}",
+            "Content-Type": "application/json",
+        })
+
+    def ids_gravados(self, conta_id: str) -> set[str]:
+        """match_id das partidas já gravadas da conta."""
+        r = self._s.get(
+            self._base + "partida_conta",
+            params={"select": "match_id", "conta_id": f"eq.{conta_id}"},
+            timeout=TIMEOUT,
+        )
+        r.raise_for_status()
+        return {linha["match_id"] for linha in r.json()}
+
+    def _upsert(self, tabela: str, conflito: str, corpo) -> None:
+        r = self._s.post(
+            self._base + tabela,
+            params={"on_conflict": conflito},
+            json=corpo,
+            headers={"Prefer": "resolution=merge-duplicates"},
+            timeout=TIMEOUT,
+        )
+        r.raise_for_status()
+
+    def gravar_elo(self, linha: dict) -> None:
+        """Upsert do elo do dia (conta_id, data)."""
+        self._upsert("elo_conta", "conta_id,data", linha)
+
+    def gravar_partidas(self, linhas: list[dict]) -> None:
+        """Upsert das partidas (conta_id, match_id)."""
+        if linhas:
+            self._upsert("partida_conta", "conta_id,match_id", linhas)
+
+
+def parse_mmr(mmr: dict) -> tuple[int | None, int | None]:
+    """(tier, rr) da última atualização competitiva."""
+    ultima = mmr.get("LatestCompetitiveUpdate") or {}
+    return ultima.get("TierAfterUpdate"), ultima.get("RankedRatingAfterUpdate")
+
+
+def parse_rr_por_partida(updates: dict) -> dict[str, int]:
+    return {
+        m["MatchID"]: m.get("RankedRatingEarned")
+        for m in updates.get("Matches") or []
+        if m.get("MatchID")
+    }
+
+
+def parse_hs(detalhe: dict, puuid: str) -> tuple[int | None, int | None]:
+    """(tiros na cabeça, tiros que acertaram) do jogador, somando o damage[] de cada round."""
+    rounds = detalhe.get("roundResults")
+    if not rounds:
+        return None, None
+    cabeca = total = 0
+    for rnd in rounds:
+        for ps in rnd.get("playerStats") or []:
+            if ps.get("subject") != puuid:
+                continue
+            for dano in ps.get("damage") or []:
+                h = dano.get("headshots") or 0
+                cabeca += h
+                total += h + (dano.get("bodyshots") or 0) + (dano.get("legshots") or 0)
+    return cabeca, total
+
+
+def parse_partida(detalhe: dict, puuid: str, conta_id: str, rr_por_partida: dict) -> dict | None:
+    """Linha de partida_conta para o jogador, ou None se ele não estiver na partida."""
+    jogador = next((p for p in detalhe.get("players") or [] if p.get("subject") == puuid), None)
+    if jogador is None:
+        return None
+    info = detalhe.get("matchInfo") or {}
+    match_id = info.get("matchId")
+    st = jogador.get("stats") or {}
+    time_ = next((t for t in detalhe.get("teams") or [] if t.get("teamId") == jogador.get("teamId")), None)
+    venceu = time_.get("won") if time_ is not None else None
+    rounds = (time_ or {}).get("roundsPlayed") or len(detalhe.get("roundResults") or []) or None
+    inicio_ms = info.get("gameStartMillis")
+    inicio = datetime.fromtimestamp(inicio_ms / 1000, timezone.utc).isoformat() if inicio_ms else None
+    cabeca, total = parse_hs(detalhe, puuid)
+    return {
+        "conta_id": conta_id,
+        "match_id": match_id,
+        "inicio": inicio,
+        "fila": info.get("queueID"),
+        "mapa": info.get("mapId"),
+        "agente": jogador.get("characterId"),
+        "venceu": venceu,
+        "k": st.get("kills"),
+        "d": st.get("deaths"),
+        "a": st.get("assists"),
+        "score": st.get("score"),
+        "rounds": rounds,
+        "hs_cabeca": cabeca,
+        "hs_total": total,
+        "rr": rr_por_partida.get(match_id),
+    }
+
+
+def _card(sessao) -> str | None:
+    try:
+        loadout = sessao.get(f"/personalization/v3/players/{sessao.puuid}/playerloadout")
+        return (loadout.get("Identity") or {}).get("PlayerCardID")
+    except Exception:
+        return None  # sem card não impede o resto
+
+
+def coletar(sessao, conta_id: str, repo, data: str) -> None:
+    """Grava o elo do dia e as partidas novas da conta. Erros propagam (quem chama isola)."""
+    puuid = sessao.puuid
+    nick = (sessao.userinfo.get("acct") or {}).get("game_name")
+    tier, rr = parse_mmr(sessao.get(f"/mmr/v1/players/{puuid}"))
+    repo.gravar_elo({"conta_id": conta_id, "data": data, "tier": tier, "rr": rr, "nick": nick, "card": _card(sessao)})
+
+    rr_por_partida = parse_rr_por_partida(
+        sessao.get(f"/mmr/v1/players/{puuid}/competitiveupdates?startIndex=0&endIndex=20&queue=competitive")
+    )
+    historico = sessao.get(f"/match-history/v1/history/{puuid}?startIndex=0&endIndex={ULTIMAS_PARTIDAS}")
+    ids = [h["MatchID"] for h in historico.get("History") or [] if h.get("MatchID")]
+    gravados = repo.ids_gravados(conta_id)
+    linhas = []
+    for match_id in ids:
+        if match_id in gravados:
+            continue
+        linha = parse_partida(sessao.get(f"/match-details/v1/matches/{match_id}"), puuid, conta_id, rr_por_partida)
+        if linha is not None and linha["match_id"]:
+            linhas.append(linha)
+    repo.gravar_partidas(linhas)

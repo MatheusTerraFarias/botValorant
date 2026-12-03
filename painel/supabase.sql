@@ -54,3 +54,39 @@ create table if not exists public.historico_loja (
 alter table public.historico_loja enable row level security;
 grant select, insert, update, delete on public.historico_loja to service_role;
 notify pgrst, 'reload schema';
+
+-- HavenHub 1.7: estatísticas da galera (o bot grava; painel/app leem).
+create table if not exists public.elo_conta (
+  conta_id uuid not null references public.contas(id) on delete cascade,
+  data date not null,
+  tier int,
+  rr int,
+  nick text,
+  card text,
+  primary key (conta_id, data)
+);
+alter table public.elo_conta enable row level security;
+grant select, insert, update, delete on public.elo_conta to service_role;
+
+create table if not exists public.partida_conta (
+  conta_id uuid not null references public.contas(id) on delete cascade,
+  match_id text not null,
+  inicio timestamptz,
+  fila text,
+  mapa text,
+  agente text,
+  venceu boolean,
+  k int,
+  d int,
+  a int,
+  score int,
+  rounds int,
+  hs_cabeca int,
+  hs_total int,
+  rr int,
+  primary key (conta_id, match_id)
+);
+create index if not exists partida_conta_inicio on public.partida_conta (conta_id, inicio desc);
+alter table public.partida_conta enable row level security;
+grant select, insert, update, delete on public.partida_conta to service_role;
+notify pgrst, 'reload schema';

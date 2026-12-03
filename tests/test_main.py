@@ -93,11 +93,19 @@ def setup(monkeypatch, lojas, cat=CAT, mercados=None, acessorios=None, cat_ac=CA
     monkeypatch.setattr(grade, "montar_painel", fake_painel)
     monkeypatch.setattr(skins, "catalogo", lambda: cat)
 
-    def fake_buscar(ssid):
+    class SessaoFalsa:
+        def __init__(self, loja, ssid):
+            self._loja = loja
+            self.ssid = ssid
+
+        def loja(self):
+            return self._loja
+
+    def fake_abrir(ssid):
         r, novo = lojas[ssid]
         if isinstance(r, Exception):
             raise r
-        return {"ofertas": r, "mercado": mercados.get(ssid), "acessorios": acessorios.get(ssid)}, novo
+        return SessaoFalsa({"ofertas": r, "mercado": mercados.get(ssid), "acessorios": acessorios.get(ssid)}, novo)
 
     def fake_mercado(sf):
         m = sf["mercado"]
@@ -118,7 +126,7 @@ def setup(monkeypatch, lojas, cat=CAT, mercados=None, acessorios=None, cat_ac=CA
 
     monkeypatch.setattr(skins, "parse_acessorios", fake_acessorios)
     monkeypatch.setattr(skins, "catalogo_acessorios", fake_cat_ac)
-    monkeypatch.setattr(riot, "buscar_loja", fake_buscar)
+    monkeypatch.setattr(riot, "abrir_sessao", fake_abrir)
     monkeypatch.setattr(skins, "parse_loja", lambda sf: sf["ofertas"])
     monkeypatch.setattr(skins, "parse_mercado", fake_mercado)
 
@@ -209,7 +217,7 @@ def test_catalogo_falha_avisa_e_retorna_1(monkeypatch):
 
     monkeypatch.setattr(skins, "catalogo", falha)
     chamou = []
-    monkeypatch.setattr(riot, "buscar_loja", lambda s: chamou.append(s))
+    monkeypatch.setattr(riot, "abrir_sessao", lambda s: chamou.append(s))
     repo = FakeRepo([{"nome": "A", "ssid": "a"}])
     wpp = FakeWpp()
     assert main.rodar(repo, wpp, GRUPO) == 1
