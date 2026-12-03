@@ -58,6 +58,12 @@ interface FontePacotes {
 
     /** Nome do pacote → imagem (pode faltar). */
     suspend fun bundles(): Map<String, String?>
+
+    /**
+     * uuids (minúsculos) dos níveis de skin que são prêmio de contrato (passe de batalha,
+     * de evento, de agente): não voltam à loja, então ficam fora dos pacotes.
+     */
+    suspend fun niveisDePasse(): Set<String>
 }
 
 /** Arte pequena dos cards de jogador ([br.lojavava.loja.Catalogo]). */

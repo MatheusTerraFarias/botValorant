@@ -1,0 +1,37 @@
+{
+  "status": 200,
+  "data": [
+    {
+      "uuid": "passe-de-batalha",
+      "displayName": "Passe de Batalha",
+      "content": {
+        "relationType": "Season",
+        "chapters": [
+          {
+            "isEpilogue": false,
+            "levels": [
+              {"reward": {"type": "EquippableSkinLevel", "uuid": "NIVEL-PASSE-1", "amount": 1, "isHighlighted": true}, "xp": 2000},
+              {"reward": {"type": "Spray", "uuid": "spray-1", "amount": 1, "isHighlighted": false}, "xp": 2000}
+            ],
+            "freeRewards": [
+              {"type": "EquippableSkinLevel", "uuid": "nivel-gratis", "amount": 1, "isHighlighted": false},
+              {"type": "PlayerCard", "uuid": "card-1", "amount": 1, "isHighlighted": false}
+            ]
+          },
+          {"isEpilogue": true, "levels": [{"reward": null}], "freeRewards": null}
+        ]
+      }
+    },
+    {
+      "uuid": "agente",
+      "displayName": "Jett",
+      "content": {
+        "relationType": "Agent",
+        "chapters": [
+          {"levels": [{"reward": {"type": "Character", "uuid": "jett"}}, {"reward": {"type": "EquippableSkinLevel", "uuid": "nivel-evento"}}], "freeRewards": null}
+        ]
+      }
+    },
+    {"uuid": "vazio", "displayName": "Sem conteúdo", "content": null}
+  ]
+}

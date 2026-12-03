@@ -47,10 +47,13 @@ import br.lojavava.perfil.EstadoPartidas
 import br.lojavava.perfil.EstadoPerfil
 import br.lojavava.perfil.Partida
 import br.lojavava.perfil.Tier
+import br.lojavava.perfil.hsMedio
+import br.lojavava.perfil.textoRr
 import coil.compose.AsyncImage
 
 /**
- * Aba "Perfil": saldo completo, elo do ato e as últimas 10 partidas (aparecem uma a uma).
+ * Aba "Perfil": saldo completo, elo do ato e as últimas 10 partidas (aparecem uma a uma),
+ * cada uma com HS% e, nas competitivas, o RR; no topo delas, o HS médio ponderado pelos tiros.
  * Cada parte carrega e falha sozinha. [carteiraDaLoja] tem prioridade sobre a lida aqui.
  * Tocar numa partida abre o placar ([PartidaTela]); voltar mantém a rolagem.
  */
@@ -90,7 +93,13 @@ fun PerfilTela(
             CartaoSaldo(carteiraDaLoja ?: estado.carteira, carteiraDaLoja == null && estado.carteiraFalhou)
         }
         item(key = "elo") { CartaoElo(estado.elo, estado.tiers, aoReconectar) }
-        item(key = "titulo-partidas") { Subtitulo("Últimas partidas") }
+        item(key = "titulo-partidas") {
+            val hs = (estado.partidas as? EstadoPartidas.Prontas)?.let { hsMedio(it.detalhes.values.toList()) }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                Box(Modifier.weight(1f)) { Subtitulo("Últimas partidas") }
+                if (hs != null) Text("HS médio $hs%", color = TextoFraco, fontSize = 13.sp)
+            }
+        }
         when (val p = estado.partidas) {
             EstadoPartidas.Carregando -> item(key = "partidas-carregando") { Carregando() }
             EstadoPartidas.Erro -> item(key = "partidas-erro") { Aviso("Partidas indisponíveis agora") }
@@ -259,7 +268,14 @@ private fun LinhaPartida(p: Partida?, aoTocar: () -> Unit) {
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp,
                         )
-                        Text("${p.k}/${p.d}/${p.a}", color = Texto, fontSize = 12.sp)
+                        Text(
+                            listOfNotNull("${p.k}/${p.d}/${p.a}", p.hs?.let { "HS $it%" }).joinToString(" · "),
+                            color = Texto,
+                            fontSize = 12.sp,
+                        )
+                        p.rr?.let { rr ->
+                            Text(textoRr(rr), color = corRr(rr), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        }
                     }
                 }
             }

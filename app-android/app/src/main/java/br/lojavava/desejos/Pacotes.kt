@@ -33,19 +33,21 @@ private fun ehPadrao(skin: SkinDetalhe, nomeTema: String?): Boolean {
  * no cartão. Se houver bundle de mesmo nome em [bundles] (sem diferenciar maiúsculas,
  * ignorando espaços nas pontas), usa a imagem dele; senão, a da 1ª skin.
  * Linhas em ordem de nome; só skin sem tema vai para [PACOTE_OUTRAS], no fim.
- * Skins padrão ficam de fora.
+ * Skins padrão e de passe (algum nível em [passe], ver [ehDePasse]) ficam de fora;
+ * pacote sem nenhuma skin não aparece.
  */
 fun agruparPacotes(
     detalhes: Map<String, SkinDetalhe>,
     temas: Map<String, String>,
     bundles: Map<String, String?>,
+    passe: Set<String> = emptySet(),
 ): List<Pacote> {
     val imagemBundle = bundles.entries.associate { chave(it.key) to it.value }
     val grupos = linkedMapOf<String, Pair<String, MutableList<SkinDetalhe>>>()
     val outras = mutableListOf<SkinDetalhe>()
     for (skin in detalhes.values) {
         val nomeTema = temas[skin.tema.lowercase()]?.trim()
-        if (ehPadrao(skin, nomeTema)) continue
+        if (ehPadrao(skin, nomeTema) || ehDePasse(skin, passe)) continue
         if (nomeTema.isNullOrEmpty()) {
             outras.add(skin)
             continue
@@ -81,3 +83,7 @@ fun textoPacote(pacote: Pacote, desejos: Set<String>): String {
 /** Se todas as [ids] estão marcadas (lista vazia → false). */
 fun todosMarcados(ids: Collection<String>, desejos: Set<String>): Boolean =
     ids.isNotEmpty() && ids.all { it.lowercase() in desejos }
+
+/** Se algum nível da skin (o 1 ou [SkinDetalhe.outrosNiveis]) é prêmio de contrato ([passe], minúsculos). */
+fun ehDePasse(skin: SkinDetalhe, passe: Set<String>): Boolean =
+    passe.isNotEmpty() && (skin.nivel1.lowercase() in passe || skin.outrosNiveis.any { it.lowercase() in passe })

@@ -33,6 +33,8 @@ private class RiotFalso(
     val erroSessao: Exception? = null,
     /** Token que a Riot recusa com 401. */
     val tokenVencido: String? = null,
+    /** O endpoint de RR falha. */
+    val rrFalha: Boolean = false,
 ) : FonteRiot {
     val sessoesAbertas = mutableListOf<String>()
     val caminhos = mutableListOf<String>()
@@ -53,6 +55,8 @@ private class RiotFalso(
         caminhos += caminho
         if (s.token == tokenVencido) throw RiotHttp(401, "teste")
         return when {
+            caminho.contains("/competitiveupdates") ->
+                if (rrFalha) throw RiotHttp(500, "teste") else fixture("competitive_updates.json")
             caminho.startsWith("mmr/v1/players/") -> fixture("mmr_normal.json")
             caminho.startsWith("match-history/") -> fixture("match_history.json")
             caminho == "match-details/v1/matches/m-2" -> throw IOException("falhou")
@@ -174,5 +178,29 @@ class PerfilViewModelTest {
         v.carregar(1)
         advanceUntilIdle()
         assertEquals(EstadoElo.Pronto(Elo(18, 52, 19)), v.estado.value.elo)
+    }
+
+    @Test
+    fun rrDasCompetitivasPeloMatchId() = runTest(despachante) {
+        val riot = RiotFalso()
+        val v = vm(riot)
+        v.carregar(1)
+        advanceUntilIdle()
+        val p = v.estado.value.partidas as EstadoPartidas.Prontas
+        assertTrue("mmr/v1/players/EU-PUUID/competitiveupdates?startIndex=0&endIndex=20&queue=competitive" in riot.caminhos)
+        assertEquals(18, p.detalhes.getValue("m-1")!!.rr)
+        assertEquals(-15, p.detalhes.getValue("m-3")!!.rr)
+        assertEquals(23, p.detalhes.getValue("m-1")!!.hs)
+    }
+
+    @Test
+    fun rrFalhouPartidasAparecemSemRr() = runTest(despachante) {
+        val v = vm(RiotFalso(rrFalha = true))
+        v.carregar(1)
+        advanceUntilIdle()
+        val p = v.estado.value.partidas as EstadoPartidas.Prontas
+        assertEquals(true, p.detalhes.getValue("m-1")!!.venceu)
+        assertNull(p.detalhes.getValue("m-1")!!.rr)
+        assertNull(p.detalhes.getValue("m-3")!!.rr)
     }
 }

@@ -216,6 +216,25 @@ class Catalogo(
         mapa
     }
 
+    /**
+     * Níveis de skin (`EquippableSkinLevel`) dados por algum contrato de `contracts`,
+     * nos prêmios pagos (`chapters[].levels[].reward`) e grátis (`chapters[].freeRewards[]`).
+     */
+    override suspend fun niveisDePasse(): Set<String> = withContext(Dispatchers.IO) {
+        val niveis = mutableSetOf<String>()
+        fun juntar(premio: JsonObject?) {
+            if (premio?.texto("type") == "EquippableSkinLevel") premio.texto("uuid")?.let { niveis += it.lowercase() }
+        }
+        for (contrato in dados("contracts")) {
+            val conteudo = contrato["content"] as? JsonObject ?: continue
+            for (capitulo in conteudo.lista("chapters")) {
+                for (nivel in capitulo.lista("levels")) juntar(nivel["reward"] as? JsonObject)
+                for (premio in capitulo.lista("freeRewards")) juntar(premio)
+            }
+        }
+        niveis
+    }
+
     /** Tiers do episódio mais novo (o último da lista de `competitivetiers`). */
     override suspend fun tiers(): Map<Int, Tier> = withContext(Dispatchers.IO) {
         val episodio = dados("competitivetiers").lastOrNull() ?: return@withContext emptyMap()

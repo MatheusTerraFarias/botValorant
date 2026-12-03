@@ -158,4 +158,28 @@ class PacotesTest {
         assertEquals(setOf("outra"), d.lista())
         assertFalse(todosMarcados(emptyList(), d.lista()))
     }
+    @Test
+    fun `skin de passe fica fora dos pacotes e pacote vazio some`() {
+        val comNiveis = detalhes + skin("v-passe", "Vandal do Passe", "t-reaver").copy(outrosNiveis = listOf("v-passe-2")).let { it.nivel1 to it }
+        // p-prime pelo nível 1; v-passe por um dos outros níveis
+        val passe = setOf("p-prime", "v-passe-2")
+        val p = agruparPacotes(comNiveis, temas, bundles, passe)
+        assertFalse(p.any { it.nome == "PRIME" }) // único item era de passe: pacote some
+        val reaver = p.first { it.nome == "Reaver" }
+        assertEquals(listOf("s-reaver", "v-reaver"), reaver.skins.map { it.nivel1 })
+        assertFalse(p.flatMap { it.skins }.any { it.nivel1 in setOf("p-prime", "v-passe") })
+        // a busca também não acha
+        assertTrue(filtrarPacotes(p, "phantom").isEmpty())
+        // sem conjunto de passe (catálogo falhou): igual a hoje
+        assertEquals(agruparPacotes(detalhes, temas, bundles), agruparPacotes(detalhes, temas, bundles, emptySet()))
+    }
+
+    @Test
+    fun `ehDePasse olha nivel 1 e outros niveis sem diferenciar maiusculas`() {
+        val s = skin("A-1", "X", "").copy(outrosNiveis = listOf("a-2"))
+        assertTrue(ehDePasse(s, setOf("a-1")))
+        assertTrue(ehDePasse(s, setOf("a-2")))
+        assertFalse(ehDePasse(s, setOf("b")))
+        assertFalse(ehDePasse(s, emptySet()))
+    }
 }

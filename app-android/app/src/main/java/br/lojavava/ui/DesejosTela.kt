@@ -77,7 +77,8 @@ private suspend fun <T> ouNull(bloco: suspend () -> T): T? = try {
 
 /**
  * Aba "Desejos": "Suas marcadas" no topo, a busca e a grade de pacotes (linhas de skin).
- * Tocar num pacote abre [PacoteTela]; tocar numa skin abre a tela dela.
+ * Tocar num pacote abre [PacoteTela]; tocar numa skin abre a tela dela. Skins de passe
+ * (prêmio de contrato) não entram nos pacotes nem na busca, mas seguem em "Suas marcadas".
  */
 @Composable
 fun DesejosTela(
@@ -92,9 +93,11 @@ fun DesejosTela(
         val skins = ouNull { catalogo.detalhes() }
         val temas = ouNull { fontePacotes.temas() }
         val bundles = ouNull { fontePacotes.bundles() }
+        // Skins de passe não voltam à loja: ficam fora dos pacotes. Falhou → não filtra.
+        val passe = ouNull { fontePacotes.niveisDePasse() }
         value = CatalogoDesejos(
             skins.orEmpty(),
-            agruparPacotes(skins.orEmpty(), temas.orEmpty(), bundles.orEmpty()),
+            agruparPacotes(skins.orEmpty(), temas.orEmpty(), bundles.orEmpty(), passe.orEmpty()),
             falhou = skins == null,
             semPacotes = temas == null || bundles == null,
         )

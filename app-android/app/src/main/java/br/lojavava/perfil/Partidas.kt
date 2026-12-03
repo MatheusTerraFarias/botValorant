@@ -25,6 +25,8 @@ data class JogadorPartida(
     val acs: Int,
     val time: String,
     val voce: Boolean,
+    /** % de tiros na cabeça na partida; null = sem tiros registrados. */
+    val hs: Int? = null,
 )
 
 /**
@@ -47,7 +49,17 @@ data class Partida(
     val meuTime: String? = null,
     val rounds: Int = 0,
     val inicio: Long? = null,
-)
+    /** Fila da Riot (`queueID`, ex. "competitive"). */
+    val fila: String = "",
+    /** Seus tiros na cabeça e o total (cabeça+corpo+perna), para o HS médio ponderado. */
+    val tirosCabeca: Int = 0,
+    val tirosTotal: Int = 0,
+    /** Pontos de rank ganhos/perdidos (só competitivo); null = sem dado. */
+    val rr: Int? = null,
+) {
+    /** % de tiros na cabeça; null se não houve tiro. */
+    val hs: Int? get() = hsPercentual(tirosCabeca, tirosTotal)
+}
 
 /** Um bloco do placar: título ("Seu time", "Time inimigo", "Jogadores"…) e jogadores por ACS. */
 data class GrupoPartida(val titulo: String, val jogadores: List<JogadorPartida>)
@@ -116,7 +128,8 @@ fun parsePartida(
     val infoMapa = mapas[caminhoMapa.lowercase()]
     val mapa = infoMapa?.nome?.takeIf { it.isNotEmpty() }
         ?: caminhoMapa.substringAfterLast('/').ifEmpty { "Mapa" }
-    val modo = nomeModo(info?.let { (it["queueID"] as? JsonPrimitive)?.content } ?: "")
+    val fila = info?.let { (it["queueID"] as? JsonPrimitive)?.content } ?: ""
+    val modo = nomeModo(fila)
 
     val todos = (json["players"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
     val jogador = todos.firstOrNull { it.texto("subject")?.equals(puuid, ignoreCase = true) == true }
@@ -142,6 +155,7 @@ fun parsePartida(
     val rounds = times.mapNotNull { it.inteiro("roundsPlayed") }.maxOrNull()?.takeIf { it > 0 }
         ?: (json["roundResults"] as? JsonArray)?.size
         ?: 0
+    val tiros = tirosPorJogador(json)
     val jogadores = todos.map { j ->
         val ag = j.texto("characterId")?.lowercase()?.let { agentes[it] }
         val nomeAgente = ag?.nome?.takeIf { it.isNotEmpty() } ?: "Agente"
@@ -156,8 +170,10 @@ fun parsePartida(
             acs = (st?.inteiro("score") ?: 0) / maxOf(rounds, 1),
             time = j.texto("teamId") ?: "",
             voce = j === jogador,
+            hs = tiros[j.texto("subject")?.lowercase()]?.let { (c, t) -> hsPercentual(c, t) },
         )
     }
+    val meusTiros = jogador?.texto("subject")?.lowercase()?.let { tiros[it] }
     return Partida(
         mapa = mapa,
         agente = agente,
@@ -174,5 +190,64 @@ fun parsePartida(
         meuTime = meuTimeId,
         rounds = rounds,
         inicio = info?.let { (it["gameStartMillis"] as? JsonPrimitive)?.content?.toLongOrNull() },
+        fila = fila,
+        tirosCabeca = meusTiros?.first ?: 0,
+        tirosTotal = meusTiros?.second ?: 0,
     )
+}
+
+/** round(100 · cabeça / total); null se não houve tiro. */
+fun hsPercentual(cabeca: Int, total: Int): Int? =
+    if (total <= 0) null else Math.round(100.0 * cabeca / total).toInt()
+
+/** HS médio das partidas carregadas, ponderado pelos tiros; null se nenhuma tem dado. */
+fun hsMedio(partidas: List<Partida?>): Int? {
+    val ps = partidas.filterNotNull()
+    return hsPercentual(ps.sumOf { it.tirosCabeca }, ps.sumOf { it.tirosTotal })
+}
+
+/**
+ * `mmr/v1/players/{puuid}/competitiveupdates` → `MatchID` (minúsculo) → `RankedRatingEarned`.
+ * Partida sem id ou sem RR fica de fora.
+ */
+fun parseRr(json: JsonObject): Map<String, Int> =
+    (json["Matches"] as? JsonArray).orEmpty().mapNotNull { m ->
+        val o = m as? JsonObject ?: return@mapNotNull null
+        val id = o.texto("MatchID")?.lowercase() ?: return@mapNotNull null
+        val rr = o.inteiro("RankedRatingEarned") ?: return@mapNotNull null
+        id to rr
+    }.toMap()
+
+/** Põe o RR da partida [id] em [p], só se ela for competitiva. */
+fun comRr(p: Partida, id: String, rr: Map<String, Int>): Partida =
+    if (!p.fila.equals("competitive", ignoreCase = true)) p else p.copy(rr = rr[id.lowercase()])
+
+/** "+18 RR", "−15 RR" (sinal de menos de verdade), "0 RR". */
+fun textoRr(rr: Int): String = when {
+    rr > 0 -> "+$rr RR"
+    rr < 0 -> "−${-rr} RR"
+    else -> "0 RR"
+}
+
+/** Tiros (cabeça, total) por `subject` em minúsculas, somando `damage[]` de todas as rodadas. */
+private fun tirosPorJogador(json: JsonObject): Map<String, Pair<Int, Int>> {
+    val soma = mutableMapOf<String, Pair<Int, Int>>()
+    for (rodada in (json["roundResults"] as? JsonArray).orEmpty()) {
+        val stats = ((rodada as? JsonObject)?.get("playerStats") as? JsonArray).orEmpty()
+        for (st in stats) {
+            val o = st as? JsonObject ?: continue
+            val quem = o.texto("subject")?.lowercase() ?: continue
+            var cabeca = 0
+            var total = 0
+            for (d in (o["damage"] as? JsonArray).orEmpty()) {
+                val dano = d as? JsonObject ?: continue
+                val h = dano.inteiro("headshots") ?: 0
+                cabeca += h
+                total += h + (dano.inteiro("bodyshots") ?: 0) + (dano.inteiro("legshots") ?: 0)
+            }
+            val (c0, t0) = soma[quem] ?: (0 to 0)
+            soma[quem] = (c0 + cabeca) to (t0 + total)
+        }
+    }
+    return soma
 }

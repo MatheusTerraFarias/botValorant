@@ -47,7 +47,7 @@ data class EstadoPerfil(
 )
 
 /**
- * Elo, últimas 10 partidas e (se a Loja não tiver) o saldo, uma vez por sessão de login.
+ * Elo, últimas 10 partidas (com HS e, nas competitivas, RR) e (se a Loja não tiver) o saldo, uma vez por sessão de login.
  * Reaproveita o login da Loja; com 400/401 ou sem sessão abre uma nova com o ssid guardado
  * (uma vez por carga, compartilhada entre as partes). Cada parte falha sozinha.
  */
@@ -133,10 +133,18 @@ class PerfilViewModel(
         _estado.update { it.copy(partidas = EstadoPartidas.Prontas(ids, emptyMap())) }
         val mapas = semFalha(emptyMap()) { catalogo.mapas() }
         val agentes = semFalha(emptyMap()) { catalogo.agentes() }
+        // RR das competitivas; se falhar, as partidas aparecem sem RR.
+        val rr = semFalha(emptyMap()) {
+            parseRr(
+                comSessao {
+                    riot.get(it, "mmr/v1/players/${it.puuid}/competitiveupdates?startIndex=0&endIndex=20&queue=competitive")
+                },
+            )
+        }
         // Uma de cada vez (os detalhes são grandes); cada uma aparece assim que chega.
         for (id in ids) {
             val partida = semFalha(null) {
-                parsePartida(comSessao { riot.get(it, "match-details/v1/matches/$id") }, puuid, mapas, agentes)
+                comRr(parsePartida(comSessao { riot.get(it, "match-details/v1/matches/$id") }, puuid, mapas, agentes), id, rr)
             }
             _estado.update { e ->
                 val p = e.partidas as? EstadoPartidas.Prontas ?: return@update e

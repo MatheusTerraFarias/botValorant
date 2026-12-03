@@ -39,6 +39,7 @@ class CatalogoTest {
         "/bundles" to """{"data":[{"uuid":"BU-1","displayName":"Reaver","displayIcon":"http://i/bu1.png","displayIcon2":"http://i/bu1b.png"},
             {"uuid":"BU-2","displayName":"Sem segunda","displayIcon":"http://i/bu2.png","displayIcon2":null},
             {"uuid":"BU-3","displayName":"Reaver","displayIcon":"http://i/outro.png","displayIcon2":null}]}""",
+        "/contracts" to javaClass.classLoader!!.getResource("contracts.json")!!.readText(),
         "/playertitles" to """{"data":[{"uuid":"T-1","displayName":"Título X","titleText":"O Brabo"},{"uuid":"T-2","displayName":"Título Y","titleText":null}]}""",
     )
 
@@ -287,5 +288,13 @@ class CatalogoTest {
         cat.temas()
         cat.bundles()
         assertEquals(2, servidor.requestCount)
+    }
+    @Test
+    fun niveisDePasseDosContratosComCache() = runTest {
+        val cat = catalogo()
+        // níveis pagos e grátis de todo contrato; outros tipos de prêmio ficam de fora
+        assertEquals(setOf("nivel-passe-1", "nivel-gratis", "nivel-evento"), cat.niveisDePasse())
+        cat.niveisDePasse()
+        assertEquals(1, servidor.requestCount)
     }
 }

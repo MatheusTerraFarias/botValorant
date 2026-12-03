@@ -36,11 +36,13 @@ import br.lojavava.perfil.JogadorPartida
 import br.lojavava.perfil.Partida
 import br.lojavava.perfil.gruposPartida
 import br.lojavava.perfil.horarioPartida
+import br.lojavava.perfil.textoRr
 import coil.compose.AsyncImage
 
 /**
  * Placar de uma partida: faixa com a arte do mapa escurecida (mapa, modo e horário em cima;
- * resultado e rounds embaixo) e os times — o seu primeiro — com agente, nick, K/D/A e ACS,
+ * resultado, RR se competitiva, e placar embaixo) e os times — o seu primeiro — com agente,
+ * nick, K/D/A, HS% e ACS,
  * ordenados por ACS. Mata-mata vira um grupo só. Sua linha fica destacada.
  */
 @Composable
@@ -120,7 +122,18 @@ private fun Cabecalho(p: Partida, aoVoltar: () -> Unit) {
             verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(resultado.uppercase(), color = cor, fontWeight = FontWeight.Bold, fontSize = 24.sp, letterSpacing = 1.sp)
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(resultado.uppercase(), color = cor, fontWeight = FontWeight.Bold, fontSize = 24.sp, letterSpacing = 1.sp)
+                p.rr?.let { rr ->
+                    Text(
+                        " · ${textoRr(rr)}",
+                        color = corRr(rr),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
+                        modifier = Modifier.padding(bottom = 3.dp),
+                    )
+                }
+            }
             if (p.placar.isNotEmpty()) {
                 Text(p.placar, color = Texto, fontWeight = FontWeight.Bold, fontSize = 28.sp)
             }
@@ -130,6 +143,14 @@ private fun Cabecalho(p: Partida, aoVoltar: () -> Unit) {
 
 private val LarguraKda = 76.dp
 private val LarguraAcs = 44.dp
+private val LarguraHs = 40.dp
+
+/** Cor do RR: ganho em Destaque, perda em Perigo, zero apagado. */
+internal fun corRr(rr: Int) = when {
+    rr > 0 -> Destaque
+    rr < 0 -> Perigo
+    else -> TextoFraco
+}
 
 @Composable
 private fun Colunas() {
@@ -140,6 +161,7 @@ private fun Colunas() {
     ) {
         Text("JOGADOR", color = TextoFraco, fontSize = 11.sp, modifier = Modifier.weight(1f).padding(start = 46.dp))
         Text("K / D / A", color = TextoFraco, fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.width(LarguraKda))
+        Text("HS%", color = TextoFraco, fontSize = 11.sp, textAlign = TextAlign.End, modifier = Modifier.width(LarguraHs))
         Text("ACS", color = TextoFraco, fontSize = 11.sp, textAlign = TextAlign.End, modifier = Modifier.width(LarguraAcs))
     }
 }
@@ -188,6 +210,13 @@ private fun LinhaJogador(j: JogadorPartida, meuNick: String? = null) {
                 fontSize = 13.sp,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.width(LarguraKda),
+            )
+            Text(
+                j.hs?.let { "$it%" } ?: "—",
+                color = if (j.hs == null) TextoFraco else Texto,
+                fontSize = 13.sp,
+                textAlign = TextAlign.End,
+                modifier = Modifier.width(LarguraHs),
             )
             Text(
                 "${j.acs}",

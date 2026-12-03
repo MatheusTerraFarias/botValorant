@@ -80,6 +80,71 @@
       "numPoints": 13
     }
   ],
-  "roundResults": [],
+  "roundResults": [
+    {
+      "roundNum": 0,
+      "playerStats": [
+        {
+          "subject": "EU-PUUID",
+          "damage": [
+            {
+              "receiver": "rival-puuid",
+              "damage": 150,
+              "legshots": 0,
+              "bodyshots": 3,
+              "headshots": 2
+            },
+            {
+              "receiver": "outro-puuid",
+              "damage": 90,
+              "legshots": 1,
+              "bodyshots": 2,
+              "headshots": 1
+            }
+          ]
+        },
+        {
+          "subject": "aliado-puuid",
+          "damage": [
+            {
+              "receiver": "rival-puuid",
+              "damage": 100,
+              "legshots": 1,
+              "bodyshots": 4,
+              "headshots": 0
+            }
+          ]
+        },
+        {
+          "subject": "outro-puuid",
+          "damage": []
+        },
+        {
+          "subject": "rival-puuid"
+        }
+      ]
+    },
+    {
+      "roundNum": 1,
+      "playerStats": [
+        {
+          "subject": "EU-PUUID",
+          "damage": [
+            {
+              "receiver": "rival-puuid",
+              "damage": 100,
+              "legshots": 0,
+              "bodyshots": 4,
+              "headshots": 0
+            }
+          ]
+        },
+        {
+          "subject": "outro-puuid",
+          "damage": null
+        }
+      ]
+    }
+  ],
   "kills": []
 }

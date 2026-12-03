@@ -121,7 +121,7 @@ class PartidasTest {
     fun acsEhScorePorRound() {
         val p = parsePartida(fixture("match_details.json"), "eu-puuid", mapas, agentes)
         val eu = p.jogadores.single { it.voce }
-        assertEquals(JogadorPartida("Eu", "Jett", "http://i/jett.png", 20, 15, 5, 272, "Blue", true), eu)
+        assertEquals(JogadorPartida("Eu", "Jett", "http://i/jett.png", 20, 15, 5, 272, "Blue", true, hs = 23), eu)
         // sem rounds (nem times nem roundResults): divide por 1
         val j = json(
             """
@@ -206,5 +206,91 @@ class PartidasTest {
     fun horarioEmBrasilia() {
         // 1764000000000 = 2025-11-24T16:00:00Z → 13:00 em Brasília
         assertEquals("24/11 13:00", horarioPartida(1764000000000L))
+    }
+    @Test
+    fun hsSomaOsTirosDoSeuSubjectEmTodasAsRodadas() {
+        // EU: cabeça 2+1+0, corpo 3+2+4, perna 0+1+0 → 3/13 = 23%
+        val p = parsePartida(fixture("match_details.json"), "eu-puuid", mapas, agentes)
+        assertEquals(23, p.hs)
+        assertEquals(3, p.tirosCabeca)
+        assertEquals(13, p.tirosTotal)
+        // do ponto de vista de outro jogador: os tiros dele, não os seus
+        val aliado = parsePartida(fixture("match_details.json"), "aliado-puuid", mapas, agentes)
+        assertEquals(0, aliado.hs)
+        assertEquals(5, aliado.tirosTotal)
+    }
+
+    @Test
+    fun hsSemTirosEhNull() {
+        // outro-puuid: damage vazio/null; rival-puuid: sem damage
+        assertNull(parsePartida(fixture("match_details.json"), "outro-puuid", mapas, agentes).hs)
+        assertNull(parsePartida(fixture("match_details.json"), "rival-puuid", mapas, agentes).hs)
+        assertNull(parsePartida(fixture("match_details.json"), "ninguem", mapas, agentes).hs)
+        // sem roundResults
+        val j = json(
+            """
+            {"matchInfo":{"mapId":"x","queueID":"unrated"},
+             "players":[{"subject":"eu","teamId":"Red","characterId":"x","stats":{"kills":1}}]}
+            """.trimIndent(),
+        )
+        val p = parsePartida(j, "eu", mapas, agentes)
+        assertNull(p.hs)
+        assertEquals(0, p.tirosTotal)
+    }
+
+    @Test
+    fun hsDeCadaJogadorNoPlacar() {
+        val p = parsePartida(fixture("match_details.json"), "eu-puuid", mapas, agentes)
+        val porNick = p.jogadores.associate { it.nick to it.hs }
+        assertEquals(mapOf("Eu" to 23, "Aliado" to 0, "Reyna" to null, "Rival" to null), porNick)
+    }
+
+    @Test
+    fun hsArredonda() {
+        val j = json(
+            """
+            {"matchInfo":{"mapId":"x","queueID":"unrated"},
+             "players":[{"subject":"eu","teamId":"Red","characterId":"x","stats":{}}],
+             "roundResults":[{"playerStats":[{"subject":"EU","damage":[{"headshots":1,"bodyshots":1,"legshots":0},{"headshots":0,"bodyshots":1,"legshots":0}]}]}]}
+            """.trimIndent(),
+        )
+        assertEquals(33, parsePartida(j, "eu", mapas, agentes).hs) // 1/3 = 33,3%
+        assertEquals(67, hsPercentual(2, 3))
+        assertNull(hsPercentual(0, 0))
+    }
+
+    @Test
+    fun hsMedioPonderadoPelosTiros() {
+        val a = Partida("m", "a", "x", true, 0, 0, 0, "", tirosCabeca = 3, tirosTotal = 13)
+        val b = Partida("m", "a", "x", true, 0, 0, 0, "", tirosCabeca = 30, tirosTotal = 100)
+        val semDado = Partida("m", "a", "x", true, 0, 0, 0, "")
+        assertEquals(29, hsMedio(listOf(a, b, semDado, null))) // 33/113 = 29,2%
+        assertNull(hsMedio(listOf(semDado, null)))
+        assertNull(hsMedio(emptyList()))
+    }
+
+    @Test
+    fun rrPorMatchIdEmMinusculas() {
+        val rr = parseRr(fixture("competitive_updates.json"))
+        assertEquals(mapOf("m-1" to 18, "m-3" to -15, "m-zero" to 0), rr)
+        assertEquals(emptyMap<String, Int>(), parseRr(json("""{"Matches":null}""")))
+    }
+
+    @Test
+    fun rrSoEntraNasCompetitivas() {
+        val rr = mapOf("m-1" to 18)
+        val comp = parsePartida(fixture("match_details.json"), "eu-puuid", mapas, agentes)
+        assertEquals("competitive", comp.fila)
+        assertEquals(18, comRr(comp, "M-1", rr).rr)
+        assertNull(comRr(comp, "m-2", rr).rr)
+        val outra = comp.copy(fila = "unrated")
+        assertNull(comRr(outra, "m-1", rr).rr)
+    }
+
+    @Test
+    fun textoDoRr() {
+        assertEquals("+18 RR", textoRr(18))
+        assertEquals("−15 RR", textoRr(-15))
+        assertEquals("0 RR", textoRr(0))
     }
 }

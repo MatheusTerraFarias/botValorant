@@ -1,0 +1,11 @@
+{
+  "Version": 1,
+  "Subject": "EU-PUUID",
+  "Matches": [
+    {"MatchID": "M-1", "MapID": "/Game/Maps/Ascent/Ascent", "SeasonID": "aaaa-atual", "MatchStartTime": 1764000000000, "TierAfterUpdate": 18, "TierBeforeUpdate": 18, "RankedRatingAfterUpdate": 52, "RankedRatingBeforeUpdate": 34, "RankedRatingEarned": 18, "RankedRatingPerformanceBonus": 0, "CompetitiveMovement": "MOVEMENT_UNKNOWN", "AFKPenalty": 0},
+    {"MatchID": "m-3", "TierAfterUpdate": 18, "TierBeforeUpdate": 19, "RankedRatingEarned": -15},
+    {"MatchID": "m-zero", "TierAfterUpdate": 18, "TierBeforeUpdate": 18, "RankedRatingEarned": 0},
+    {"MatchID": null, "RankedRatingEarned": 5},
+    {"MatchID": "m-sem-rr"}
+  ]
+}
