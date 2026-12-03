@@ -63,6 +63,8 @@ fun PerfilTela(
     /** Nome do topo (nick do jogo ou do convite) e arte do card equipado (null → sem quadrado). */
     nome: String = "",
     cardUrl: String? = null,
+    /** Seu nick do jogo, para a sua linha no placar (a Riot não manda os nicks). */
+    meuNick: String? = null,
 ) {
     var partidaAberta by rememberSaveable { mutableStateOf<String?>(null) }
     // Fica aqui (sempre na composição, salvável): a rolagem volta igual do placar.
@@ -70,7 +72,7 @@ fun PerfilTela(
     val aberta = partidaAberta?.let { id -> (estado.partidas as? EstadoPartidas.Prontas)?.detalhes?.get(id) }
     if (aberta != null) {
         BackHandler { partidaAberta = null }
-        PartidaTela(aberta, aoVoltar = { partidaAberta = null })
+        PartidaTela(aberta, aoVoltar = { partidaAberta = null }, meuNick = meuNick)
         return
     }
     LazyColumn(

@@ -482,6 +482,7 @@ fun App(fluxo: Fluxo) {
                                 perfil::recarregar,
                                 nome = nomeTopo(estadoJogador.nick, t.nome, padrao = "Perfil"),
                                 cardUrl = estadoJogador.cardUrl,
+                                meuNick = estadoJogador.nick,
                             )
                         }
                     }

@@ -44,7 +44,7 @@ import coil.compose.AsyncImage
  * ordenados por ACS. Mata-mata vira um grupo só. Sua linha fica destacada.
  */
 @Composable
-fun PartidaTela(partida: Partida, aoVoltar: () -> Unit) {
+fun PartidaTela(partida: Partida, aoVoltar: () -> Unit, meuNick: String? = null) {
     val grupos = gruposPartida(partida)
     LazyColumn(
         Modifier.fillMaxSize().background(Fundo),
@@ -64,7 +64,7 @@ fun PartidaTela(partida: Partida, aoVoltar: () -> Unit) {
                 )
             }
             item(key = "colunas-${g.titulo}") { Colunas() }
-            itemsIndexed(g.jogadores, key = { i, _ -> "jogador-${g.titulo}-$i" }) { _, j -> LinhaJogador(j) }
+            itemsIndexed(g.jogadores, key = { i, _ -> "jogador-${g.titulo}-$i" }) { _, j -> LinhaJogador(j, meuNick) }
         }
         if (partida.jogadores.isEmpty()) {
             item(key = "vazio") {
@@ -145,7 +145,9 @@ private fun Colunas() {
 }
 
 @Composable
-private fun LinhaJogador(j: JogadorPartida) {
+private fun LinhaJogador(j: JogadorPartida, meuNick: String? = null) {
+    // A Riot não manda os nicks nas partidas; na sua linha usamos o seu.
+    val nome = if (j.voce && !meuNick.isNullOrBlank() && j.nick == j.agente) meuNick else j.nick
     val fundo = if (j.voce) Destaque.copy(alpha = 0.14f) else Cartao
     Surface(
         color = fundo,
@@ -169,14 +171,14 @@ private fun LinhaJogador(j: JogadorPartida) {
             }
             Column(Modifier.weight(1f)) {
                 Text(
-                    j.nick,
+                    nome,
                     color = if (j.voce) Destaque else Texto,
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (j.nick != j.agente) {
+                if (nome != j.agente) {
                     Text(j.agente, color = TextoFraco, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
