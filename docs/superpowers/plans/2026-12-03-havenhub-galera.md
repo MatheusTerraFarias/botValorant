@@ -70,3 +70,6 @@
 ### Task 9: App — modo claro + versão 1.7
 **Files:** Modify `ui/Tema.kt` (esquema claro), `ui/ConfiguracoesTela.kt`, `MainActivity.kt`, `build.gradle.kts` (versionCode 10, "1.7").
 - [ ] Testes do mapeamento de preferência; build; commit `feat(app): modo claro (1.7)`.
+
+### Adendo (pedido do Matheus): Desejos sem Champions
+Na Task 4, também: excluir dos pacotes/busca dos Desejos toda skin cuja linha (tema) começa com "Champions" (case-insensitive, trim) — mesmo tratamento das skins de passe (continuam em "Suas marcadas"). Teste: tema "Champions 2023" → excluída.
