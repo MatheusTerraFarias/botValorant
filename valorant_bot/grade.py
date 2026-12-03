@@ -189,3 +189,69 @@ def montar_painel(cima: list[Secao], baixo: Secao | None = None) -> bytes:
     if baixo is not None:
         _desenhar_secao(img, draw, 0, altura_cima, largura, baixo, extra)
     return _jpeg(img)
+
+
+# --- Resumo semanal (cartao com a marca: verde-agua sobre fundo escuro) ---
+
+RESUMO_FUNDO = (11, 15, 20)  # #0B0F14
+RESUMO_TILE = (22, 29, 37)
+RESUMO_ACENTO = (46, 230, 197)  # #2EE6C5
+RESUMO_TOPO = 150
+RESUMO_DESTAQUE_H = 170
+RESUMO_LINHA_H = 66
+RESUMO_TITULO_SECAO = 90
+
+
+def montar_resumo(titulo: str, destaques: list, ranking: list) -> bytes:
+    """JPEG de LARGURA px: titulo, destaques em grade 2xN (titulo/nome/valor) e ranking de elo
+    (nome/elo/rr), cada um com os atributos de `resumo.Destaque` / `resumo.LinhaRanking`."""
+    linhas_dest = (len(destaques) + 1) // 2
+    altura = (
+        RESUMO_TOPO
+        + linhas_dest * RESUMO_DESTAQUE_H
+        + RESUMO_TITULO_SECAO
+        + len(ranking) * RESUMO_LINHA_H
+        + 2 * MARGEM + 20
+    )
+    img = Image.new("RGB", (LARGURA, altura), RESUMO_FUNDO)
+    draw = ImageDraw.Draw(img)
+    f_titulo = _fonte(46)
+    f_rotulo = _fonte(24)
+    f_nome = _fonte(36)
+    f_valor = _fonte(40)
+    f_secao = _fonte(34)
+    f_linha = _fonte(30)
+
+    draw.rectangle((0, 0, LARGURA, 8), fill=RESUMO_ACENTO)
+    texto = _ajustar_texto(draw, titulo, f_titulo, LARGURA - 4 * MARGEM)
+    _centralizar(draw, LARGURA // 2, 55, texto, f_titulo, RESUMO_ACENTO)
+
+    tile_w = (LARGURA - 3 * MARGEM * 2) // 2
+    for i, d in enumerate(destaques):
+        x0 = 2 * MARGEM + (i % 2) * (tile_w + 2 * MARGEM)
+        y0 = RESUMO_TOPO + (i // 2) * RESUMO_DESTAQUE_H
+        x1, y1 = x0 + tile_w, y0 + RESUMO_DESTAQUE_H - 2 * MARGEM
+        draw.rounded_rectangle((x0, y0, x1, y1), radius=18, fill=RESUMO_TILE)
+        draw.rounded_rectangle((x0, y0, x0 + 8, y1), radius=4, fill=RESUMO_ACENTO)
+        draw.text((x0 + 30, y0 + 18), d.titulo.upper(), font=f_rotulo, fill=CINZA)
+        valor_w = draw.textlength(d.valor, font=f_valor)
+        draw.text((x1 - 24 - valor_w, y0 + 70), d.valor, font=f_valor, fill=RESUMO_ACENTO)
+        nome = _ajustar_texto(draw, d.nome, f_nome, int(tile_w - 80 - valor_w))
+        draw.text((x0 + 30, y0 + 72), nome, font=f_nome, fill=BRANCO)
+
+    y = RESUMO_TOPO + linhas_dest * RESUMO_DESTAQUE_H + 10
+    draw.text((2 * MARGEM, y), "RANKING DE ELO", font=f_secao, fill=RESUMO_ACENTO)
+    y += RESUMO_TITULO_SECAO - 20
+    for i, linha in enumerate(ranking, 1):
+        y0, y1 = y, y + RESUMO_LINHA_H - 10
+        draw.rounded_rectangle((2 * MARGEM, y0, LARGURA - 2 * MARGEM, y1), radius=14, fill=RESUMO_TILE)
+        cy = y0 + (y1 - y0 - f_linha.size) // 2 - 2
+        draw.text((2 * MARGEM + 22, cy), f"{i}.", font=f_linha, fill=RESUMO_ACENTO if i <= 3 else CINZA)
+        direita = linha.elo + (f" · {linha.rr} RR" if linha.rr is not None else "")
+        dw = draw.textlength(direita, font=f_linha)
+        draw.text((LARGURA - 2 * MARGEM - 22 - dw, cy), direita, font=f_linha,
+                  fill=BRANCO if linha.rr is not None else CINZA)
+        nome = _ajustar_texto(draw, linha.nome, f_linha, int(LARGURA - 4 * MARGEM - 140 - dw))
+        draw.text((2 * MARGEM + 90, cy), nome, font=f_linha, fill=BRANCO)
+        y += RESUMO_LINHA_H
+    return _jpeg(img)

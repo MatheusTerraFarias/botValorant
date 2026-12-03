@@ -68,6 +68,15 @@ cd ~/botValorant
 .venv/bin/python -m valorant_bot   # rodar agora, à mão
 tail -n 50 bot.log                 # ver o que aconteceu nas últimas execuções
 crontab -l                         # ver o agendamento
+.venv/bin/python -m valorant_bot.resumo   # mandar o resumo semanal agora, à mão
+```
+
+## Resumo semanal
+
+Todo domingo às 21h10 (Brasília) o bot manda no grupo uma imagem com os destaques da semana (segunda 00h → domingo): quem mais jogou, maior HS% e maior K/D (mínimo 3 partidas), quem mais subiu de RR (competitivas) e o ranking de elo. Semana sem partidas → "Ninguém jogou essa semana 😴". Linha do `crontab -e` (o servidor está em UTC; segunda 00h10 UTC = domingo 21h10 Brasília):
+
+```cron
+10 0 * * 1 cd /home/ubuntu/botValorant && flock -w 900 /tmp/botvalorant.lock .venv/bin/python -m valorant_bot.resumo >> resumo.log 2>&1
 ```
 
 ## Desenvolvimento
