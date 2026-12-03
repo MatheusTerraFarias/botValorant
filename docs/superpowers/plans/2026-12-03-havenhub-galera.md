@@ -73,3 +73,10 @@
 
 ### Adendo (pedido do Matheus): Desejos sem Champions
 Na Task 4, também: excluir dos pacotes/busca dos Desejos toda skin cuja linha (tema) começa com "Champions" (case-insensitive, trim) — mesmo tratamento das skins de passe (continuam em "Suas marcadas"). Teste: tema "Champions 2023" → excluída.
+
+### Task 3b (pedido do Matheus): Login livre, sem código de convite
+**Files:** `painel/supabase.sql` (`alter table contas add column if not exists puuid text unique;`), `painel/lib/riot.ts` (reauth com ssid → access_token → `https://auth.riotgames.com/userinfo` → `sub` (puuid) e `acct.game_name`), `painel/lib/app-api.ts` + `painel/app/api/app/entrar/route.ts`, `valorant_bot/stats.py`/`main.py` (gravar `puuid` da conta quando ainda vazio), app: `MainActivity.kt` (primeira tela = Login Riot; tela de convite removida do fluxo), `painel/PainelCliente.kt` (`entrar(ssid): Conectado`).
+- `POST /api/app/entrar {ssid}`: servidor valida o ssid na Riot (sem confiar em puuid vindo do app). puuid já existe em `contas` → assume a conta (ssid novo, status novo, nova chave; `ativo` não muda); senão cria conta `nome = game_name` (ou "Jogador"), `puuid`, ssid, chave. Devolve `{nome, chave}`. ssid inválido → 403 `{erro:"login inválido"}`; Riot fora → 503 `{erro:"tente de novo"}`. Nunca logar ssid/token.
+- Convites continuam funcionando no painel (rota `conectar` fica), mas o app não pede mais código.
+- Contas existentes sem puuid: o bot preenche na próxima coleta; o Claude roda um preenchimento único antes de publicar.
+- Testes: Vitest da rota (mock de fetch para Riot e Supabase: novo, existente, ssid inválido, Riot fora); pytest do preenchimento de puuid; app: fluxo sem convite.
