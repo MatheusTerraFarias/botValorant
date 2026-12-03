@@ -9,6 +9,7 @@ import {
 import { gerarChaveApp, hashChave } from "./chave-app";
 import { normalizarSsid } from "./ssid";
 import { historicoDaConta } from "./historico";
+import { grupoDoBot, partidasDoMembro } from "./grupo";
 
 export type Resposta = { status: number; corpo: object };
 
@@ -93,6 +94,34 @@ export async function historico(entrada: unknown): Promise<Resposta> {
     const conta = await contaPorChave(hashChave(chave));
     if (!conta) return NAO_ENCONTRADA;
     return { status: 200, corpo: { dias: await historicoDaConta(conta.id) } };
+  } catch (e) {
+    return falha(e);
+  }
+}
+
+export async function grupo(entrada: unknown): Promise<Resposta> {
+  const chave = lerChave(entrada);
+  if (!chave) return INVALIDO;
+  try {
+    const conta = await contaPorChave(hashChave(chave));
+    if (!conta) return NAO_ENCONTRADA;
+    return { status: 200, corpo: { membros: await grupoDoBot() } };
+  } catch (e) {
+    return falha(e);
+  }
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export async function partidasMembro(entrada: unknown): Promise<Resposta> {
+  const chave = lerChave(entrada);
+  const alvo = campo(entrada, "conta");
+  if (!chave || alvo === null || !UUID.test(alvo)) return INVALIDO;
+  try {
+    const conta = await contaPorChave(hashChave(chave));
+    if (!conta) return NAO_ENCONTRADA;
+    const partidas = await partidasDoMembro(alvo, conta.id);
+    return partidas === null ? NAO_ENCONTRADA : { status: 200, corpo: { partidas } };
   } catch (e) {
     return falha(e);
   }

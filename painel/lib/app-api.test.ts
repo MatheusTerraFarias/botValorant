@@ -8,6 +8,8 @@ const m = vi.hoisted(() => ({
   contaPorChave: vi.fn(),
   atualizarSsidPorChave: vi.fn(),
   historicoDaConta: vi.fn(),
+  grupoDoBot: vi.fn(),
+  partidasDoMembro: vi.fn(),
 }));
 vi.mock("./convites", async () => {
   const real = await vi.importActual<typeof import("./convites")>("./convites");
@@ -20,8 +22,9 @@ vi.mock("./contas", () => ({
   atualizarSsidPorChave: m.atualizarSsidPorChave,
 }));
 vi.mock("./historico", () => ({ historicoDaConta: m.historicoDaConta }));
+vi.mock("./grupo", () => ({ grupoDoBot: m.grupoDoBot, partidasDoMembro: m.partidasDoMembro }));
 
-import { conectar, atualizar, estado, historico } from "./app-api";
+import { conectar, atualizar, estado, historico, grupo, partidasMembro } from "./app-api";
 import { hashChave } from "./chave-app";
 
 const ssid = "x".repeat(40);
@@ -153,5 +156,69 @@ describe("historico", () => {
     m.historicoDaConta.mockRejectedValue(new Error(`falhou ${chave}`));
     expect(await historico({ chave })).toEqual({ status: 500, corpo: { erro: "tente de novo" } });
     expect(JSON.stringify(spy.mock.calls)).not.toContain(chave);
+  });
+});
+
+describe("grupo", () => {
+  const chave = "k".repeat(43);
+  const membros = [{ id: "c1", nome: "Ana" }];
+  it("chave válida devolve os membros", async () => {
+    m.contaPorChave.mockResolvedValue({ id: "c1", nome: "Ana", status: "ok", ativo: true });
+    m.grupoDoBot.mockResolvedValue(membros);
+    expect(await grupo({ chave })).toEqual({ status: 200, corpo: { membros } });
+    expect(m.contaPorChave).toHaveBeenCalledWith(hashChave(chave));
+  });
+  it("chave desconhecida dá 404", async () => {
+    m.contaPorChave.mockResolvedValue(null);
+    expect(await grupo({ chave })).toEqual({ status: 404, corpo: { erro: "conta não encontrada" } });
+    expect(m.grupoDoBot).not.toHaveBeenCalled();
+  });
+  it("chave inválida dá 400", async () => {
+    expect((await grupo({ chave: "curta" })).status).toBe(400);
+    expect(m.contaPorChave).not.toHaveBeenCalled();
+  });
+  it("erro dá 500 sem vazar a chave", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    m.contaPorChave.mockResolvedValue({ id: "c1", nome: "Ana", status: "ok", ativo: true });
+    m.grupoDoBot.mockRejectedValue(new Error(`falhou ${chave}`));
+    expect(await grupo({ chave })).toEqual({ status: 500, corpo: { erro: "tente de novo" } });
+    expect(JSON.stringify(spy.mock.calls)).not.toContain(chave);
+  });
+});
+
+describe("partidasMembro", () => {
+  const chave = "k".repeat(43);
+  const conta = "0b9c6f1e-3a2d-4c5b-9e8f-1a2b3c4d5e6f";
+  const partidas = [{ match_id: "m1" }];
+  it("membro ativo devolve as partidas", async () => {
+    m.contaPorChave.mockResolvedValue({ id: "c1", nome: "Ana", status: "ok", ativo: true });
+    m.partidasDoMembro.mockResolvedValue(partidas);
+    expect(await partidasMembro({ chave, conta })).toEqual({ status: 200, corpo: { partidas } });
+    expect(m.partidasDoMembro).toHaveBeenCalledWith(conta, "c1");
+  });
+  it("membro inativo/inexistente dá 404", async () => {
+    m.contaPorChave.mockResolvedValue({ id: "c1", nome: "Ana", status: "ok", ativo: true });
+    m.partidasDoMembro.mockResolvedValue(null);
+    expect(await partidasMembro({ chave, conta })).toEqual({
+      status: 404,
+      corpo: { erro: "conta não encontrada" },
+    });
+  });
+  it("chave desconhecida dá 404", async () => {
+    m.contaPorChave.mockResolvedValue(null);
+    expect((await partidasMembro({ chave, conta })).status).toBe(404);
+    expect(m.partidasDoMembro).not.toHaveBeenCalled();
+  });
+  it("chave ou conta inválida dá 400", async () => {
+    expect((await partidasMembro({ chave: "curta", conta })).status).toBe(400);
+    expect((await partidasMembro({ chave, conta: "c2&ativo=eq.false" })).status).toBe(400);
+    expect((await partidasMembro({ chave })).status).toBe(400);
+    expect(m.contaPorChave).not.toHaveBeenCalled();
+  });
+  it("erro dá 500", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    m.contaPorChave.mockResolvedValue({ id: "c1", nome: "Ana", status: "ok", ativo: true });
+    m.partidasDoMembro.mockRejectedValue(new Error("x"));
+    expect((await partidasMembro({ chave, conta })).status).toBe(500);
   });
 });
