@@ -135,6 +135,7 @@ class FakeRepoStats:
         self.existentes = set(existentes)
         self.elos = []
         self.partidas = []
+        self.puuids = []
 
     def ids_gravados(self, conta_id):
         return set(self.existentes)
@@ -144,6 +145,9 @@ class FakeRepoStats:
 
     def gravar_partidas(self, linhas):
         self.partidas.extend(linhas)
+
+    def gravar_puuid(self, conta_id, puuid):
+        self.puuids.append((conta_id, puuid))
 
 
 def _mock_riot(ids=("m1", "m2")):
@@ -278,3 +282,49 @@ def test_sem_repo_stats_nao_coleta(monkeypatch):
     monkeypatch.setattr(stats, "coletar", lambda *a: chamou.append(a))
     assert main.rodar(FakeRepo([{"nome": "A", "ssid": "a"}]), FakeWpp(), GRUPO) == 0
     assert chamou == []
+
+
+# --- puuid da conta ---
+
+@responses.activate
+def test_repo_stats_gravar_puuid_so_quando_vazio():
+    responses.add(responses.PATCH, f"{URL}/rest/v1/contas", status=204)
+    RepoStats(URL, KEY).gravar_puuid("c1", PUUID)
+    req = responses.calls[0].request
+    assert "id=eq.c1" in req.url and "puuid=is.null" in req.url
+    assert json.loads(req.body) == {"puuid": PUUID}
+    assert req.headers["Prefer"] == "return=minimal"
+
+
+class SessaoComPuuid:
+    puuid = PUUID
+
+
+def test_coleta_grava_puuid_quando_conta_sem_puuid(monkeypatch):
+    monkeypatch.setattr(stats, "coletar", lambda *a: None)
+    repo = FakeRepoStats()
+    main._coletar_stats(repo, SessaoComPuuid(), {"id": "c1", "nome": "A", "puuid": None})
+    assert repo.puuids == [("c1", PUUID)]
+
+
+def test_coleta_nao_regrava_puuid_existente(monkeypatch):
+    monkeypatch.setattr(stats, "coletar", lambda *a: None)
+    repo = FakeRepoStats()
+    main._coletar_stats(repo, SessaoComPuuid(), {"id": "c1", "nome": "A", "puuid": PUUID})
+    assert repo.puuids == []
+
+
+def test_falha_ao_gravar_puuid_nao_impede_coleta(monkeypatch, caplog):
+    coletou = []
+    monkeypatch.setattr(stats, "coletar", lambda *a: coletou.append(a))
+
+    class Quebra(FakeRepoStats):
+        def gravar_puuid(self, conta_id, puuid):
+            raise RuntimeError("segredo-chave")
+
+    with caplog.at_level(logging.WARNING):
+        main._coletar_stats(Quebra(), SessaoComPuuid(), {"id": "c1", "nome": "A"})
+    assert len(coletou) == 1
+    avisos = [r for r in caplog.records if r.levelno == logging.WARNING]
+    assert len(avisos) == 1 and "RuntimeError" in avisos[0].getMessage()
+    assert "segredo-chave" not in caplog.text

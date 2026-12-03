@@ -3,7 +3,14 @@ import "server-only";
 export async function chamar(
   tabela: string,
   query: string,
-  init: { method?: string; body?: unknown; minimal?: boolean; representation?: boolean } = {},
+  init: {
+    method?: string;
+    body?: unknown;
+    minimal?: boolean;
+    representation?: boolean;
+    /** Status de erro que quem chama trata (ex.: 409 de unique). */
+    aceitar?: number[];
+  } = {},
 ): Promise<Response> {
   const url = process.env.SUPABASE_URL?.replace(/\/+$/, "");
   const key = process.env.SUPABASE_KEY;
@@ -23,7 +30,7 @@ export async function chamar(
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
     cache: "no-store",
   });
-  if (!res.ok) {
+  if (!res.ok && !init.aceitar?.includes(res.status)) {
     throw new Error(`Supabase respondeu ${res.status} (${init.method ?? "GET"} ${tabela})`);
   }
   return res;

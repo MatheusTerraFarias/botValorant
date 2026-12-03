@@ -61,6 +61,37 @@ export async function assumirConta(id: string, ssid: string, hash: string): Prom
   return ((await res.json()) as unknown[]).length > 0;
 }
 
+/** Assume a conta do puuid (ssid e chave novos, status novo; `ativo` não muda). Devolve o nome ou null. */
+export async function assumirContaPorPuuid(
+  puuid: string,
+  ssid: string,
+  hash: string,
+): Promise<string | null> {
+  const res = await chamar(`?puuid=eq.${encodeURIComponent(puuid)}&select=nome`, {
+    method: "PATCH",
+    body: { ssid, status: "novo", status_msg: null, chave_app_hash: hash },
+    representation: true,
+  });
+  const linhas = (await res.json()) as { nome: string }[];
+  return linhas[0]?.nome ?? null;
+}
+
+/** Cria a conta do puuid. false se outro pedido criou antes (409 do unique). */
+export async function inserirContaPuuid(
+  nome: string,
+  puuid: string,
+  ssid: string,
+  hash: string,
+): Promise<boolean> {
+  const res = await chamar("", {
+    method: "POST",
+    body: { nome, puuid, ssid, status: "novo", ativo: true, chave_app_hash: hash },
+    minimal: true,
+    aceitar: [409],
+  });
+  return res.status !== 409;
+}
+
 export async function contaPorChave(
   hash: string,
 ): Promise<{ id: string; nome: string; status: Conta["status"]; ativo: boolean } | null> {

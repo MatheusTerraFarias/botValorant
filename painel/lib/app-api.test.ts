@@ -20,6 +20,8 @@ vi.mock("./contas", () => ({
   assumirConta: m.assumirConta,
   contaPorChave: m.contaPorChave,
   atualizarSsidPorChave: m.atualizarSsidPorChave,
+  assumirContaPorPuuid: vi.fn(),
+  inserirContaPuuid: vi.fn(),
 }));
 vi.mock("./historico", () => ({ historicoDaConta: m.historicoDaConta }));
 vi.mock("./grupo", () => ({ grupoDoBot: m.grupoDoBot, partidasDoMembro: m.partidasDoMembro }));

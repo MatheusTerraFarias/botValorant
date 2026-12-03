@@ -17,7 +17,7 @@ def test_listar_ativas_filtra_e_envia_chave():
     r = RepoContas(URL, KEY).listar_ativas()
     assert r == [{"id": "1", "nome": "a", "ssid": "s"}]
     req = responses.calls[0].request
-    assert "select=id%2Cnome%2Cssid%2Cacessorios_enviados" in req.url or "select=id,nome,ssid,acessorios_enviados" in req.url
+    assert "select=id%2Cnome%2Cssid%2Cacessorios_enviados%2Cpuuid" in req.url or "select=id,nome,ssid,acessorios_enviados,puuid" in req.url
     assert "ativo=eq.true" in req.url
     assert "order=criado_em.asc" in req.url
     assert req.headers["apikey"] == KEY

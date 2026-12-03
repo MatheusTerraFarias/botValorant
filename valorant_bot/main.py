@@ -150,6 +150,14 @@ def _coletar_stats(stats, sessao, conta: dict) -> None:
     """Coleta elo e partidas da conta. Nunca propaga erro (o envio da loja nao depende disso)."""
     if stats is None:
         return
+    puuid = getattr(sessao, "puuid", None)
+    if puuid and not conta.get("puuid"):
+        try:
+            stats.gravar_puuid(conta["id"], puuid)
+            conta["puuid"] = puuid
+        except Exception as e:
+            # So o tipo: a mensagem pode trazer URL/chave do Supabase.
+            log.warning("Falha ao gravar o puuid de %s: %s", conta.get("nome"), type(e).__name__)
     try:
         data = datetime.now(BRASILIA).strftime("%Y-%m-%d")
         estatisticas.coletar(sessao, conta["id"], stats, data)

@@ -5,7 +5,10 @@ import {
   assumirConta,
   contaPorChave,
   atualizarSsidPorChave,
+  assumirContaPorPuuid,
+  inserirContaPuuid,
 } from "./contas";
+import { entrarNaRiot } from "./riot";
 import { gerarChaveApp, hashChave } from "./chave-app";
 import { normalizarSsid } from "./ssid";
 import { historicoDaConta } from "./historico";
@@ -15,6 +18,8 @@ export type Resposta = { status: number; corpo: object };
 
 const INVALIDO: Resposta = { status: 400, corpo: { erro: "dados inválidos" } };
 const CONVITE_INVALIDO: Resposta = { status: 403, corpo: { erro: "convite inválido" } };
+const LOGIN_INVALIDO: Resposta = { status: 403, corpo: { erro: "login inválido" } };
+const RIOT_FORA: Resposta = { status: 503, corpo: { erro: "tente de novo" } };
 const NAO_ENCONTRADA: Resposta = { status: 404, corpo: { erro: "conta não encontrada" } };
 const FALHA: Resposta = { status: 500, corpo: { erro: "tente de novo" } };
 
@@ -58,6 +63,30 @@ export async function conectar(entrada: unknown): Promise<Resposta> {
       await ligarConviteConta(codigo, id);
     }
     return { status: 200, corpo: { nome: convite.nome, chave } };
+  } catch (e) {
+    return falha(e);
+  }
+}
+
+/** Login livre: o servidor valida o ssid na Riot e acha (ou cria) a conta pelo puuid. */
+export async function entrar(entrada: unknown): Promise<Resposta> {
+  const ssid = lerSsid(entrada);
+  if (!ssid) return INVALIDO;
+  try {
+    const riot = await entrarNaRiot(ssid);
+    if (riot.tipo === "invalido") return LOGIN_INVALIDO;
+    if (riot.tipo === "fora") return RIOT_FORA;
+    const { chave, hash } = gerarChaveApp();
+    let nome = await assumirContaPorPuuid(riot.puuid, riot.ssid, hash);
+    if (nome === null) {
+      const novo = riot.nome ?? "Jogador";
+      // Outro pedido pode ter criado a conta agora (unique do puuid): relê e assume.
+      nome = (await inserirContaPuuid(novo, riot.puuid, riot.ssid, hash))
+        ? novo
+        : await assumirContaPorPuuid(riot.puuid, riot.ssid, hash);
+    }
+    if (nome === null) return FALHA;
+    return { status: 200, corpo: { nome, chave } };
   } catch (e) {
     return falha(e);
   }

@@ -47,7 +47,7 @@ import br.lojavava.desejos.prefsDesejos
 import br.lojavava.desejos.todosMarcados
 import br.lojavava.loja.Catalogo
 import br.lojavava.painel.ContaNaoEncontrada
-import br.lojavava.painel.ConviteInvalido
+import br.lojavava.painel.LoginInvalido
 import br.lojavava.painel.PainelCliente
 import br.lojavava.riot.CookieExpirado
 import br.lojavava.riot.RiotCliente
@@ -55,7 +55,6 @@ import br.lojavava.colecao.ColecaoViewModel
 import br.lojavava.colecao.EstadoColecao
 import br.lojavava.ui.Aba
 import br.lojavava.ui.Abas
-import br.lojavava.ui.ConviteTela
 import br.lojavava.ui.ColecaoTela
 import br.lojavava.ui.DesejosTela
 import br.lojavava.ui.HistoricoTela
@@ -77,14 +76,14 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 
-const val MSG_CONVITE_INVALIDO = "Código inválido ou vencido. Peça outro ao Matheus."
-const val MSG_CONTA_REMOVIDA = "Sua conta não está mais no painel. Peça um convite novo ao Matheus."
+const val MSG_CONTA_REMOVIDA = "Sua conta não está mais no painel. Entre de novo com a Riot."
 const val MSG_LOGIN_RECUSADO = "A Riot não aceitou o login. Tente de novo."
+const val MSG_LOGIN_INVALIDO = "Não deu para entrar com essa conta. Tente de novo."
+const val MSG_SEM_SERVIDOR = "Sem conexão com o servidor, tente de novo"
 const val MSG_FALHA = "Não deu para falar com o servidor. Confira a internet e tente de novo."
 
 /** Telas do app. */
 sealed interface Tela {
-    data class Convite(val erro: String? = null) : Tela
     data class Login(val erro: String? = null) : Tela
     data object Carregando : Tela
     data class Loja(val nome: String) : Tela
@@ -96,9 +95,23 @@ sealed interface Tela {
     data class Acessorio(val id: String, val tipo: String, val preco: Int?, val anterior: Tela) : Tela
 }
 
+/** Primeira tela: com chave guardada, a loja; sem chave, direto o login da Riot (sem convite). */
+fun telaInicial(chave: String?, nome: String?): Tela =
+    if (chave != null) Tela.Loja(nome ?: "") else Tela.Login()
+
+/** Tela depois de uma falha no login ([novoLogin] = sem chave guardada, rota `entrar`). */
+fun telaDeErroNoLogin(e: Exception, novoLogin: Boolean): Tela = Tela.Login(
+    when {
+        e is CookieExpirado -> MSG_LOGIN_RECUSADO
+        e is LoginInvalido -> MSG_LOGIN_INVALIDO
+        novoLogin -> MSG_SEM_SERVIDOR
+        else -> MSG_FALHA
+    },
+)
+
 /**
- * Navegação e regras do fluxo convite → login → painel.
- * Sem chave guardada: Convite → Login → buscarLoja (teste) → conectar → Loja.
+ * Navegação e regras do fluxo login → painel.
+ * Sem chave guardada: Login → buscarLoja (teste) → entrar → Loja.
  * Com chave: Loja direto; [reconectar] → Login → buscarLoja → atualizar → Loja.
  */
 class Fluxo(app: Application) : AndroidViewModel(app) {
@@ -144,22 +157,11 @@ class Fluxo(app: Application) : AndroidViewModel(app) {
     var sessaoLoja by mutableIntStateOf(0)
         private set
 
-    var tela: Tela by mutableStateOf(
-        if (guardado.chave != null) Tela.Loja(guardado.nome ?: "") else Tela.Convite(),
-    )
+    var tela: Tela by mutableStateOf(telaInicial(guardado.chave, guardado.nome))
         private set
-
-    /** Código digitado, guardado só em memória até o `conectar`; null = reconexão. */
-    private var codigo: String? = null
-
-    fun aoCodigo(c: String) {
-        codigo = c
-        tela = Tela.Login()
-    }
 
     /** Pede login de novo para quem já tem chave (cookie expirou). */
     fun reconectar() {
-        codigo = null
         tela = Tela.Login()
     }
 
@@ -169,16 +171,16 @@ class Fluxo(app: Application) : AndroidViewModel(app) {
      */
     var pararAbas: () -> Unit = {}
 
-    /** O painel não reconhece mais a chave (404): apaga tudo e volta ao convite. */
+    /** O painel não reconhece mais a chave (404): apaga tudo e volta ao login. */
     fun contaRemovida() {
         esquecerConta()
-        tela = Tela.Convite(MSG_CONTA_REMOVIDA)
+        tela = Tela.Login(MSG_CONTA_REMOVIDA)
     }
 
-    /** "Desconectar deste celular": esquece tudo e volta ao convite. */
+    /** "Desconectar deste celular": esquece tudo e volta ao login. */
     fun desconectar() {
         esquecerConta()
-        tela = Tela.Convite()
+        tela = Tela.Login()
     }
 
     /**
@@ -189,7 +191,6 @@ class Fluxo(app: Application) : AndroidViewModel(app) {
     private fun esquecerConta() {
         pararAbas()
         guardado.limpar()
-        codigo = null
         aba = Aba.Loja
         val app = getApplication<Application>()
         viewModelScope.launch {
@@ -230,12 +231,11 @@ class Fluxo(app: Application) : AndroidViewModel(app) {
         (tela as? Tela.Acessorio)?.let { tela = it.anterior }
     }
 
+    /** Voltar do login de reconexão para a loja (sem chave não há para onde voltar). */
+    val podeVoltarDoLogin: Boolean get() = guardado.chave != null
+
     fun voltar() {
-        tela = when {
-            codigo != null -> Tela.Convite().also { codigo = null }
-            guardado.chave != null -> Tela.Loja(guardado.nome ?: "")
-            else -> Tela.Convite()
-        }
+        tela = telaInicial(guardado.chave, guardado.nome)
     }
 
     /** Pergunta uma vez por abertura do app se há versão nova; falhas só deixam a faixa escondida. */
@@ -281,43 +281,33 @@ class Fluxo(app: Application) : AndroidViewModel(app) {
 
     fun aoSsid(ssid: String) {
         tela = Tela.Carregando
+        val chave = guardado.chave
         viewModelScope.launch {
             tela = try {
                 val (_, renovado) = riot.buscarLoja(ssid)
-                val c = codigo
-                val chave = guardado.chave
-                when {
-                    c != null -> {
-                        val r = painel.conectar(c, renovado)
-                        guardado.chave = r.chave
-                        guardado.nome = r.nome
-                        guardado.ssid = renovado
-                        codigo = null
-                        sessaoLoja++
-                        Tela.Loja(r.nome)
-                    }
-                    chave != null -> {
-                        val nome = painel.atualizar(chave, renovado)
-                        guardado.nome = nome
-                        guardado.ssid = renovado
-                        sessaoLoja++
-                        Tela.Loja(nome)
-                    }
-                    else -> Tela.Convite()
+                if (chave == null) {
+                    // Login livre: o painel acha (ou cria) a conta pelo puuid da Riot.
+                    val r = painel.entrar(renovado)
+                    guardado.chave = r.chave
+                    guardado.nome = r.nome
+                    guardado.ssid = renovado
+                    sessaoLoja++
+                    Tela.Loja(r.nome)
+                } else {
+                    val nome = painel.atualizar(chave, renovado)
+                    guardado.nome = nome
+                    guardado.ssid = renovado
+                    sessaoLoja++
+                    Tela.Loja(nome)
                 }
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: CookieExpirado) {
-                Tela.Login(MSG_LOGIN_RECUSADO)
-            } catch (_: ConviteInvalido) {
-                codigo = null
-                Tela.Convite(MSG_CONVITE_INVALIDO)
             } catch (_: ContaNaoEncontrada) {
                 esquecerConta()
-                Tela.Convite(MSG_CONTA_REMOVIDA)
-            } catch (_: Exception) {
+                Tela.Login(MSG_CONTA_REMOVIDA)
+            } catch (e: Exception) {
                 // Não loga a exceção: a mensagem pode carregar dados sensíveis.
-                Tela.Login(MSG_FALHA)
+                telaDeErroNoLogin(e, novoLogin = chave == null)
             }
         }
     }
@@ -398,9 +388,8 @@ fun App(fluxo: Fluxo) {
         onDispose { fluxo.pararAbas = {} }
     }
     when (val t = fluxo.tela) {
-        is Tela.Convite -> ConviteTela(t.erro, fluxo::aoCodigo)
         is Tela.Login -> {
-            BackHandler { fluxo.voltar() }
+            BackHandler(enabled = fluxo.podeVoltarDoLogin) { fluxo.voltar() }
             LoginTela(fluxo::aoSsid, t.erro)
         }
         Tela.Carregando -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

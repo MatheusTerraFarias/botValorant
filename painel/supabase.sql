@@ -90,3 +90,7 @@ create index if not exists partida_conta_inicio on public.partida_conta (conta_i
 alter table public.partida_conta enable row level security;
 grant select, insert, update, delete on public.partida_conta to service_role;
 notify pgrst, 'reload schema';
+
+-- 1.7: login livre (a conta é achada pelo puuid da Riot; sem código de convite).
+alter table public.contas add column if not exists puuid text unique;
+notify pgrst, 'reload schema';

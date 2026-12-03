@@ -17,7 +17,7 @@ class RepoContas:
     def listar_ativas(self) -> list[dict]:
         r = self._s.get(
             self._base,
-            params={"select": "id,nome,ssid,acessorios_enviados", "ativo": "eq.true", "order": "criado_em.asc"},
+            params={"select": "id,nome,ssid,acessorios_enviados,puuid", "ativo": "eq.true", "order": "criado_em.asc"},
             timeout=TIMEOUT,
         )
         r.raise_for_status()

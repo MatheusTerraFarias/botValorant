@@ -49,6 +49,17 @@ class RepoStats:
         if linhas:
             self._upsert("partida_conta", "conta_id,match_id", linhas)
 
+    def gravar_puuid(self, conta_id: str, puuid: str) -> None:
+        """Preenche contas.puuid só se ainda estiver vazio."""
+        r = self._s.patch(
+            self._base + "contas",
+            params={"id": f"eq.{conta_id}", "puuid": "is.null"},
+            json={"puuid": puuid},
+            headers={"Prefer": "return=minimal"},
+            timeout=TIMEOUT,
+        )
+        r.raise_for_status()
+
 
 def parse_mmr(mmr: dict) -> tuple[int | None, int | None]:
     """(tier, rr) da última atualização competitiva."""

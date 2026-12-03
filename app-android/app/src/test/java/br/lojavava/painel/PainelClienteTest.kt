@@ -32,36 +32,38 @@ class PainelClienteTest {
     fun encerrar() = servidor.shutdown()
 
     @Test
-    fun conectarFazPostEDevolveConectado() = runTest {
-        servidor.enqueue(MockResponse().setBody("""{"nome":"Fulano","chave":"CHAVE-123"}"""))
+    fun entrarFazPostSoComSsidEDevolveConectado() = runTest {
+        servidor.enqueue(MockResponse().setBody("""{"nome":"Zeus","chave":"CHAVE-123"}"""))
 
-        assertEquals(Conectado("Fulano", "CHAVE-123"), cliente.conectar("abcd-1234", "SSID"))
+        assertEquals(Conectado("Zeus", "CHAVE-123"), cliente.entrar("SSID"))
 
         val pedido = servidor.takeRequest()
         assertEquals("POST", pedido.method)
-        assertEquals("/api/app/conectar", pedido.path)
+        assertEquals("/api/app/entrar", pedido.path)
         val corpo = Json.parseToJsonElement(pedido.body.readUtf8()).jsonObject
-        assertEquals("abcd-1234", corpo["codigo"]!!.jsonPrimitive.content)
+        assertEquals(setOf("ssid"), corpo.keys)
         assertEquals("SSID", corpo["ssid"]!!.jsonPrimitive.content)
     }
 
     @Test
-    fun conectar403EhConviteInvalido() = runTest {
-        servidor.enqueue(MockResponse().setResponseCode(403).setBody("""{"erro":"convite inválido"}"""))
+    fun entrar403EhLoginInvalido() = runTest {
+        servidor.enqueue(MockResponse().setResponseCode(403).setBody("""{"erro":"login inválido"}"""))
         try {
-            cliente.conectar("X", "SSID")
-            fail("deveria lançar ConviteInvalido")
-        } catch (_: ConviteInvalido) {
+            cliente.entrar("SSID")
+            fail("deveria lançar LoginInvalido")
+        } catch (_: LoginInvalido) {
         }
     }
 
     @Test
-    fun conectar400EhConviteInvalido() = runTest {
-        servidor.enqueue(MockResponse().setResponseCode(400).setBody("""{"erro":"código malformado"}"""))
+    fun entrar503EhIOException() = runTest {
+        servidor.enqueue(MockResponse().setResponseCode(503).setBody("""{"erro":"tente de novo"}"""))
         try {
-            cliente.conectar("X", "SSID")
-            fail("deveria lançar ConviteInvalido")
-        } catch (_: ConviteInvalido) {
+            cliente.entrar("SSID")
+            fail("deveria lançar IOException")
+        } catch (_: LoginInvalido) {
+            fail("503 não é login inválido")
+        } catch (_: java.io.IOException) {
         }
     }
 
