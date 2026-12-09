@@ -52,6 +52,7 @@ import br.lojavava.loja.prefsConfiguracoes
 import br.lojavava.loja.textoGasto
 import br.lojavava.ui.ConfiguracoesTela
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import br.lojavava.painel.ContaNaoEncontrada
 import br.lojavava.painel.LoginInvalido
 import br.lojavava.painel.OutraContaRiot
@@ -541,6 +542,12 @@ fun App(fluxo: Fluxo) {
                             // Só ao abrir a aba: são ~12 chamadas à Riot; uma vez por login.
                             LaunchedEffect(fluxo.sessaoLoja) { perfil.carregar(fluxo.sessaoLoja) }
                             val estadoPerfil by perfil.estado.collectAsState()
+                            // Nicks do bot nas partidas: a galera carrega (uma vez por login) também por aqui.
+                            LaunchedEffect(fluxo.sessaoLoja) { galera.carregar(fluxo.sessaoLoja) }
+                            val estadoGaleraPerfil by galera.estado.collectAsState()
+                            val nicksBot = remember(estadoGaleraPerfil) {
+                                nicksDe((estadoGaleraPerfil as? EstadoGalera.Pronto)?.membros.orEmpty())
+                            }
                             // "Quanto já gastei": só com a coleção carregada; falha esconde o cartão.
                             val gastoVp by produceState<Int?>(null, estadoColecao) {
                                 val ids = (estadoColecao as? EstadoColecao.Pronta)?.ids
@@ -562,7 +569,7 @@ fun App(fluxo: Fluxo) {
                                 nome = nomeTopo(estadoJogador.nick, t.nome, padrao = "Perfil"),
                                 cardUrl = estadoJogador.cardUrl,
                                 meuNick = estadoJogador.nick,
-                                nicksBot = nicksDe((galera.estado.value as? EstadoGalera.Pronto)?.membros.orEmpty()),
+                                nicksBot = nicksBot,
                                 historico = { aoVoltar ->
                                     // Uma vez por abertura do app (ou login novo), quando o histórico é aberto.
                                     LaunchedEffect(fluxo.sessaoLoja) { historico.carregar(fluxo.sessaoLoja) }
