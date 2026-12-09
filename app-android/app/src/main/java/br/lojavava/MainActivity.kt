@@ -71,6 +71,7 @@ import br.lojavava.galera.GaleraViewModel
 import br.lojavava.perfil.EstadoPartidas
 import br.lojavava.perfil.EstatisticasViewModel
 import br.lojavava.ui.EstatisticasTela
+import br.lojavava.ui.TemporadaTela
 import br.lojavava.ui.GaleraTela
 import br.lojavava.ui.PerfilTela
 import br.lojavava.perfil.PerfilViewModel
@@ -588,6 +589,13 @@ fun App(fluxo: Fluxo) {
                                         abrirPartida = perfil::partida,
                                         meuNick = estadoJogador.nick,
                                     )
+                                },
+                                temporada = { aoVoltar ->
+                                    LaunchedEffect(fluxo.sessaoLoja) { estatisticas.carregar(fluxo.sessaoLoja) }
+                                    val estadoEstatisticas by estatisticas.estado.collectAsState()
+                                    val partidasApp = (estadoPerfil.partidas as? EstadoPartidas.Prontas)
+                                        ?.detalhes?.values?.filterNotNull().orEmpty()
+                                    TemporadaTela(estadoEstatisticas, partidasApp, fluxo.catalogo, aoVoltar)
                                 },
                                 gasto = gastoVp?.let { textoGasto(it, fluxo.taxaVp) },
                             )

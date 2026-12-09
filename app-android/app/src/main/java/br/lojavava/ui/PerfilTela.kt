@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Insights
+import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Button
@@ -53,7 +54,9 @@ import br.lojavava.perfil.EstadoPartidas
 import br.lojavava.perfil.EstadoPerfil
 import br.lojavava.perfil.Partida
 import br.lojavava.perfil.Tier
+import br.lojavava.perfil.MODO_OUTROS
 import br.lojavava.perfil.hsMedio
+import br.lojavava.perfil.noModo
 import br.lojavava.perfil.textoRr
 import coil.compose.AsyncImage
 
@@ -78,12 +81,15 @@ fun PerfilTela(
     meuNick: String? = null,
     historico: (@Composable (aoVoltar: () -> Unit) -> Unit)? = null,
     estatisticas: (@Composable (aoVoltar: () -> Unit) -> Unit)? = null,
+    temporada: (@Composable (aoVoltar: () -> Unit) -> Unit)? = null,
     /** "≈ 23.450 VP · ≈ R$ 876,10 (estimativa)"; null (coleção não carregou) esconde o cartão. */
     gasto: String? = null,
 ) {
     var partidaAberta by rememberSaveable { mutableStateOf<String?>(null) }
     var historicoAberto by rememberSaveable { mutableStateOf(false) }
     var estatisticasAbertas by rememberSaveable { mutableStateOf(false) }
+    var temporadaAberta by rememberSaveable { mutableStateOf(false) }
+    var modo by rememberSaveable { mutableStateOf<String?>(null) }
     // Fica aqui (sempre na composição, salvável): a rolagem volta igual do placar.
     val estadoLista = rememberLazyListState()
     val aberta = partidaAberta?.let { id -> (estado.partidas as? EstadoPartidas.Prontas)?.detalhes?.get(id) }
@@ -95,6 +101,11 @@ fun PerfilTela(
     if (estatisticas != null && estatisticasAbertas) {
         BackHandler { estatisticasAbertas = false }
         estatisticas { estatisticasAbertas = false }
+        return
+    }
+    if (temporada != null && temporadaAberta) {
+        BackHandler { temporadaAberta = false }
+        temporada { temporadaAberta = false }
         return
     }
     if (historico != null && historicoAberto) {
@@ -136,6 +147,11 @@ fun PerfilTela(
                 ) { estatisticasAbertas = true }
             }
         }
+        if (temporada != null) {
+            item(key = "temporada") {
+                CartaoAtalho(Icons.Outlined.DateRange, "Temporada", "Seu desempenho ato por ato") { temporadaAberta = true }
+            }
+        }
         if (historico != null) {
             item(key = "historico") {
                 CartaoAtalho(
@@ -152,14 +168,17 @@ fun PerfilTela(
                 if (hs != null) Text("HS médio $hs%", color = TextoFraco, fontSize = 13.sp)
             }
         }
+        item(key = "filtro-modo") { ChipsLinha(MODOS_FILTRO, modo) { modo = it } }
         when (val p = estado.partidas) {
             EstadoPartidas.Carregando -> item(key = "partidas-carregando") { Carregando() }
             EstadoPartidas.Erro -> item(key = "partidas-erro") { Aviso("Partidas indisponíveis agora") }
             EstadoPartidas.LoginExpirou -> item(key = "partidas-login") { LoginExpirou(aoReconectar) }
             is EstadoPartidas.Prontas -> if (p.ids.isEmpty()) {
                 item(key = "partidas-vazio") { Aviso("Nenhuma partida recente") }
+            } else if (modo != null && p.ids.none { id -> p.detalhes[id]?.let { noModo(it.fila, modo) } == true }) {
+                item(key = "partidas-modo-vazio") { Aviso("Nenhuma partida desse modo") }
             } else {
-                items(p.ids, key = { "partida-$it" }) { id ->
+                items(p.ids.filter { id -> modo == null || p.detalhes[id]?.let { noModo(it.fila, modo) } == true }, key = { "partida-$it" }) { id ->
                     if (id in p.detalhes) {
                         LinhaPartida(p.detalhes[id]) { partidaAberta = id }
                     } else {
@@ -170,6 +189,16 @@ fun PerfilTela(
         }
     }
 }
+
+private val MODOS_FILTRO: List<Pair<String?, String>> = listOf(
+    null to "Todos",
+    "competitive" to "Competitivo",
+    "unrated" to "Sem classificação",
+    "swiftplay" to "Frenético",
+    "spikerush" to "Disputa da Spike",
+    "deathmatch" to "Mata-mata",
+    MODO_OUTROS to "Outros",
+)
 
 @Composable
 private fun Subtitulo(texto: String) {
