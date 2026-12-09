@@ -55,6 +55,7 @@ import br.lojavava.colecao.montarColecao
 import br.lojavava.dados.FonteCatalogo
 import br.lojavava.loja.ArmaCatalogo
 import br.lojavava.loja.SkinDetalhe
+import br.lojavava.loja.TierConteudo
 import br.lojavava.perfil.EstadoLoadout
 import coil.compose.AsyncImage
 import kotlinx.coroutines.CancellationException
@@ -66,6 +67,7 @@ import kotlinx.coroutines.CancellationException
 private data class CatalogoColecao(
     val skins: Map<String, SkinDetalhe>,
     val armas: Map<String, ArmaCatalogo>,
+    val tiers: Map<String, TierConteudo>,
     val falhou: Boolean,
 )
 
@@ -85,11 +87,11 @@ fun ColecaoTela(
 ) {
     val dados by produceState<CatalogoColecao?>(null) {
         value = try {
-            CatalogoColecao(catalogo.detalhes(), catalogo.armas(), false)
+            CatalogoColecao(catalogo.detalhes(), catalogo.armas(), runCatching { catalogo.tiersConteudo() }.getOrDefault(emptyMap()), false)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            CatalogoColecao(emptyMap(), emptyMap(), true)
+            CatalogoColecao(emptyMap(), emptyMap(), emptyMap(), true)
         }
     }
     var termo by rememberSaveable { mutableStateOf("") }
@@ -108,7 +110,7 @@ fun ColecaoTela(
     val aberta = armaAberta?.let { id -> categorias?.flatMap { it.second }?.firstOrNull { it.armaId == id } }
     if (aberta != null && loadout != EstadoLoadout.LoginExpirou) {
         BackHandler { armaAberta = null }
-        ArmaTela(aberta, loadout is EstadoLoadout.Pronto, aoAbrirSkin, aoVoltar = { armaAberta = null })
+        ArmaTela(aberta, loadout is EstadoLoadout.Pronto, d?.tiers.orEmpty(), aoAbrirSkin, aoVoltar = { armaAberta = null })
         return
     }
 

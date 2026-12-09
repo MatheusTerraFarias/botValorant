@@ -148,6 +148,10 @@ private fun parseExtra(o: JsonObject?): ExtraPartida? {
 }
 
 /** Nick do jogo; sem nick, o nome da conta no bot. */
+/** puuid (minúsculo) → nick, dos membros que o painel conhece. */
+fun nicksDe(membros: List<Membro>): Map<String, String> =
+    membros.mapNotNull { m -> m.puuid?.takeIf { it.isNotBlank() }?.let { it.lowercase() to nomeMembro(m) } }.toMap()
+
 fun nomeMembro(m: Membro): String = m.nick?.takeIf { it.isNotBlank() } ?: m.nome
 
 /** A sua entrada na lista (marcada pelo painel); null se não estiver. */

@@ -8,6 +8,7 @@ import br.lojavava.loja.ArmaCatalogo
 import br.lojavava.loja.CATEGORIA_OUTRAS
 import br.lojavava.loja.ORDEM_CATEGORIAS
 import br.lojavava.loja.SkinDetalhe
+import br.lojavava.loja.TierConteudo
 import br.lojavava.perfil.Loadout
 import br.lojavava.riot.CookieExpirado
 import br.lojavava.riot.RiotHttp
@@ -61,6 +62,15 @@ fun agruparPorArma(ids: Set<String>, detalhes: Map<String, SkinDetalhe>): Map<St
     val resto = grupos[GRUPO_OUTRAS].orEmpty() + outras
     if (resto.isNotEmpty()) resultado[GRUPO_OUTRAS] = resto
     return resultado
+}
+
+/** Raridades da mais alta à mais baixa (`devName` do tier) e o nome pt-BR de cada. */
+val NOMES_TIER = linkedMapOf("Ultra" to "Ultra", "Exclusive" to "Exclusiva", "Premium" to "Premium", "Deluxe" to "Deluxe", "Select" to "Select")
+
+/** Skins por raridade, na ordem de [NOMES_TIER]; chave null = sem tier conhecido ("Outras"), por último. */
+fun agruparPorTier(skins: List<SkinDetalhe>, tiers: Map<String, TierConteudo>): List<Pair<String?, List<SkinDetalhe>>> {
+    val porDev = skins.groupBy { tiers[it.tierConteudo.lowercase()]?.devName?.takeIf { d -> d in NOMES_TIER } }
+    return NOMES_TIER.keys.mapNotNull { d -> porDev[d]?.let { d to it } } + listOfNotNull(porDev[null]?.let { null to it })
 }
 
 fun contarSkins(grupos: Map<String, List<SkinDetalhe>>): Int = grupos.values.sumOf { it.size }

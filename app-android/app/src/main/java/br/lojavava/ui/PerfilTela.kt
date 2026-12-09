@@ -79,6 +79,7 @@ fun PerfilTela(
     cardUrl: String? = null,
     /** Seu nick do jogo, para a sua linha no placar (a Riot não manda os nicks). */
     meuNick: String? = null,
+    nicksBot: Map<String, String> = emptyMap(),
     historico: (@Composable (aoVoltar: () -> Unit) -> Unit)? = null,
     estatisticas: (@Composable (aoVoltar: () -> Unit) -> Unit)? = null,
     temporada: (@Composable (aoVoltar: () -> Unit) -> Unit)? = null,
@@ -95,7 +96,7 @@ fun PerfilTela(
     val aberta = partidaAberta?.let { id -> (estado.partidas as? EstadoPartidas.Prontas)?.detalhes?.get(id) }
     if (aberta != null) {
         BackHandler { partidaAberta = null }
-        PartidaTela(aberta, aoVoltar = { partidaAberta = null }, meuNick = meuNick)
+        PartidaTela(aberta, aoVoltar = { partidaAberta = null }, meuNick = meuNick, nicksBot = nicksBot)
         return
     }
     if (estatisticas != null && estatisticasAbertas) {

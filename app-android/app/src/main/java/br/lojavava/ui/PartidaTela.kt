@@ -42,6 +42,7 @@ import br.lojavava.perfil.JogadorPartida
 import br.lojavava.perfil.Partida
 import br.lojavava.perfil.RoundInfo
 import br.lojavava.perfil.gruposPartida
+import br.lojavava.perfil.nomeJogador
 import br.lojavava.perfil.horarioPartida
 import br.lojavava.perfil.textoRr
 import coil.compose.AsyncImage
@@ -53,7 +54,7 @@ import coil.compose.AsyncImage
  * ordenados por ACS. Mata-mata vira um grupo só. Sua linha fica destacada.
  */
 @Composable
-fun PartidaTela(partida: Partida, aoVoltar: () -> Unit, meuNick: String? = null) {
+fun PartidaTela(partida: Partida, aoVoltar: () -> Unit, meuNick: String? = null, nicksBot: Map<String, String> = emptyMap()) {
     val grupos = gruposPartida(partida)
     LazyColumn(
         Modifier.fillMaxSize().background(Fundo),
@@ -73,7 +74,7 @@ fun PartidaTela(partida: Partida, aoVoltar: () -> Unit, meuNick: String? = null)
                 )
             }
             item(key = "colunas-${g.titulo}") { Colunas() }
-            itemsIndexed(g.jogadores, key = { i, _ -> "jogador-${g.titulo}-$i" }) { _, j -> LinhaJogador(j, meuNick) }
+            itemsIndexed(g.jogadores, key = { i, _ -> "jogador-${g.titulo}-$i" }) { _, j -> LinhaJogador(j, meuNick, nicksBot) }
         }
         item(key = "titulo-rounds") {
             Text(
@@ -96,7 +97,7 @@ fun PartidaTela(partida: Partida, aoVoltar: () -> Unit, meuNick: String? = null)
             }
         } else {
             itemsIndexed(partida.detalhesRounds, key = { i, _ -> "round-$i" }) { _, r ->
-                LinhaRound(r, partida.meuTime, meuNick)
+                LinhaRound(r, partida.meuTime, meuNick, nicksBot)
             }
         }
         if (partida.jogadores.isEmpty()) {
@@ -112,16 +113,9 @@ fun PartidaTela(partida: Partida, aoVoltar: () -> Unit, meuNick: String? = null)
     }
 }
 
-/** Nome exibido: na sua linha, sem nick da Riot, usa o [meuNick]. */
-private fun nomeExibido(j: JogadorPartida?, meuNick: String?): String = when {
-    j == null -> "?"
-    j.voce && !meuNick.isNullOrBlank() && j.nick == j.agente -> meuNick
-    else -> j.nick
-}
-
 /** Linha de um round (toque expande os abates "Matador → Vítima"). */
 @Composable
-private fun LinhaRound(r: RoundInfo, meuTime: String?, meuNick: String?) {
+private fun LinhaRound(r: RoundInfo, meuTime: String?, meuNick: String?, nicksBot: Map<String, String>) {
     var aberto by rememberSaveable(r.numero) { mutableStateOf(false) }
     val (quem, cor) = when {
         meuTime == null -> r.vencedor.ifEmpty { "—" } to TextoFraco
@@ -152,24 +146,24 @@ private fun LinhaRound(r: RoundInfo, meuTime: String?, meuNick: String?) {
                 if (r.abates.isEmpty()) {
                     Text("Sem abates registrados", color = TextoFraco, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
                 }
-                for (a in r.abates) LinhaAbate(a, meuNick)
+                for (a in r.abates) LinhaAbate(a, meuNick, nicksBot)
             }
         }
     }
 }
 
 @Composable
-private fun LinhaAbate(a: AbateInfo, meuNick: String?) {
+private fun LinhaAbate(a: AbateInfo, meuNick: String?, nicksBot: Map<String, String>) {
     Row(
         Modifier.fillMaxWidth().padding(top = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         IconeAgente(a.matador)
-        Text(nomeExibido(a.matador, meuNick), color = Texto, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        Text(nomeJogador(a.matador, meuNick, nicksBot).nome, color = Texto, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
         Text("→", color = TextoFraco, fontSize = 13.sp)
         IconeAgente(a.vitima)
-        Text(nomeExibido(a.vitima, meuNick), color = TextoFraco, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        Text(nomeJogador(a.vitima, meuNick, nicksBot).nome, color = TextoFraco, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
     }
 }
 
@@ -269,9 +263,9 @@ private fun Colunas() {
 }
 
 @Composable
-private fun LinhaJogador(j: JogadorPartida, meuNick: String? = null) {
-    // A Riot não manda os nicks nas partidas; na sua linha usamos o seu.
-    val nome = if (j.voce && !meuNick.isNullOrBlank() && j.nick == j.agente) meuNick else j.nick
+private fun LinhaJogador(j: JogadorPartida, meuNick: String? = null, nicksBot: Map<String, String> = emptyMap()) {
+    val nomeJ = nomeJogador(j, meuNick, nicksBot)
+    val nome = nomeJ.nome
     val fundo = if (j.voce) Destaque.copy(alpha = 0.14f) else Cartao
     Surface(
         color = fundo,
@@ -294,14 +288,18 @@ private fun LinhaJogador(j: JogadorPartida, meuNick: String? = null) {
                 }
             }
             Column(Modifier.weight(1f)) {
-                Text(
-                    nome,
-                    color = if (j.voce) Destaque else Texto,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row {
+                    Text(
+                        nome,
+                        color = if (j.voce) Destaque else Texto,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (nomeJ.tag.isNotEmpty()) Text(nomeJ.tag, color = TextoFraco, fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(start = 2.dp, top = 2.dp))
+                }
                 if (nome != j.agente) {
                     Text(j.agente, color = TextoFraco, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }

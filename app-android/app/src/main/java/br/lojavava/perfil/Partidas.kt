@@ -33,7 +33,26 @@ data class JogadorPartida(
     val voce: Boolean,
     /** % de tiros na cabeça na partida; null = sem tiros registrados. */
     val hs: Int? = null,
+    /** Nome da Riot (`gameName`/`tagLine`; "" = escondido) e puuid minúsculo, para [nomeJogador]. */
+    val gameName: String = "",
+    val tag: String = "",
+    val puuid: String = "",
 )
+
+/** Nome a mostrar no placar: [nome] em destaque e [tag] ("#1234") fraca; tag vazia = sem ela. */
+data class NomeJogador(val nome: String, val tag: String = "")
+
+/**
+ * Riot mandou `gameName` → ele + `#tag`; senão a sua linha → [meuNick]; senão puuid de membro
+ * do bot → nick dele ([nicksBot], puuid minúsculo → nick); senão o agente. Nada de consultar nomes escondidos.
+ */
+fun nomeJogador(j: JogadorPartida?, meuNick: String?, nicksBot: Map<String, String>): NomeJogador = when {
+    j == null -> NomeJogador("?")
+    j.gameName.isNotBlank() -> NomeJogador(j.gameName, if (j.tag.isBlank()) "" else "#${j.tag}")
+    j.voce && !meuNick.isNullOrBlank() -> NomeJogador(meuNick)
+    nicksBot[j.puuid.lowercase()]?.isNotBlank() == true -> NomeJogador(nicksBot.getValue(j.puuid.lowercase()))
+    else -> NomeJogador(j.agente)
+}
 
 /**
  * Uma partida do histórico, do ponto de vista do jogador. [venceu] null = sem resultado.
@@ -214,6 +233,9 @@ fun parsePartida(
             acs = (st?.inteiro("score") ?: 0) / maxOf(rounds, 1),
             time = j.texto("teamId") ?: "",
             voce = j === jogador,
+            gameName = j.texto("gameName")?.trim().orEmpty(),
+            tag = j.texto("tagLine")?.trim().orEmpty(),
+            puuid = j.texto("subject")?.lowercase().orEmpty(),
             hs = tiros[j.texto("subject")?.lowercase()]?.let { (c, t) -> hsPercentual(c, t) },
         )
     }

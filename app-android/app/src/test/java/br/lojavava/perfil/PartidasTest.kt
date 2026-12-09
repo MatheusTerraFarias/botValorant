@@ -124,7 +124,7 @@ class PartidasTest {
     fun acsEhScorePorRound() {
         val p = parsePartida(fixture("match_details.json"), "eu-puuid", mapas, agentes)
         val eu = p.jogadores.single { it.voce }
-        assertEquals(JogadorPartida("Eu", "Jett", "http://i/jett.png", 20, 15, 5, 272, "Blue", true, hs = 23), eu)
+        assertEquals(JogadorPartida("Eu", "Jett", "http://i/jett.png", 20, 15, 5, 272, "Blue", true, hs = 23, gameName = "Eu", tag = "BR1", puuid = "eu-puuid"), eu)
         // sem rounds (nem times nem roundResults): divide por 1
         val j = json(
             """
@@ -399,5 +399,20 @@ class PartidasTest {
         val ausente = parsePartida(fixture("match_details.json"), "ninguem", mapas, agentes)
         assertNull(ausente.dano)
         assertNull(ausente.extra)
+    }
+}
+
+class NomeJogadorTest {
+    private fun jog(gameName: String = "", tag: String = "", voce: Boolean = false, puuid: String = "") =
+        br.lojavava.perfil.JogadorPartida("x", "Jett", null, 0, 0, 0, 0, "Blue", voce, null, gameName, tag, puuid)
+
+    private val bot = mapOf("abc" to "Zeus")
+
+    @org.junit.Test
+    fun nomeJogadorCobreAsQuatroRegras() {
+        org.junit.Assert.assertEquals(br.lojavava.perfil.NomeJogador("Ana", "#BR1"), nomeJogador(jog("Ana", "BR1", puuid = "abc"), "Eu", bot))
+        org.junit.Assert.assertEquals(br.lojavava.perfil.NomeJogador("Eu"), nomeJogador(jog(voce = true), "Eu", bot))
+        org.junit.Assert.assertEquals(br.lojavava.perfil.NomeJogador("Zeus"), nomeJogador(jog(puuid = "ABC"), "Eu", bot))
+        org.junit.Assert.assertEquals(br.lojavava.perfil.NomeJogador("Jett"), nomeJogador(jog(puuid = "zzz"), "Eu", bot))
     }
 }

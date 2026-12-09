@@ -305,3 +305,14 @@ class ColecaoViewModelTest {
         assertEquals(2, riot.caminhos.size)
     }
 }
+
+class TierColecaoTest {
+    private fun sk(id: String, tier: String) = SkinDetalhe(id, id, null, emptyList(), emptyList(), "Vandal", tierConteudo = tier)
+
+    @Test
+    fun agrupaPorRaridadeNaOrdemEOutrasPorUltimo() {
+        val tiers = mapOf("u" to br.lojavava.loja.TierConteudo("Ultra", null, null), "s" to br.lojavava.loja.TierConteudo("Select", null, null))
+        val r = agruparPorTier(listOf(sk("a", ""), sk("b", "s"), sk("c", "u")), tiers)
+        assertEquals(listOf("Ultra", "Select", null), r.map { it.first })
+    }
+}

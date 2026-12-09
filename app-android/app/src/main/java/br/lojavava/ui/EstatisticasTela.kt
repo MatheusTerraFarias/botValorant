@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.sp
 import br.lojavava.dados.FonteCards
 import br.lojavava.dados.FonteCatalogo
 import br.lojavava.dados.FonteCatalogoPerfil
+import br.lojavava.galera.nicksDe
 import br.lojavava.galera.nomeMembro
 import br.lojavava.galera.textoKd
 import br.lojavava.galera.textoPct
@@ -138,7 +139,7 @@ fun EstatisticasTela(
     if (idPartida != null) {
         BackHandler { partidaAberta = null }
         val rr = partidas.firstOrNull { it.id == idPartida }?.rr
-        CarregarPartida(idPartida, rr, abrirPartida, meuNick) { partidaAberta = null }
+        CarregarPartida(idPartida, rr, abrirPartida, meuNick, nicksDe(membros)) { partidaAberta = null }
         return
     }
     val mapa = mapaAberto
@@ -223,13 +224,14 @@ private fun CarregarPartida(
     rr: Int?,
     abrir: suspend (String, Int?) -> Partida?,
     meuNick: String?,
+    nicksBot: Map<String, String>,
     aoVoltar: () -> Unit,
 ) {
     // first = já respondeu; second = a partida (null = falhou).
     val carregada by produceState<Pair<Boolean, Partida?>>(false to null, id) { value = true to abrir(id, rr) }
     val p = carregada.second
     if (p != null) {
-        PartidaTela(p, aoVoltar = aoVoltar, meuNick = meuNick)
+        PartidaTela(p, aoVoltar = aoVoltar, meuNick = meuNick, nicksBot = nicksBot)
         return
     }
     Column(Modifier.fillMaxSize().background(Fundo).padding(horizontal = 16.dp)) {

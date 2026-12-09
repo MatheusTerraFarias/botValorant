@@ -33,7 +33,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import br.lojavava.colecao.ArmaColecao
 import br.lojavava.colecao.NOME_PADRAO
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import br.lojavava.colecao.NOMES_TIER
+import br.lojavava.colecao.agruparPorTier
 import br.lojavava.loja.SkinDetalhe
+import br.lojavava.loja.TierConteudo
+import coil.compose.AsyncImage
 
 /**
  * Uma arma da Coleção: a skin equipada em destaque ("Equipada") e a grade das skins
@@ -41,7 +50,7 @@ import br.lojavava.loja.SkinDetalhe
  * Não dá para equipar pelo app.
  */
 @Composable
-fun ArmaTela(arma: ArmaColecao, loadoutPronto: Boolean, aoAbrirSkin: (String) -> Unit, aoVoltar: () -> Unit) {
+fun ArmaTela(arma: ArmaColecao, loadoutPronto: Boolean, tiers: Map<String, TierConteudo>, aoAbrirSkin: (String) -> Unit, aoVoltar: () -> Unit) {
     val forma = RoundedCornerShape(8.dp)
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
@@ -90,25 +99,38 @@ fun ArmaTela(arma: ArmaColecao, loadoutPronto: Boolean, aoAbrirSkin: (String) ->
                 }
             }
         }
-        item(key = "titulo-skins", span = { GridItemSpan(maxLineSpan) }) {
-            Text(
-                "SUAS SKINS",
-                color = TextoFraco,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.sp,
-                modifier = Modifier.padding(top = 8.dp),
-            )
-        }
-        items(arma.skins, key = { "skin-${it.nivel1}" }) { s ->
-            CartaoSkinArma(
-                skin = s,
-                imagem = if (s.nivel1 == arma.skinPadrao) arma.imagemPadrao ?: s.imagem else s.imagem ?: arma.imagemPadrao,
-                equipada = loadoutPronto && s.nivel1 == arma.nivelEquipada,
-            ) { aoAbrirSkin(s.nivel1) }
+        for ((dev, skins) in agruparPorTier(arma.skins, tiers)) {
+            val tier = tiers.values.firstOrNull { it.devName == dev }
+            item(key = "titulo-${dev ?: "outras"}", span = { GridItemSpan(maxLineSpan) }) {
+                val cor = tier?.cor?.let(::corTier) ?: TextoFraco
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+                    if (tier?.icone != null) {
+                        AsyncImage(model = tier.icone, contentDescription = null, modifier = Modifier.size(18.dp), colorFilter = ColorFilter.tint(cor))
+                        Spacer(Modifier.width(6.dp))
+                    }
+                    Text(
+                        (NOMES_TIER[dev] ?: "Outras").uppercase(),
+                        color = cor,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.sp,
+                    )
+                }
+            }
+            items(skins, key = { "skin-${it.nivel1}" }) { s ->
+                CartaoSkinArma(
+                    skin = s,
+                    imagem = if (s.nivel1 == arma.skinPadrao) arma.imagemPadrao ?: s.imagem else s.imagem ?: arma.imagemPadrao,
+                    equipada = loadoutPronto && s.nivel1 == arma.nivelEquipada,
+                ) { aoAbrirSkin(s.nivel1) }
+            }
         }
     }
 }
+
+/** `highlightColor` da Riot (RRGGBBAA) → cor; formato inesperado → null. */
+private fun corTier(hex: String): Color? =
+    hex.takeIf { it.length == 8 }?.toLongOrNull(16)?.let { Color(((it shr 8) or ((it and 0xFF) shl 24)).toInt()) }
 
 @Composable
 private fun CartaoSkinArma(skin: SkinDetalhe, imagem: String?, equipada: Boolean, aoTocar: () -> Unit) {

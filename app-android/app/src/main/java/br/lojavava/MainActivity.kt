@@ -68,6 +68,7 @@ import br.lojavava.ui.HistoricoTela
 import br.lojavava.historico.HistoricoViewModel
 import br.lojavava.galera.EstadoGalera
 import br.lojavava.galera.GaleraViewModel
+import br.lojavava.galera.nicksDe
 import br.lojavava.perfil.EstadoPartidas
 import br.lojavava.perfil.EstatisticasViewModel
 import br.lojavava.ui.EstatisticasTela
@@ -561,6 +562,7 @@ fun App(fluxo: Fluxo) {
                                 nome = nomeTopo(estadoJogador.nick, t.nome, padrao = "Perfil"),
                                 cardUrl = estadoJogador.cardUrl,
                                 meuNick = estadoJogador.nick,
+                                nicksBot = nicksDe((galera.estado.value as? EstadoGalera.Pronto)?.membros.orEmpty()),
                                 historico = { aoVoltar ->
                                     // Uma vez por abertura do app (ou login novo), quando o histórico é aberto.
                                     LaunchedEffect(fluxo.sessaoLoja) { historico.carregar(fluxo.sessaoLoja) }
