@@ -52,6 +52,14 @@ def test_calcular_destaques_e_ranking():
     assert [(x.nome, x.elo, x.rr) for x in r.ranking] == [
         ("Beto", "Imortal 1", 10), ("AnaNick", "Ouro 1", 40), ("Caio", "Sem elo", None),
     ]
+    assert {x.nome: x.partidas for x in r.ranking} == {"Beto": 4, "AnaNick": 3, "Caio": 2}
+
+
+def test_partidas_zero_e_singular_no_ranking():
+    r = resumo.calcular(CONTAS, [_p("a")], {}, TIERS)
+    assert {x.nome: x.partidas for x in r.ranking} == {"Ana": 1, "Beto": 0, "Caio": 0}
+    img = Image.open(io.BytesIO(grade.montar_resumo("t", r.destaques, r.ranking)))
+    assert img.width == 1200
 
 
 def test_calcular_sem_minimo_de_partidas_esconde_hs_e_kd():

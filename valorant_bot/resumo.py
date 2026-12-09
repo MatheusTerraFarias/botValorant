@@ -36,6 +36,7 @@ class LinhaRanking:
     elo: str
     rr: int | None
     tier: int | None = None
+    partidas: int = 0
 
 
 @dataclass
@@ -150,9 +151,9 @@ def calcular(contas: list[dict], partidas: list[dict], elos: dict[str, dict | No
         elo = elos.get(c["id"]) or {}
         tier = elo.get("tier")
         if tier and tier >= 3 and tier in tiers:
-            ranking.append(LinhaRanking(nomes[c["id"]], tiers[tier], elo.get("rr"), tier))
+            ranking.append(LinhaRanking(nomes[c["id"]], tiers[tier], elo.get("rr"), tier, jogos.get(c["id"], 0)))
         else:
-            ranking.append(LinhaRanking(nomes[c["id"]], SEM_ELO, None, None))
+            ranking.append(LinhaRanking(nomes[c["id"]], SEM_ELO, None, None, jogos.get(c["id"], 0)))
     ranking.sort(key=lambda x: (-(x.tier or -1), -(x.rr or 0), x.nome.lower()))
     return Resumo(destaques, ranking)
 

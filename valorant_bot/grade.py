@@ -204,7 +204,7 @@ RESUMO_TITULO_SECAO = 90
 
 def montar_resumo(titulo: str, destaques: list, ranking: list) -> bytes:
     """JPEG de LARGURA px: titulo, destaques em grade 2xN (titulo/nome/valor) e ranking de elo
-    (nome/elo/rr), cada um com os atributos de `resumo.Destaque` / `resumo.LinhaRanking`."""
+    (nome/partidas/elo/rr), cada um com os atributos de `resumo.Destaque` / `resumo.LinhaRanking`."""
     linhas_dest = (len(destaques) + 1) // 2
     altura = (
         RESUMO_TOPO
@@ -221,6 +221,7 @@ def montar_resumo(titulo: str, destaques: list, ranking: list) -> bytes:
     f_valor = _fonte(40)
     f_secao = _fonte(34)
     f_linha = _fonte(30)
+    f_pequena = _fonte(24)
 
     draw.rectangle((0, 0, LARGURA, 8), fill=RESUMO_ACENTO)
     texto = _ajustar_texto(draw, titulo, f_titulo, LARGURA - 4 * MARGEM)
@@ -251,7 +252,11 @@ def montar_resumo(titulo: str, destaques: list, ranking: list) -> bytes:
         dw = draw.textlength(direita, font=f_linha)
         draw.text((LARGURA - 2 * MARGEM - 22 - dw, cy), direita, font=f_linha,
                   fill=BRANCO if linha.rr is not None else CINZA)
-        nome = _ajustar_texto(draw, linha.nome, f_linha, int(LARGURA - 4 * MARGEM - 140 - dw))
+        n = linha.partidas
+        jogos = f"{n} partida{'s' if n != 1 else ''}"
+        jw = draw.textlength(jogos, font=f_pequena)
+        draw.text((LARGURA - 2 * MARGEM - 22 - dw - 30 - jw, cy + 6), jogos, font=f_pequena, fill=CINZA)
+        nome = _ajustar_texto(draw, linha.nome, f_linha, int(LARGURA - 4 * MARGEM - 140 - dw - 30 - jw))
         draw.text((2 * MARGEM + 90, cy), nome, font=f_linha, fill=BRANCO)
         y += RESUMO_LINHA_H
     return _jpeg(img)
