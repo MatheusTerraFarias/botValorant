@@ -215,7 +215,7 @@ class EstatisticasViewModelTest {
         advanceUntilIdle()
         assertEquals("c1", fonte.contaPedida)
         assertEquals(DIAS_TEMPORADA, fonte.diasPedidos)
-        assertEquals(EstadoEstatisticas.Pronto(listOf(servidor("m1"))), vm.estado.value)
+        assertEquals(EstadoEstatisticas.Pronto(listOf(servidor("m1")), listOf(eu("c1"))), vm.estado.value)
     }
 
     @Test
@@ -234,7 +234,7 @@ class EstatisticasViewModelTest {
             val vm = EstatisticasViewModel(fonte, lerChave = { "k" }, membrosConhecidos = { null })
             vm.carregar(1)
             advanceUntilIdle()
-            assertEquals(EstadoEstatisticas.Pronto(emptyList()), vm.estado.value)
+            assertEquals(emptyList<PartidaMembro>(), (vm.estado.value as EstadoEstatisticas.Pronto).servidor)
         }
         val semChave = EstatisticasViewModel(FonteFalsa(), lerChave = { null }, membrosConhecidos = { null })
         semChave.carregar(1)

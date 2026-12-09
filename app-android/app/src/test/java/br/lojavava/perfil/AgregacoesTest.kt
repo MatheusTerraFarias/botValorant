@@ -152,4 +152,16 @@ class AgregacoesTest {
         assertEquals(listOf("2"), filtrarPorModo(ps, "unrated").map { it.id })
         assertEquals(listOf("3", "4"), filtrarPorModo(ps, MODO_OUTROS).map { it.id })
     }
+
+    @Test
+    fun textosDasTelasMostramTracoSemDado() {
+        assertEquals("12,5 h", textoHoras(12.46))
+        assertEquals("—", textoHoras(null))
+        assertEquals("+0,35", textoMaisMenos(0.349))
+        assertEquals("−0,20", textoMaisMenos(-0.2))
+        assertEquals("0,00", textoMaisMenos(-0.001))
+        assertEquals("—", textoMaisMenos(null))
+        assertEquals("142", textoNumero(142))
+        assertEquals("—", textoNumero(null))
+    }
 }

@@ -171,8 +171,11 @@ fun serieRr(ps: List<PartidaStat>, max: Int = PONTOS_GRAFICO_RR): List<Int> {
 sealed interface EstadoEstatisticas {
     data object Carregando : EstadoEstatisticas
 
-    /** [servidor] vazio também quando a busca falhou: aí ficam só as partidas do app. */
-    data class Pronto(val servidor: List<PartidaMembro>) : EstadoEstatisticas
+    /**
+     * [servidor] vazio também quando a busca falhou: aí ficam só as partidas do app.
+     * [membros] = a galera (para "Com a galera"); vazio se não deu para ler.
+     */
+    data class Pronto(val servidor: List<PartidaMembro>, val membros: List<Membro> = emptyList()) : EstadoEstatisticas
 }
 
 /**
@@ -208,9 +211,11 @@ class EstatisticasViewModel(
         trabalho?.cancel()
         _estado.value = EstadoEstatisticas.Carregando
         trabalho = viewModelScope.launch {
+            var membros = emptyList<Membro>()
             val partidas = try {
                 val chave = lerChave()
-                val conta = chave?.let { eu(membrosConhecidos() ?: fonte.grupo(it).orEmpty())?.id }
+                if (chave != null) membros = membrosConhecidos() ?: fonte.grupo(chave).orEmpty()
+                val conta = eu(membros)?.id
                 if (chave == null || conta == null) emptyList() else fonte.partidasMembro(chave, conta, DIAS_TEMPORADA).orEmpty()
             } catch (e: CancellationException) {
                 throw e
@@ -218,7 +223,7 @@ class EstatisticasViewModel(
                 // Não loga: a mensagem pode carregar dados sensíveis.
                 emptyList()
             }
-            _estado.value = EstadoEstatisticas.Pronto(partidas)
+            _estado.value = EstadoEstatisticas.Pronto(partidas, membros)
         }
     }
 }

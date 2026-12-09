@@ -140,3 +140,20 @@ fun noModo(fila: String, modo: String?): Boolean = when (modo) {
 }
 
 fun filtrarPorModo(ps: List<PartidaStat>, modo: String?): List<PartidaStat> = ps.filter { noModo(it.fila, modo) }
+
+/** "12,5 h"; sem dado → "—". */
+fun textoHoras(h: Double?): String = h?.let { String.format(java.util.Locale.US, "%.1f h", it).replace('.', ',') } ?: "—"
+
+/** "+0,35", "−0,20" (sinal de menos de verdade), "0,00"; sem dado → "—". */
+fun textoMaisMenos(v: Double?): String {
+    if (v == null) return "—"
+    val n = String.format(java.util.Locale.US, "%.2f", Math.abs(v)).replace('.', ',')
+    return when {
+        n == "0,00" -> n
+        v > 0 -> "+$n"
+        else -> "−$n"
+    }
+}
+
+/** Número inteiro; sem dado → "—". */
+fun textoNumero(n: Int?): String = n?.toString() ?: "—"

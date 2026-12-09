@@ -578,7 +578,16 @@ fun App(fluxo: Fluxo) {
                                     val estadoEstatisticas by estatisticas.estado.collectAsState()
                                     val partidasApp = (estadoPerfil.partidas as? EstadoPartidas.Prontas)
                                         ?.detalhes?.values?.filterNotNull().orEmpty()
-                                    EstatisticasTela(estadoEstatisticas, partidasApp, fluxo.catalogo, aoVoltar)
+                                    EstatisticasTela(
+                                        estadoEstatisticas,
+                                        partidasApp,
+                                        fluxo.catalogo,
+                                        aoVoltar,
+                                        fonteLoja = fluxo.catalogo,
+                                        fonteCards = fluxo.catalogo,
+                                        abrirPartida = perfil::partida,
+                                        meuNick = estadoJogador.nick,
+                                    )
                                 },
                                 gasto = gastoVp?.let { textoGasto(it, fluxo.taxaVp) },
                             )

@@ -132,7 +132,7 @@ fun PerfilTela(
                 CartaoAtalho(
                     Icons.Outlined.Insights,
                     "Estatísticas",
-                    "Gráfico de RR e desempenho por agente e mapa",
+                    "Gráfico de RR, agentes, mapas, armas, classes e galera",
                 ) { estatisticasAbertas = true }
             }
         }

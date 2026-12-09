@@ -171,6 +171,24 @@ class PerfilViewModel(
         }
     }
 
+    /**
+     * Placar de uma partida qualquer (aberta das estatísticas): usa a já carregada no Perfil,
+     * senão baixa o detalhe; [rr] vem da linha das estatísticas. null se falhar.
+     */
+    suspend fun partida(id: String, rr: Int?): Partida? {
+        (_estado.value.partidas as? EstadoPartidas.Prontas)?.detalhes?.entries
+            ?.firstOrNull { it.key.equals(id, ignoreCase = true) }?.value?.let { return it }
+        return semFalha(null) {
+            var dono = ""
+            val json = comSessao {
+                dono = it.puuid
+                riot.get(it, "match-details/v1/matches/$id")
+            }
+            val p = parsePartida(json, dono, semFalha(emptyMap()) { catalogo.mapas() }, semFalha(emptyMap()) { catalogo.agentes() })
+            if (rr == null) p else comRr(p, id, mapOf(id.lowercase() to rr))
+        }
+    }
+
     /** Quando elo e RR já chegaram (ou o RR não vai chegar), entrega ao widget. */
     private suspend fun publicarWidget() {
         val elo = eloLido ?: return
