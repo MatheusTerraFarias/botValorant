@@ -4,12 +4,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import br.lojavava.dados.FonteGrupo
 import br.lojavava.painel.ContaNaoEncontrada
+import br.lojavava.perfil.ExtraPartida
+import br.lojavava.perfil.UsoArma
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -17,6 +20,8 @@ import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.double
 import kotlinx.serialization.json.int
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -45,6 +50,8 @@ data class Membro(
     val lojaHoje: List<String>,
     val loginExpirou: Boolean,
     val voce: Boolean,
+    /** puuid da Riot (minúsculo); null = o painel não sabe. */
+    val puuid: String? = null,
 )
 
 /** Partida resumida de um membro (`/api/app/partidas-membro`). */
@@ -63,6 +70,11 @@ data class PartidaMembro(
     val hsCabeca: Int?,
     val hsTotal: Int?,
     val rr: Int?,
+    /** Campos da 1.8: null nas partidas gravadas antes. */
+    val dano: Int? = null,
+    val duracaoMs: Long? = null,
+    val temporada: String? = null,
+    val extra: ExtraPartida? = null,
 )
 
 private fun JsonObject.texto(chave: String): String = getValue(chave).jsonPrimitive.content
@@ -92,6 +104,7 @@ fun parseGrupo(json: JsonObject): List<Membro> =
             lojaHoje = o["lojaHoje"]?.takeUnless { it is JsonNull }?.jsonArray?.map { it.jsonPrimitive.content.lowercase() }.orEmpty(),
             loginExpirou = o.opcional("loginExpirou")?.boolean ?: false,
             voce = o.opcional("voce")?.boolean ?: false,
+            puuid = o.idOuNull("puuid"),
         )
     }
 
@@ -114,8 +127,25 @@ fun parsePartidasMembro(json: JsonObject): List<PartidaMembro> =
             hsCabeca = o.inteiroOuNull("hs_cabeca"),
             hsTotal = o.inteiroOuNull("hs_total"),
             rr = o.inteiroOuNull("rr"),
+            dano = o.inteiroOuNull("dano"),
+            duracaoMs = o.opcional("duracao_ms")?.longOrNull,
+            temporada = o.idOuNull("temporada"),
+            extra = parseExtra(o["extra"] as? JsonObject),
         )
     }
+
+/** `extra` do painel; null se faltar. Item fora do formato é ignorado, sem derrubar a lista. */
+private fun parseExtra(o: JsonObject?): ExtraPartida? {
+    o ?: return null
+    fun puuids(chave: String) =
+        (o[chave] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.takeUnless { p -> p is JsonNull }?.content?.lowercase() }
+    val armas = (o["armas"] as? JsonObject).orEmpty().mapNotNull { (uuid, v) ->
+        val a = v as? JsonObject ?: return@mapNotNull null
+        fun n(c: String) = (a[c] as? JsonPrimitive)?.intOrNull ?: 0
+        uuid.lowercase() to UsoArma(n("abates"), n("rounds"), n("roundsGanhos"))
+    }.toMap()
+    return ExtraPartida(armas, puuids("aliados"), puuids("adversarios"))
+}
 
 /** Nick do jogo; sem nick, o nome da conta no bot. */
 fun nomeMembro(m: Membro): String = m.nick?.takeIf { it.isNotBlank() } ?: m.nome

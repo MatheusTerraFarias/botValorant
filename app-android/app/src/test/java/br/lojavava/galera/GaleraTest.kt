@@ -149,7 +149,7 @@ private class FonteGrupoFalsa(val respostas: MutableList<() -> List<Membro>?>) :
         return respostas.removeAt(0)()
     }
 
-    override suspend fun partidasMembro(chave: String, conta: String): List<PartidaMembro>? = null
+    override suspend fun partidasMembro(chave: String, conta: String, dias: Int): List<PartidaMembro>? = null
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)

@@ -352,4 +352,52 @@ class PartidasTest {
         assertEquals("Tempo esgotado", fimDoRound(null))
         assertEquals("Tempo esgotado", fimDoRound("Qualquer"))
     }
+
+    @Test
+    fun danoDuracaoTemporadaArmasEAliadosDoDetalhe() {
+        val detalhe = json(
+            """{"matchInfo":{"mapId":"x","gameLengthMillis":1800000,"seasonId":"ATO-2"},
+            "players":[{"subject":"EU","teamId":"Blue"},{"subject":"ALI","teamId":"Blue"},{"subject":"INI","teamId":"Red"}],
+            "roundResults":[
+              {"roundNum":0,"winningTeam":"Blue","playerStats":[
+                {"subject":"EU","damage":[{"damage":150},{"damage":50}],"economy":{"weapon":"VANDAL"}},
+                {"subject":"INI","damage":[{"damage":999}],"economy":{"weapon":"OP"}}]},
+              {"roundNum":1,"winningTeam":"Red","playerStats":[
+                {"subject":"EU","damage":[{"damage":100}],"economy":{"weapon":"VANDAL"}}]},
+              {"roundNum":2,"winningTeam":"Blue","playerStats":[
+                {"subject":"EU","economy":{"weapon":""}}]}],
+            "kills":[
+              {"round":0,"killer":"EU","victim":"INI","finishingDamage":{"damageType":"Weapon","damageItem":"VANDAL"}},
+              {"round":1,"killer":"EU","victim":"INI","finishingDamage":{"damageType":"Weapon","damageItem":"FACA"}},
+              {"round":1,"killer":"EU","victim":"INI","finishingDamage":{"damageType":"Ability","damageItem":"Ultimate"}},
+              {"round":1,"killer":"INI","victim":"EU","finishingDamage":{"damageType":"Weapon","damageItem":"OP"}}]}""",
+        )
+        val p = parsePartida(detalhe, "eu", mapas, agentes)
+        assertEquals(300, p.dano)
+        assertEquals(1_800_000L, p.duracaoMs)
+        assertEquals("ato-2", p.temporada)
+        assertEquals(
+            ExtraPartida(
+                armas = mapOf("vandal" to UsoArma(1, 2, 1), "faca" to UsoArma(1, 0, 0)),
+                aliados = listOf("ali"),
+                adversarios = listOf("ini"),
+            ),
+            p.extra,
+        )
+    }
+
+    @Test
+    fun semDadosOsCamposNovosFicamNulos() {
+        val p = parsePartida(fixture("match_details.json"), "eu-puuid", mapas, agentes)
+        assertEquals(340, p.dano)
+        assertEquals(2_400_000L, p.duracaoMs)
+        assertNull(p.temporada)
+        assertEquals(listOf("aliado-puuid"), p.extra!!.aliados)
+        val semRounds = parsePartida(json("""{"matchInfo":{"mapId":"x"},"players":[{"subject":"a","teamId":"Blue"}]}"""), "a", mapas, agentes)
+        assertNull(semRounds.dano)
+        assertNull(semRounds.duracaoMs)
+        val ausente = parsePartida(fixture("match_details.json"), "ninguem", mapas, agentes)
+        assertNull(ausente.dano)
+        assertNull(ausente.extra)
+    }
 }

@@ -33,6 +33,23 @@ import java.time.format.DateTimeParseException
 
 data class Item(val nome: String, val imagem: String?, val imagemVertical: String? = null)
 
+/** Um ato de `seasons`: [nome] já com o episódio ("E9 · Ato 3"); datas em ms (null = sem dado). */
+data class Ato(val nome: String, val inicio: Long?, val fim: Long?)
+
+/** Tier de conteúdo (raridade) de `contenttiers`; [cor] = `highlightColor` como vem (RRGGBBAA). */
+data class TierConteudo(val devName: String, val icone: String?, val cor: String?)
+
+private val EPISODIO = Regex("""(?i)^\s*epis[oóÓ]dio\s*(\d+)\s*$""")
+private val ATO = Regex("""(?i)^\s*ato\s+([ivx]+|\d+)\s*$""")
+private val ROMANOS = mapOf("i" to 1, "ii" to 2, "iii" to 3, "iv" to 4, "v" to 5, "vi" to 6)
+
+/** "EPISÓDIO 9" + "ATO III" → "E9 · Ato 3"; nomes fora desse padrão ficam como vêm. */
+fun nomeAto(episodio: String?, ato: String): String {
+    val a = ATO.find(ato)?.groupValues?.get(1)?.let { n -> "Ato " + (n.toIntOrNull() ?: ROMANOS[n.lowercase()] ?: n) } ?: ato.trim()
+    val e = episodio?.let { EPISODIO.find(it)?.groupValues?.get(1)?.let { n -> "E$n" } ?: it.trim() }
+    return if (e.isNullOrEmpty()) a else "$e · $a"
+}
+
 /**
  * Nomes e imagens (pt-BR) de skins e acessórios, vindos de valorant-api.com
  * (mesmos endpoints/campos de `valorant_bot/skins.py`). Cada resposta fica
@@ -266,7 +283,9 @@ class Catalogo(
     }
 
     override suspend fun agentes(): Map<String, AgenteInfo> = withContext(Dispatchers.IO) {
-        dados("agents").associate { it.uuid() to AgenteInfo(it.nome(), it.texto("displayIcon")) }
+        dados("agents").associate {
+            it.uuid() to AgenteInfo(it.nome(), it.texto("displayIcon"), (it["role"] as? JsonObject)?.texto("displayName"))
+        }
     }
 
     /** O ato (tem `parentUuid`) com início ≤ agora < fim. */
@@ -278,6 +297,22 @@ class Catalogo(
             val fim = s.instante("endTime") ?: return@firstOrNull false
             agoraMs in inicio until fim
         }?.uuid()
+    }
+
+    /** Só os atos (têm `parentUuid`); o episódio dá o prefixo do nome. */
+    override suspend fun atos(): Map<String, Ato> = withContext(Dispatchers.IO) {
+        val temporadas = dados("seasons")
+        val episodios = temporadas.filter { it.texto("parentUuid") == null }.associate { it.uuid() to it.nome() }
+        temporadas.mapNotNull { s ->
+            val pai = s.texto("parentUuid")?.lowercase() ?: return@mapNotNull null
+            s.uuid() to Ato(nomeAto(episodios[pai], s.nome()), s.instante("startTime"), s.instante("endTime"))
+        }.toMap()
+    }
+
+    override suspend fun tiersConteudo(): Map<String, TierConteudo> = withContext(Dispatchers.IO) {
+        dados("contenttiers").associate {
+            it.uuid() to TierConteudo(it.texto("devName") ?: "", it.texto("displayIcon"), it.texto("highlightColor"))
+        }
     }
 
     private fun JsonObject.instante(chave: String): Long? = try {

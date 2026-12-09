@@ -222,13 +222,14 @@ class PainelClienteTest {
             MockResponse().setBody(
                 """{"membros":[{"id":"c1","nome":"Ana","nick":"Ana#1","card":null,"tier":12,"rr":30,"rrSemana":-5,""" +
                     """"partidasSemana":2,"kd":0.9,"hs":18,"vitorias":50,"agenteTop":null,"mapaTop":null,""" +
-                    """"lojaHoje":["a"],"loginExpirou":false,"voce":false}]}""",
+                    """"lojaHoje":["a"],"loginExpirou":false,"voce":false,"puuid":"P-ANA"}]}""",
             ),
         )
         val m = cliente.grupo("CHAVE")!!.single()
         assertEquals("c1", m.id)
         assertEquals(-5, m.rrSemana)
         assertEquals(listOf("a"), m.lojaHoje)
+        assertEquals("p-ana", m.puuid)
         val pedido = servidor.takeRequest()
         assertEquals("/api/app/grupo", pedido.path)
         val corpo = Json.parseToJsonElement(pedido.body.readUtf8()).jsonObject
@@ -264,6 +265,33 @@ class PainelClienteTest {
         assertEquals("/api/app/partidas-membro", pedido.path)
         val corpo = Json.parseToJsonElement(pedido.body.readUtf8()).jsonObject
         assertEquals("c2", corpo["conta"]!!.jsonPrimitive.content)
+        assertEquals("30", corpo["dias"]!!.toString()) // número, não texto: o painel só aceita número
+        assertNull(p.dano)
+        assertNull(p.extra)
+    }
+
+    @Test
+    fun partidasMembroComCamposNovosEDias() = runTest {
+        servidor.enqueue(
+            MockResponse().setBody(
+                """{"partidas":[{"match_id":"m1","inicio":null,"fila":null,"mapa":null,"agente":null,"venceu":true,""" +
+                    """"k":1,"d":1,"a":1,"score":null,"rounds":20,"hs_cabeca":null,"hs_total":null,"rr":null,""" +
+                    """"dano":3100,"duracao_ms":1800000,"temporada":"ATO-2",""" +
+                    """"extra":{"armas":{"VANDAL":{"abates":5,"rounds":9,"roundsGanhos":4}},"aliados":["P-ANA"],"adversarios":["p-x"]}}]}""",
+            ),
+        )
+        val p = cliente.partidasMembro("CHAVE", "c2", 120)!!.single()
+        assertEquals(3100, p.dano)
+        assertEquals(1_800_000L, p.duracaoMs)
+        assertEquals("ato-2", p.temporada)
+        assertEquals(
+            br.lojavava.perfil.ExtraPartida(
+                mapOf("vandal" to br.lojavava.perfil.UsoArma(5, 9, 4)), listOf("p-ana"), listOf("p-x"),
+            ),
+            p.extra,
+        )
+        val corpo = Json.parseToJsonElement(servidor.takeRequest().body.readUtf8()).jsonObject
+        assertEquals("120", corpo["dias"]!!.toString())
     }
 
     @Test

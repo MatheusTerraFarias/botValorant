@@ -103,17 +103,18 @@ class PainelCliente(
      * Últimas partidas de um membro; null em qualquer falha. Aqui o 404 também vira null:
      * o painel usa o mesmo 404 para "membro não está mais ativo", e isso não pode deslogar ninguém.
      */
-    override suspend fun partidasMembro(chave: String, conta: String): List<PartidaMembro>? = try {
-        parsePartidasMembro(postar("partidas-membro", "chave" to chave, "conta" to conta))
+    override suspend fun partidasMembro(chave: String, conta: String, dias: Int): List<PartidaMembro>? = try {
+        parsePartidasMembro(postar("partidas-membro", "chave" to chave, "conta" to conta, "dias" to dias))
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
         null
     }
 
-    private suspend fun postar(rota: String, vararg campos: Pair<String, String>): JsonObject =
+    /** Valores [Int] vão como número no JSON; o resto como texto. */
+    private suspend fun postar(rota: String, vararg campos: Pair<String, Any>): JsonObject =
         withContext(Dispatchers.IO) {
-            val corpo = JsonObject(campos.associate { (k, v) -> k to JsonPrimitive(v) }).toString()
+            val corpo = JsonObject(campos.associate { (k, v) -> k to if (v is Int) JsonPrimitive(v) else JsonPrimitive(v.toString()) }).toString()
             val pedido = Request.Builder()
                 .url("$base/api/app/$rota")
                 .post(corpo.toRequestBody("application/json".toMediaType()))

@@ -54,6 +54,23 @@ private fun doApp(
 
 class EstatisticasTest {
     @Test
+    fun servidorAntigoECompletadoPeloDetalheDoApp() {
+        val extra = ExtraPartida(mapOf("vandal" to UsoArma(3, 10, 5)), listOf("p-ana"), emptyList())
+        val novoNoServidor = servidor("m2").copy(dano = 2500, duracaoMs = 100L, temporada = "ato-1", extra = extra)
+        val ps = juntarPartidas(
+            servidor = listOf(servidor("m1"), novoNoServidor),
+            app = listOf(doApp("m1").copy(rounds = 22, dano = 3000, duracaoMs = 1_800_000L, temporada = "ato-2", extra = extra)),
+            agora = AGORA,
+        )
+        val m1 = ps.first { it.id == "m1" }
+        assertEquals(listOf(20, 3000, 1_800_000L, "ato-2", extra), listOf(m1.rounds, m1.dano, m1.duracaoMs, m1.temporada, m1.extra))
+        val m2 = ps.first { it.id == "m2" }
+        assertEquals(listOf(20, 2500, 100L, "ato-1", extra), listOf(m2.rounds, m2.dano, m2.duracaoMs, m2.temporada, m2.extra))
+        // Partida do app sem rounds (0) vira null, não zero.
+        assertNull(juntarPartidas(emptyList(), listOf(doApp("m3")), AGORA).single().rounds)
+    }
+
+    @Test
     fun juntaPorIdPreferindoOServidorECortaEm30Dias() {
         val ps = juntarPartidas(
             servidor = listOf(servidor("M1", diasAtras = 1, k = 20), servidor("m2", diasAtras = 40)),
@@ -173,8 +190,11 @@ private class FonteFalsa(
         return membros
     }
 
-    override suspend fun partidasMembro(chave: String, conta: String): List<PartidaMembro>? {
+    var diasPedidos: Int? = null
+
+    override suspend fun partidasMembro(chave: String, conta: String, dias: Int): List<PartidaMembro>? {
         contaPedida = conta
+        diasPedidos = dias
         return partidas
     }
 }
@@ -194,6 +214,7 @@ class EstatisticasViewModelTest {
         vm.carregar(1)
         advanceUntilIdle()
         assertEquals("c1", fonte.contaPedida)
+        assertEquals(DIAS_TEMPORADA, fonte.diasPedidos)
         assertEquals(EstadoEstatisticas.Pronto(listOf(servidor("m1"))), vm.estado.value)
     }
 

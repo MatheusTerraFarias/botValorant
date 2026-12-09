@@ -30,7 +30,7 @@ class CatalogoTest {
             {"uuid":"EP-2","tiers":[{"tier":0,"tierName":"SEM CLASSIFICAÇÃO","smallIcon":"http://i/0.png"},
               {"tier":18,"tierName":"DIAMANTE 1","smallIcon":"http://i/18s.png","largeIcon":"http://i/18.png"}]}]}""",
         "/maps" to """{"data":[{"uuid":"M-1","displayName":"Ascent","mapUrl":"/Game/Maps/Ascent/Ascent","splash":"http://i/ascent-splash.png","listViewIcon":"http://i/ascent-faixa.png"},{"uuid":"M-2","displayName":"Campo","mapUrl":null}]}""",
-        "/agents" to """{"data":[{"uuid":"ADD6443A-41BD-E414-F6AD-E58D267F4E95","displayName":"Jett","displayIcon":"http://i/jett.png"}]}""",
+        "/agents" to """{"data":[{"uuid":"ADD6443A-41BD-E414-F6AD-E58D267F4E95","displayName":"Jett","displayIcon":"http://i/jett.png","role":{"displayName":"Duelista"}},{"uuid":"X-1","displayName":"Novo","displayIcon":null,"role":null}]}""",
         "/seasons" to """{"data":[
             {"uuid":"EP-9","displayName":"EPISÓDIO 9","type":null,"startTime":"2025-01-01T00:00:00Z","endTime":"2026-12-31T00:00:00Z","parentUuid":null},
             {"uuid":"ATO-1","displayName":"ATO I","type":"EAresSeasonType::Act","startTime":"2025-01-01T00:00:00Z","endTime":"2026-11-01T00:00:00Z","parentUuid":"EP-9"},
@@ -40,7 +40,7 @@ class CatalogoTest {
             {"uuid":"BU-2","displayName":"Sem segunda","displayIcon":"http://i/bu2.png","displayIcon2":null},
             {"uuid":"BU-3","displayName":"Reaver","displayIcon":"http://i/outro.png","displayIcon2":null}]}""",
         "/contracts" to javaClass.classLoader!!.getResource("contracts.json")!!.readText(),
-        "/contenttiers" to """{"data":[{"uuid":"CT-PREMIUM","devName":"Premium"},{"uuid":"CT-ULTRA","devName":"Ultra"}]}""",
+        "/contenttiers" to """{"data":[{"uuid":"CT-PREMIUM","devName":"Premium","displayIcon":"http://i/premium.png","highlightColor":"d1548dff"},{"uuid":"CT-ULTRA","devName":"Ultra"}]}""",
         "/playertitles" to """{"data":[{"uuid":"T-1","displayName":"Título X","titleText":"O Brabo"},{"uuid":"T-2","displayName":"Título Y","titleText":null}]}""",
     )
 
@@ -244,7 +244,10 @@ class CatalogoTest {
             catalogo().mapas(),
         )
         assertEquals(
-            mapOf("add6443a-41bd-e414-f6ad-e58d267f4e95" to br.lojavava.perfil.AgenteInfo("Jett", "http://i/jett.png")),
+            mapOf(
+                "add6443a-41bd-e414-f6ad-e58d267f4e95" to br.lojavava.perfil.AgenteInfo("Jett", "http://i/jett.png", "Duelista"),
+                "x-1" to br.lojavava.perfil.AgenteInfo("Novo", null, null),
+            ),
             catalogo().agentes(),
         )
     }
@@ -304,5 +307,33 @@ class CatalogoTest {
         assertEquals(setOf("nivel-passe-1", "nivel-gratis", "nivel-evento"), cat.niveisDePasse())
         cat.niveisDePasse()
         assertEquals(1, servidor.requestCount)
+    }
+
+    @Test
+    fun atosComNomeDoEpisodioEDatas() = runTest {
+        val atos = catalogo().atos()
+        assertEquals(setOf("ato-1", "ato-2"), atos.keys) // episódio não é ato
+        val a2 = atos.getValue("ato-2")
+        assertEquals("E9 · Ato 2", a2.nome)
+        assertEquals(java.time.Instant.parse("2026-11-01T00:00:00Z").toEpochMilli(), a2.inicio)
+        assertEquals(java.time.Instant.parse("2026-12-31T00:00:00Z").toEpochMilli(), a2.fim)
+    }
+
+    @Test
+    fun nomesDeAtoForaDoPadraoFicamComoVem() {
+        assertEquals("E10 · Ato 3", nomeAto("EPISÓDIO 10", "ATO III"))
+        assertEquals("V25 · Ato 6", nomeAto("V25", "ATO 6"))
+        assertEquals("Fechado", nomeAto(null, "Fechado"))
+    }
+
+    @Test
+    fun tiersDeConteudoComIconeECor() = runTest {
+        assertEquals(
+            mapOf(
+                "ct-premium" to TierConteudo("Premium", "http://i/premium.png", "d1548dff"),
+                "ct-ultra" to TierConteudo("Ultra", null, null),
+            ),
+            catalogo().tiersConteudo(),
+        )
     }
 }

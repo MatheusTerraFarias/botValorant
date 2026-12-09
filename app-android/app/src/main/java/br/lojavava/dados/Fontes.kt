@@ -49,6 +49,9 @@ interface FonteCatalogo {
 
     /** Detalhe de um acessório (chaveiro, spray, card ou título) pelo uuid; null se não achar. */
     suspend fun acessorioDetalhe(id: String): br.lojavava.loja.AcessorioDetalhe? = null
+
+    /** uuid do tier de conteúdo (minúsculo) → `devName`, ícone e cor (raridade das skins). */
+    suspend fun tiersConteudo(): Map<String, br.lojavava.loja.TierConteudo> = emptyMap()
 }
 
 /** Temas e pacotes (bundles) da valorant-api, para agrupar os desejos ([br.lojavava.loja.Catalogo]). */
@@ -91,6 +94,9 @@ interface FonteCatalogoPerfil {
 
     /** uuid (minúsculas) do ato em andamento; null se nenhum. */
     suspend fun temporadaAtual(): String?
+
+    /** uuid do ato (minúsculo) → nome ("E9 · Ato 3") e datas. */
+    suspend fun atos(): Map<String, br.lojavava.loja.Ato> = emptyMap()
 }
 
 /** Estado da conta no painel ([br.lojavava.painel.PainelCliente]). */
@@ -109,8 +115,8 @@ interface FonteGrupo {
     /** Membros ordenados por elo; null em falha. Lança [br.lojavava.painel.ContaNaoEncontrada] no 404. */
     suspend fun grupo(chave: String): List<br.lojavava.galera.Membro>?
 
-    /** Últimas 20 partidas de [conta]; null em qualquer falha (404 incluso: pode ser só o membro inativo). */
-    suspend fun partidasMembro(chave: String, conta: String): List<br.lojavava.galera.PartidaMembro>?
+    /** Partidas de [conta] nos últimos [dias] (1–120); null em qualquer falha (404 incluso: pode ser só o membro inativo). */
+    suspend fun partidasMembro(chave: String, conta: String, dias: Int = 30): List<br.lojavava.galera.PartidaMembro>?
 }
 
 /** O que fica guardado no aparelho ([br.lojavava.dados.Guardado]). */

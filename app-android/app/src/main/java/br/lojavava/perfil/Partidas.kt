@@ -11,8 +11,14 @@ import java.time.format.DateTimeFormatter
 /** Mapa do catálogo: nome, arte grande (`splash`, topo do placar) e faixa (`listViewIcon`, lista). */
 data class MapaInfo(val nome: String, val splash: String?, val faixa: String?)
 
-/** Agente do catálogo: nome e ícone (`displayIcon`). */
-data class AgenteInfo(val nome: String, val icone: String?)
+/** Agente do catálogo: nome, ícone (`displayIcon`) e função pt-BR (`role.displayName`; null = sem função). */
+data class AgenteInfo(val nome: String, val icone: String?, val classe: String? = null)
+
+/** Uso de uma arma numa partida: abates com ela, rounds em que ela era a arma e quantos desses o seu time ganhou. */
+data class UsoArma(val abates: Int, val rounds: Int, val roundsGanhos: Int)
+
+/** Detalhe por partida (1.8): armas por uuid e puuids de aliados/adversários, tudo em minúsculas. */
+data class ExtraPartida(val armas: Map<String, UsoArma>, val aliados: List<String>, val adversarios: List<String>)
 
 /** Um jogador no placar. [nick] = `gameName` ou, sem ele, o nome do agente. [acs] = score / rounds. */
 data class JogadorPartida(
@@ -61,6 +67,14 @@ data class Partida(
     val agenteId: String = "",
     /** Rounds com vencedor, fim e abates; vazio = a Riot não mandou `roundResults`. */
     val detalhesRounds: List<RoundInfo> = emptyList(),
+    /** Seu dano total; null = sem `roundResults` ou fora da partida. */
+    val dano: Int? = null,
+    /** `gameLengthMillis`; null = sem dado. */
+    val duracaoMs: Long? = null,
+    /** `seasonId` (ato) em minúsculas; null = sem dado. */
+    val temporada: String? = null,
+    /** Armas e aliados; null = fora da partida. */
+    val extra: ExtraPartida? = null,
 ) {
     /** % de tiros na cabeça; null se não houve tiro. */
     val hs: Int? get() = hsPercentual(tirosCabeca, tirosTotal)
@@ -227,6 +241,56 @@ fun parsePartida(
         mapaId = caminhoMapa.lowercase(),
         agenteId = jogador?.texto("characterId")?.lowercase() ?: "",
         detalhesRounds = parseRounds(json, porSubject),
+        dano = jogador?.let { danoDe(json, puuid) },
+        duracaoMs = info?.let { (it["gameLengthMillis"] as? JsonPrimitive)?.content?.toLongOrNull() },
+        temporada = info?.texto("seasonId")?.lowercase(),
+        extra = jogador?.let { extraDe(json, puuid, meuTimeId, todos) },
+    )
+}
+
+private fun JsonObject.lista(chave: String): List<JsonObject> = (this[chave] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
+
+private fun JsonObject.eh(chave: String, puuid: String) = texto(chave)?.equals(puuid, ignoreCase = true) == true
+
+/** Soma de `roundResults[].playerStats[seu].damage[].damage` (igual ao bot); null sem `roundResults`. */
+private fun danoDe(json: JsonObject, puuid: String): Int? {
+    val rounds = json.lista("roundResults").ifEmpty { return null }
+    return rounds.sumOf { r ->
+        r.lista("playerStats").filter { it.eh("subject", puuid) }.sumOf { st -> st.lista("damage").sumOf { it.inteiro("damage") ?: 0 } }
+    }
+}
+
+/**
+ * Igual ao `parse_extra` do bot: abates por `finishingDamage.damageItem` (só `damageType` "Weapon"),
+ * rounds pela `economy.weapon` e roundsGanhos quando o seu time venceu o round.
+ */
+private fun extraDe(json: JsonObject, puuid: String, meuTime: String?, todos: List<JsonObject>): ExtraPartida {
+    val armas = mutableMapOf<String, UsoArma>()
+    fun somar(uuid: String, abates: Int = 0, rounds: Int = 0, ganhos: Int = 0) {
+        val u = armas[uuid.lowercase()] ?: UsoArma(0, 0, 0)
+        armas[uuid.lowercase()] = UsoArma(u.abates + abates, u.rounds + rounds, u.roundsGanhos + ganhos)
+    }
+    val rounds = json.lista("roundResults")
+    for (r in rounds) {
+        for (st in r.lista("playerStats")) {
+            val arma = st.obj("economy")?.texto("weapon")
+            if (st.eh("subject", puuid) && !arma.isNullOrBlank()) {
+                somar(arma, rounds = 1, ganhos = if (meuTime != null && r.texto("winningTeam") == meuTime) 1 else 0)
+            }
+        }
+    }
+    val abates = (json["kills"] as? JsonArray)?.mapNotNull { it as? JsonObject }
+        ?: rounds.flatMap { r -> r.lista("playerStats").flatMap { it.lista("kills") } }
+    for (k in abates) {
+        val fim = k.obj("finishingDamage") ?: continue
+        val item = fim.texto("damageItem")
+        if (k.eh("killer", puuid) && fim.texto("damageType") == "Weapon" && !item.isNullOrBlank()) somar(item, abates = 1)
+    }
+    val outros = todos.filter { !it.eh("subject", puuid) }.mapNotNull { o -> o.texto("subject")?.lowercase()?.let { it to o.texto("teamId") } }
+    return ExtraPartida(
+        armas = armas,
+        aliados = outros.filter { meuTime != null && it.second == meuTime }.map { it.first },
+        adversarios = outros.filter { meuTime == null || it.second != meuTime }.map { it.first },
     )
 }
 

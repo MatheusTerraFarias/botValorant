@@ -18,12 +18,16 @@ import java.time.format.DateTimeParseException
 /** Janela das estatísticas (dias para trás a partir de agora). */
 const val DIAS_ESTATISTICAS = 30
 
+/** Quanto do servidor pedir (o máximo do painel), para o histórico por ato. */
+const val DIAS_TEMPORADA = 120
+
 /** Quantas competitivas entram no gráfico de RR. */
 const val PONTOS_GRAFICO_RR = 20
 
 /**
  * Uma partida sua, igual venha do servidor ou do app. [mapa] = `mapId` e [agente] = uuid,
- * ambos minúsculos (null = sem dado); [inicio] em ms.
+ * ambos minúsculos (null = sem dado); [inicio] em ms. Os campos da 1.8 ([rounds], [dano],
+ * [duracaoMs], [temporada], [extra]) ficam null nas partidas antigas: nunca valem zero.
  */
 data class PartidaStat(
     val id: String,
@@ -37,6 +41,11 @@ data class PartidaStat(
     val tirosCabeca: Int,
     val tirosTotal: Int,
     val rr: Int?,
+    val rounds: Int? = null,
+    val dano: Int? = null,
+    val duracaoMs: Long? = null,
+    val temporada: String? = null,
+    val extra: ExtraPartida? = null,
 )
 
 /** [vitorias] e [hs] em %, null = sem dado; [kd] = kills / mortes (sem mortes → kills). */
@@ -65,6 +74,11 @@ private fun doServidor(p: PartidaMembro) = PartidaStat(
     tirosCabeca = p.hsCabeca ?: 0,
     tirosTotal = p.hsTotal ?: 0,
     rr = p.rr,
+    rounds = p.rounds?.takeIf { it > 0 },
+    dano = p.dano,
+    duracaoMs = p.duracaoMs,
+    temporada = p.temporada.semVazio(),
+    extra = p.extra,
 )
 
 private fun doApp(p: Partida) = PartidaStat(
@@ -79,12 +93,17 @@ private fun doApp(p: Partida) = PartidaStat(
     tirosCabeca = p.tirosCabeca,
     tirosTotal = p.tirosTotal,
     rr = p.rr,
+    rounds = p.rounds.takeIf { it > 0 },
+    dano = p.dano,
+    duracaoMs = p.duracaoMs,
+    temporada = p.temporada.semVazio(),
+    extra = p.extra,
 )
 
 /**
  * Junta as partidas do servidor (histórico mais fundo) com as que o app carregou, pelo id
  * da partida: a linha do servidor vence, e o app só completa o que faltar nela (RR, mapa,
- * agente). Fica com as dos últimos [dias] (sem horário → fora), mais novas primeiro.
+ * agente e os campos da 1.8). Fica com as dos últimos [dias] (sem horário → fora), mais novas primeiro.
  */
 fun juntarPartidas(
     servidor: List<PartidaMembro>,
@@ -96,14 +115,22 @@ fun juntarPartidas(
     val porId = LinkedHashMap<String, PartidaStat>()
     for (s in servidor.map(::doServidor)) {
         val a = doApp[s.id]
-        porId[s.id] = if (a == null) s else s.copy(rr = s.rr ?: a.rr, mapa = s.mapa ?: a.mapa, agente = s.agente ?: a.agente)
+        porId[s.id] = if (a == null) {
+            s
+        } else {
+            s.copy(
+                rr = s.rr ?: a.rr, mapa = s.mapa ?: a.mapa, agente = s.agente ?: a.agente, rounds = s.rounds ?: a.rounds,
+                dano = s.dano ?: a.dano, duracaoMs = s.duracaoMs ?: a.duracaoMs, temporada = s.temporada ?: a.temporada,
+                extra = s.extra ?: a.extra,
+            )
+        }
     }
     for ((id, a) in doApp) porId.putIfAbsent(id, a)
     val corte = agora - dias * 24L * 60 * 60 * 1000
     return porId.values.filter { it.inicio != null && it.inicio >= corte }.sortedByDescending { it.inicio }
 }
 
-private fun pctVitorias(ps: List<PartidaStat>): Int? {
+internal fun pctVitorias(ps: List<PartidaStat>): Int? {
     val comResultado = ps.mapNotNull { it.venceu }
     if (comResultado.isEmpty()) return null
     return Math.round(100.0 * comResultado.count { it } / comResultado.size).toInt()
@@ -184,7 +211,7 @@ class EstatisticasViewModel(
             val partidas = try {
                 val chave = lerChave()
                 val conta = chave?.let { eu(membrosConhecidos() ?: fonte.grupo(it).orEmpty())?.id }
-                if (chave == null || conta == null) emptyList() else fonte.partidasMembro(chave, conta).orEmpty()
+                if (chave == null || conta == null) emptyList() else fonte.partidasMembro(chave, conta, DIAS_TEMPORADA).orEmpty()
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
