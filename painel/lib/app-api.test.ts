@@ -197,7 +197,16 @@ describe("partidasMembro", () => {
     m.contaPorChave.mockResolvedValue({ id: "c1", nome: "Ana", status: "ok", ativo: true });
     m.partidasDoMembro.mockResolvedValue(partidas);
     expect(await partidasMembro({ chave, conta })).toEqual({ status: 200, corpo: { partidas } });
-    expect(m.partidasDoMembro).toHaveBeenCalledWith(conta, "c1");
+    expect(m.partidasDoMembro).toHaveBeenCalledWith(conta, "c1", 30);
+  });
+  it("dias opcional, limitado a 1..120", async () => {
+    m.contaPorChave.mockResolvedValue({ id: "c1", nome: "Ana", status: "ok", ativo: true });
+    m.partidasDoMembro.mockResolvedValue(partidas);
+    await partidasMembro({ chave, conta, dias: 90 });
+    await partidasMembro({ chave, conta, dias: 500 });
+    await partidasMembro({ chave, conta, dias: 0 });
+    await partidasMembro({ chave, conta, dias: "90" });
+    expect(m.partidasDoMembro.mock.calls.map((c) => c[2])).toEqual([90, 120, 1, 30]);
   });
   it("conta inativa dá 403", async () => {
     m.contaPorChave.mockResolvedValue({ id: "c1", nome: "Ana", status: "ok", ativo: false });

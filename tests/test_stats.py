@@ -39,6 +39,8 @@ def _detalhe(match_id="m1", com_rounds=True, venceu=True):
             "mapId": "/Game/Maps/Ascent/Ascent",
             "queueID": "competitive",
             "gameStartMillis": 1764720000000,
+            "gameLengthMillis": 1800000,
+            "seasonId": "ato-1",
         },
         "players": [
             {
@@ -46,6 +48,12 @@ def _detalhe(match_id="m1", com_rounds=True, venceu=True):
                 "characterId": "agente-uuid",
                 "teamId": "Blue",
                 "stats": {"score": 5400, "roundsPlayed": 20, "kills": 22, "deaths": 15, "assists": 6},
+            },
+            {
+                "subject": "amigo",
+                "characterId": "y",
+                "teamId": "Blue",
+                "stats": {"score": 1, "roundsPlayed": 20, "kills": 1, "deaths": 1, "assists": 1},
             },
             {
                 "subject": "outro",
@@ -61,14 +69,26 @@ def _detalhe(match_id="m1", com_rounds=True, venceu=True):
     }
     if com_rounds:
         det["roundResults"] = [
-            {"playerStats": [
-                {"subject": PUUID, "damage": [
-                    {"headshots": 2, "bodyshots": 3, "legshots": 1},
-                    {"headshots": 1, "bodyshots": 0, "legshots": 0},
+            {"roundNum": 0, "winningTeam": "Blue", "playerStats": [
+                {"subject": PUUID, "economy": {"weapon": "VANDAL-UUID"}, "damage": [
+                    {"damage": 50, "headshots": 2, "bodyshots": 3, "legshots": 1},
+                    {"damage": 30, "headshots": 1, "bodyshots": 0, "legshots": 0},
                 ]},
-                {"subject": "outro", "damage": [{"headshots": 9, "bodyshots": 9, "legshots": 9}]},
+                {"subject": "outro", "economy": {"weapon": "x"},
+                 "damage": [{"damage": 999, "headshots": 9, "bodyshots": 9, "legshots": 9}]},
             ]},
-            {"playerStats": [{"subject": PUUID, "damage": [{"headshots": 0, "bodyshots": 2, "legshots": 1}]}]},
+            {"roundNum": 1, "winningTeam": "Red", "playerStats": [
+                {"subject": PUUID, "economy": {"weapon": "sheriff-uuid"},
+                 "damage": [{"damage": 40, "headshots": 0, "bodyshots": 2, "legshots": 1}]},
+            ]},
+        ]
+        det["kills"] = [
+            {"round": 0, "killer": PUUID, "victim": "outro",
+             "finishingDamage": {"damageType": "Weapon", "damageItem": "VANDAL-UUID"}},
+            {"round": 1, "killer": PUUID, "victim": "outro",
+             "finishingDamage": {"damageType": "Ability", "damageItem": "Ultimate"}},
+            {"round": 1, "killer": "outro", "victim": PUUID,
+             "finishingDamage": {"damageType": "Weapon", "damageItem": "x"}},
         ]
     return det
 
@@ -110,7 +130,47 @@ def test_parse_partida():
         "hs_cabeca": 3,
         "hs_total": 10,
         "rr": 18,
+        "dano": 120,
+        "duracao_ms": 1800000,
+        "temporada": "ato-1",
+        "extra": {
+            "armas": {
+                "vandal-uuid": {"abates": 1, "rounds": 1, "roundsGanhos": 1},
+                "sheriff-uuid": {"abates": 0, "rounds": 1, "roundsGanhos": 0},
+            },
+            "aliados": ["amigo"],
+            "adversarios": ["outro"],
+        },
     }
+
+
+def test_parse_partida_sem_rounds_fica_sem_dano_e_armas():
+    linha = stats.parse_partida(_detalhe(com_rounds=False), PUUID, "c1", {})
+    assert linha["dano"] is None
+    assert linha["extra"] == {"armas": {}, "aliados": ["amigo"], "adversarios": ["outro"]}
+
+
+def test_parse_partida_abates_pelo_playerstats_quando_sem_kills():
+    det = _detalhe()
+    del det["kills"]
+    det["roundResults"][1]["playerStats"][0]["kills"] = [
+        {"killer": PUUID, "victim": "outro", "finishingDamage": {"damageType": "Weapon", "damageItem": "SHERIFF-UUID"}},
+    ]
+    armas = stats.parse_partida(det, PUUID, "c1", {})["extra"]["armas"]
+    assert armas["sheriff-uuid"]["abates"] == 1 and armas["vandal-uuid"]["abates"] == 0
+
+
+def test_parse_partida_deathmatch_todos_adversarios():
+    det = _detalhe(com_rounds=False)
+    del det["teams"]
+    for p in det["players"]:
+        p["teamId"] = p["subject"]  # no mata-mata cada um é um time
+    extra = stats.parse_partida(det, PUUID, "c1", {})["extra"]
+    assert extra["aliados"] == [] and extra["adversarios"] == ["amigo", "outro"]
+    for p in det["players"]:
+        del p["teamId"]
+    extra = stats.parse_partida(det, PUUID, "c1", {})["extra"]
+    assert extra["aliados"] == [] and extra["adversarios"] == ["amigo", "outro"]
 
 
 def test_parse_partida_derrota_sem_rr_e_rounds_pelo_round_results():

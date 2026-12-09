@@ -19,6 +19,18 @@ export type Partida = {
   rr: number | null;
 };
 
+/** Partida com os campos da 1.8 (nulos nas partidas gravadas antes). */
+export type PartidaCompleta = Partida & {
+  dano: number | null;
+  duracao_ms: number | null;
+  temporada: string | null;
+  extra: {
+    armas: Record<string, { abates: number; rounds: number; roundsGanhos: number }>;
+    aliados: string[];
+    adversarios: string[];
+  } | null;
+};
+
 export type Agregados = {
   kd: number | null;
   hs: number | null;
@@ -32,6 +44,7 @@ export type Agregados = {
 export type Membro = {
   id: string;
   nome: string;
+  puuid: string | null;
   nick: string | null;
   card: string | null;
   tier: number | null;
@@ -46,6 +59,7 @@ const FUSO = "America/Sao_Paulo";
 const DIAS_AGREGADOS = 30;
 const COLUNAS_PARTIDA =
   "conta_id,match_id,inicio,fila,mapa,agente,venceu,k,d,a,score,rounds,hs_cabeca,hs_total,rr";
+const COLUNAS_PARTIDA_COMPLETA = `${COLUNAS_PARTIDA},dano,duracao_ms,temporada,extra`;
 
 /** Data (YYYY-MM-DD) em Brasília. */
 export function hojeBrasilia(agora: Date = new Date()): string {
@@ -141,23 +155,23 @@ function agrupar<T extends { conta_id: string }>(linhas: T[]): Map<string, T[]> 
 const DIAS_ELO = 7;
 const PAGINA = 1000; // limite padrão de linhas do PostgREST
 
-/** Busca todas as linhas em páginas (offset+limit) até vir uma página curta. */
-async function todasAsPaginas<T>(tabela: string, query: string, pagina: number): Promise<T[]> {
+/** Busca as linhas em páginas (offset+limit) até vir uma página curta ou chegar a `max`. */
+async function todasAsPaginas<T>(tabela: string, query: string, pagina: number, max = Infinity): Promise<T[]> {
   const linhas: T[] = [];
   for (let offset = 0; ; offset += pagina) {
     const lote = (await (
       await chamar(tabela, `${query}&limit=${pagina}&offset=${offset}`)
     ).json()) as T[];
     linhas.push(...lote);
-    if (lote.length < pagina) return linhas;
+    if (lote.length < pagina || linhas.length >= max) return linhas.slice(0, max);
   }
 }
 
 /** Ranking/estatísticas de todas as contas ativas do bot. */
 export async function grupoDoBot(agora: Date = new Date(), pagina = PAGINA): Promise<Membro[]> {
   const contas = (await (
-    await chamar("contas", "?ativo=eq.true&select=id,nome,status")
-  ).json()) as { id: string; nome: string; status: string }[];
+    await chamar("contas", "?ativo=eq.true&select=id,nome,status,puuid")
+  ).json()) as { id: string; nome: string; status: string; puuid: string | null }[];
   if (contas.length === 0) return [];
 
   const ids = `in.(${contas.map((c) => encodeURIComponent(c.id)).join(",")})`;
@@ -196,6 +210,7 @@ export async function grupoDoBot(agora: Date = new Date(), pagina = PAGINA): Pro
       return {
         id: c.id,
         nome: c.nome,
+        puuid: c.puuid ?? null,
         nick: elo?.nick ?? null,
         card: elo?.card ?? null,
         tier: elo?.tier ?? null,
@@ -208,11 +223,20 @@ export async function grupoDoBot(agora: Date = new Date(), pagina = PAGINA): Pro
   );
 }
 
+const MAX_PARTIDAS_MEMBRO = 200;
+
 /**
- * Últimas 20 partidas de `contaId`. Só para contas ativas (ou a própria conta de quem pede);
- * senão devolve null.
+ * Partidas de `contaId` nos últimos `dias` (até 200, mais novas primeiro). Só para contas ativas
+ * (ou a própria conta de quem pede); senão devolve null.
  */
-export async function partidasDoMembro(contaId: string, quemPede: string): Promise<Partida[] | null> {
+export async function partidasDoMembro(
+  contaId: string,
+  quemPede: string,
+  dias = DIAS_AGREGADOS,
+  agora: Date = new Date(),
+  pagina = MAX_PARTIDAS_MEMBRO,
+  max = MAX_PARTIDAS_MEMBRO,
+): Promise<PartidaCompleta[] | null> {
   const id = encodeURIComponent(contaId);
   if (contaId !== quemPede) {
     const ativa = (await (
@@ -220,9 +244,12 @@ export async function partidasDoMembro(contaId: string, quemPede: string): Promi
     ).json()) as unknown[];
     if (ativa.length === 0) return null;
   }
-  const res = await chamar(
+  const desde = new Date(agora.getTime() - dias * 86_400_000).toISOString();
+  return todasAsPaginas<PartidaCompleta>(
     "partida_conta",
-    `?conta_id=eq.${id}&select=${COLUNAS_PARTIDA}&order=inicio.desc&limit=20`,
+    `?conta_id=eq.${id}&inicio=gte.${encodeURIComponent(desde)}&select=${COLUNAS_PARTIDA_COMPLETA}` +
+      "&order=inicio.desc,match_id.asc",
+    pagina,
+    max,
   );
-  return (await res.json()) as Partida[];
 }

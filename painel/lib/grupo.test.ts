@@ -130,8 +130,8 @@ describe("grupoDoBot", () => {
   it("monta os membros ativos com consultas em lote e ordena", async () => {
     responder({
       contas: [
-        { id: "c1", nome: "Ana", status: "ok" },
-        { id: "c2", nome: "Bia", status: "expirado" },
+        { id: "c1", nome: "Ana", status: "ok", puuid: "p1" },
+        { id: "c2", nome: "Bia", status: "expirado", puuid: null },
         { id: "c3", nome: "Caio", status: "novo" },
       ],
       elo_conta: [
@@ -151,6 +151,7 @@ describe("grupoDoBot", () => {
     expect(membros[1]).toEqual({
       id: "c1",
       nome: "Ana",
+      puuid: "p1",
       nick: "ana#br1",
       card: "card1",
       tier: 15,
@@ -166,13 +167,15 @@ describe("grupoDoBot", () => {
       loginExpirou: false,
     });
     expect(membros[0].loginExpirou).toBe(true);
+    expect(membros[0].puuid).toBeNull();
+    expect(membros[2].puuid).toBeNull();
     expect(membros[0].lojaHoje).toEqual([]);
     expect(membros[2]).toMatchObject({ nick: null, tier: null, rr: null, kd: null, partidasSemana: 0 });
 
     const urls = fetchMock.mock.calls.map((c) => c[0] as string);
     const contas = urls.find((u) => u.includes("/contas?"))!;
     expect(contas).toContain("ativo=eq.true");
-    expect(contas).toContain("select=id,nome,status");
+    expect(contas).toContain("select=id,nome,status,puuid");
     expect(contas).not.toMatch(/ssid|chave/);
     expect(urls.find((u) => u.includes("/partida_conta?"))).toContain("conta_id=in.(c1,c2,c3)");
     expect(urls.find((u) => u.includes("/partida_conta?"))).toContain(
@@ -223,14 +226,31 @@ describe("grupoDoBot", () => {
 });
 
 describe("partidasDoMembro", () => {
-  it("conta ativa devolve as últimas 20", async () => {
+  const agora = new Date("2026-12-03T18:00:00Z");
+  it("conta ativa devolve as partidas dos últimos dias com as colunas novas", async () => {
     const ps = [partida({ match_id: "1" })];
     fetchMock.mockResolvedValueOnce(json([{ id: "c2" }])).mockResolvedValueOnce(json(ps));
-    expect(await partidasDoMembro("c2", "c1")).toEqual(ps);
+    expect(await partidasDoMembro("c2", "c1", 30, agora)).toEqual(ps);
     const [u1, u2] = fetchMock.mock.calls.map((c) => c[0] as string);
     expect(u1).toContain("/contas?id=eq.c2&ativo=eq.true&select=id");
     expect(u2).toContain("/partida_conta?conta_id=eq.c2");
-    expect(u2).toContain("order=inicio.desc&limit=20");
+    expect(u2).toContain(`inicio=gte.${encodeURIComponent("2026-11-03T18:00:00.000Z")}`);
+    expect(u2).toContain(",rr,dano,duracao_ms,temporada,extra&");
+    expect(u2).toContain("order=inicio.desc,match_id.asc&limit=200&offset=0");
+  });
+  it("pagina e para em 200 partidas", async () => {
+    const todas = Array.from({ length: 7 }, (_, i) => partida({ match_id: String(i) }));
+    fetchMock.mockImplementation(async (url: string) => {
+      const offset = Number(/offset=(\d+)/.exec(url)![1]);
+      const limit = Number(/limit=(\d+)/.exec(url)![1]);
+      return json(todas.slice(offset, offset + limit));
+    });
+    const r = await partidasDoMembro("c1", "c1", 120, agora, 2, 5);
+    expect(r!.map((p) => p.match_id)).toEqual(["0", "1", "2", "3", "4"]);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock.mock.calls[0][0]).toContain(
+      `inicio=gte.${encodeURIComponent("2026-08-05T18:00:00.000Z")}`,
+    );
   });
   it("conta inativa de outro dá null", async () => {
     fetchMock.mockResolvedValueOnce(json([]));

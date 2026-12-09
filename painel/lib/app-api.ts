@@ -158,6 +158,12 @@ export async function grupo(entrada: unknown): Promise<Resposta> {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** `dias` opcional (padrão 30), inteiro entre 1 e 120. */
+function lerDias(entrada: unknown): number {
+  const v = (entrada as Record<string, unknown>).dias;
+  return typeof v === "number" && Number.isFinite(v) ? Math.min(120, Math.max(1, Math.floor(v))) : 30;
+}
+
 export async function partidasMembro(entrada: unknown): Promise<Resposta> {
   const chave = lerChave(entrada);
   const alvo = campo(entrada, "conta");
@@ -166,7 +172,7 @@ export async function partidasMembro(entrada: unknown): Promise<Resposta> {
     const conta = await contaPorChave(hashChave(chave));
     if (!conta) return NAO_ENCONTRADA;
     if (!conta.ativo) return INATIVA;
-    const partidas = await partidasDoMembro(alvo, conta.id);
+    const partidas = await partidasDoMembro(alvo, conta.id, lerDias(entrada));
     return partidas === null ? NAO_ENCONTRADA : { status: 200, corpo: { partidas } };
   } catch (e) {
     return falha(e);

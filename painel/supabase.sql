@@ -94,3 +94,11 @@ notify pgrst, 'reload schema';
 -- 1.7: login livre (a conta é achada pelo puuid da Riot; sem código de convite).
 alter table public.contas add column if not exists puuid text unique;
 notify pgrst, 'reload schema';
+
+-- 1.8: dano, duração, temporada e detalhes (armas, aliados, adversários) por partida.
+alter table public.partida_conta
+  add column if not exists dano int,
+  add column if not exists duracao_ms int,
+  add column if not exists temporada text,
+  add column if not exists extra jsonb;
+notify pgrst, 'reload schema';

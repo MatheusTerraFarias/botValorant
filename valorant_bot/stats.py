@@ -98,6 +98,52 @@ def parse_hs(detalhe: dict, puuid: str) -> tuple[int | None, int | None]:
     return cabeca, total
 
 
+def parse_dano(detalhe: dict, puuid: str) -> int | None:
+    """Dano total causado pelo jogador na partida (None sem roundResults)."""
+    rounds = detalhe.get("roundResults")
+    if not rounds:
+        return None
+    return sum(
+        d.get("damage") or 0
+        for rnd in rounds
+        for ps in rnd.get("playerStats") or []
+        if ps.get("subject") == puuid
+        for d in ps.get("damage") or []
+    )
+
+
+def parse_extra(detalhe: dict, puuid: str, time_id) -> dict:
+    """{armas: {uuid: {abates, rounds, roundsGanhos}}, aliados: [puuid], adversarios: [puuid]}."""
+    armas: dict[str, dict] = {}
+
+    def arma(uuid: str) -> dict:
+        return armas.setdefault(uuid.lower(), {"abates": 0, "rounds": 0, "roundsGanhos": 0})
+
+    rounds = detalhe.get("roundResults") or []
+    abates = detalhe.get("kills")
+    if abates is None:  # formato antigo: abates dentro de cada playerStats
+        abates = [k for rnd in rounds for ps in rnd.get("playerStats") or [] for k in ps.get("kills") or []]
+    for rnd in rounds:
+        for ps in rnd.get("playerStats") or []:
+            uuid = (ps.get("economy") or {}).get("weapon")
+            if ps.get("subject") == puuid and uuid:
+                a = arma(uuid)
+                a["rounds"] += 1
+                if time_id and rnd.get("winningTeam") == time_id:
+                    a["roundsGanhos"] += 1
+    for k in abates:
+        fim = k.get("finishingDamage") or {}
+        if k.get("killer") == puuid and fim.get("damageType") == "Weapon" and fim.get("damageItem"):
+            arma(fim["damageItem"])["abates"] += 1
+
+    outros = [p for p in detalhe.get("players") or [] if p.get("subject") and p.get("subject") != puuid]
+    return {
+        "armas": armas,
+        "aliados": [p["subject"] for p in outros if time_id and p.get("teamId") == time_id],
+        "adversarios": [p["subject"] for p in outros if not time_id or p.get("teamId") != time_id],
+    }
+
+
 def parse_partida(detalhe: dict, puuid: str, conta_id: str, rr_por_partida: dict) -> dict | None:
     """Linha de partida_conta para o jogador, ou None se ele não estiver na partida."""
     jogador = next((p for p in detalhe.get("players") or [] if p.get("subject") == puuid), None)
@@ -128,6 +174,10 @@ def parse_partida(detalhe: dict, puuid: str, conta_id: str, rr_por_partida: dict
         "hs_cabeca": cabeca,
         "hs_total": total,
         "rr": rr_por_partida.get(match_id),
+        "dano": parse_dano(detalhe, puuid),
+        "duracao_ms": info.get("gameLengthMillis"),
+        "temporada": info.get("seasonId"),
+        "extra": parse_extra(detalhe, puuid, jogador.get("teamId")),
     }
 
 
