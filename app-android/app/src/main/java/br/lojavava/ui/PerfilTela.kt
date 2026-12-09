@@ -175,19 +175,38 @@ fun PerfilTela(
             EstadoPartidas.LoginExpirou -> item(key = "partidas-login") { LoginExpirou(aoReconectar) }
             is EstadoPartidas.Prontas -> if (p.ids.isEmpty()) {
                 item(key = "partidas-vazio") { Aviso("Nenhuma partida recente") }
-            } else if (modo != null && p.ids.none { id -> p.detalhes[id]?.let { noModo(it.fila, modo) } == true }) {
-                item(key = "partidas-modo-vazio") { Aviso("Nenhuma partida desse modo") }
             } else {
-                items(p.ids.filter { id -> modo == null || p.detalhes[id]?.let { noModo(it.fila, modo) } == true }, key = { "partida-$it" }) { id ->
+                val filtradas = p.ids.filter { id -> modo == null || p.detalhes[id]?.let { noModo(it.fila, modo) } == true }
+                items(filtradas, key = { "partida-$it" }) { id ->
                     if (id in p.detalhes) {
                         LinhaPartida(p.detalhes[id]) { partidaAberta = id }
                     } else {
                         LinhaPartidaCarregando()
                     }
                 }
+                val pendentes = if (modo == null) 0 else p.ids.count { it !in p.detalhes }
+                avisoDoModo(filtradas.size, pendentes)?.let { aviso ->
+                    item(key = "partidas-modo-aviso") {
+                        if (pendentes > 0) {
+                            Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                                Text(aviso, color = TextoFraco, modifier = Modifier.padding(start = 8.dp))
+                            }
+                        } else {
+                            Aviso(aviso)
+                        }
+                    }
+                }
             }
         }
     }
+}
+
+/** Aviso sob a lista filtrada: carregando enquanto houver [pendentes]; vazio só quando nada carrega. */
+internal fun avisoDoModo(filtradas: Int, pendentes: Int): String? = when {
+    pendentes > 0 -> if (pendentes == 1) "Carregando 1 partida…" else "Carregando $pendentes partidas…"
+    filtradas == 0 -> "Nenhuma partida desse modo"
+    else -> null
 }
 
 private val MODOS_FILTRO: List<Pair<String?, String>> = listOf(
