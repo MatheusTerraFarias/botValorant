@@ -136,11 +136,13 @@ fun MaestriaTela(
     }
 }
 
-private fun textoNivel(m: Maestria): String =
-    "Nível ${m.nivel}/${m.total}" + (m.xpFalta?.let { " · faltam ${milhar(it)} XP" } ?: " · completa")
+// O progresso do contrato antigo vem zerado para quem usa a maestria nova: com ela, só o nível.
+private fun textoNivel(m: Maestria): String = m.maestria?.let { "Maestria $it" + (m.maestriaAto?.let { a -> " · neste ato: $a" } ?: "") }
+    ?: ("Nível ${m.nivel}/${m.total}" + (m.xpFalta?.let { " · faltam ${milhar(it)} XP" } ?: " · completa"))
 
 @Composable
 private fun BarraMaestria(m: Maestria) {
+    if (m.maestria != null) return
     LinearProgressIndicator(
         progress = { if (m.total == 0) 1f else m.nivel.toFloat() / m.total },
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),

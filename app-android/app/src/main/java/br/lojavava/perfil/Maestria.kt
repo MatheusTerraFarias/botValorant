@@ -28,6 +28,9 @@ data class Maestria(
     val xpFalta: Int?,
     val liberados: List<NivelMaestria>,
     val faltando: List<NivelMaestria>,
+    /** Maestria nova da Riot (bloomline): nível total e do ato atual; null = sem dado. */
+    val maestria: Int? = null,
+    val maestriaAto: Int? = null,
 ) {
     val completa: Boolean get() = nivel >= total
     val kcFalta: Int get() = faltando.sumOf { it.custoKc ?: 0 }
@@ -78,6 +81,26 @@ fun montarMaestria(contratos: Map<String, ContratoAgente>, progresso: Map<String
             faltando = contrato.niveis.drop(nivel),
         )
     }.sortedWith(compareByDescending<Maestria> { it.nivel }.thenBy { it.agente })
+
+/** Nível de maestria (total, do ato) por agente (uuid minúsculo). */
+data class NivelBloomline(val total: Int, val ato: Int?)
+
+/**
+ * `bloomline/v0/players/{puuid}` → `Bonsais[]{BonsaiID = agente, Flourish{LongLevel, ShortLevel}}`.
+ * shortcut: formato vem da comunidade (techchrism/valorant-api-docs#71), sem doc oficial; revisar se a Riot mudar.
+ */
+fun parseBloomline(json: JsonObject): Map<String, NivelBloomline> =
+    (json["Bonsais"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }.mapNotNull { b ->
+        val agente = b.texto("BonsaiID")?.lowercase() ?: return@mapNotNull null
+        val f = b["Flourish"] as? JsonObject ?: return@mapNotNull null
+        val total = f.inteiro("LongLevel") ?: return@mapNotNull null
+        agente to NivelBloomline(total, f.inteiro("ShortLevel"))
+    }.toMap()
+
+/** Junta a maestria nova e ordena pela maestria (depois pelos itens liberados). */
+fun comBloomline(lista: List<Maestria>, niveis: Map<String, NivelBloomline>): List<Maestria> =
+    lista.map { m -> niveis[m.agente]?.let { m.copy(maestria = it.total, maestriaAto = it.ato) } ?: m }
+        .sortedWith(compareByDescending<Maestria> { it.maestria ?: 0 }.thenByDescending { it.nivel }.thenBy { it.agente })
 
 /** Nome pt-BR do tipo de prêmio. */
 fun tipoRecompensa(tipo: String, uuid: String): String = when (tipo) {

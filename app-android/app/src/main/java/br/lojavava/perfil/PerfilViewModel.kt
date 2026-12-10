@@ -146,7 +146,8 @@ class PerfilViewModel(
             _maestria.value = try {
                 val contratos = catalogo.contratosAgente()
                 val progresso = parseProgressoContratos(comSessao { riot.get(it, "contracts/v1/contracts/${it.puuid}") })
-                EstadoMaestria.Pronta(montarMaestria(contratos, progresso))
+                val bloomline = semFalha(emptyMap()) { parseBloomline(comSessao { riot.get(it, "bloomline/v0/players/${it.puuid}") }) }
+                EstadoMaestria.Pronta(comBloomline(montarMaestria(contratos, progresso), bloomline))
             } catch (e: CancellationException) {
                 throw e
             } catch (_: CookieExpirado) {
