@@ -21,6 +21,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,6 +54,8 @@ fun AgenteTela(
     estadoLista: LazyListState,
     aoAbrirMapa: (String) -> Unit,
     aoVoltar: () -> Unit,
+    /** Abre a maestria deste agente; null esconde o botão. */
+    aoMaestria: (() -> Unit)? = null,
 ) {
     LazyColumn(
         Modifier.fillMaxSize().background(Fundo),
@@ -85,6 +88,7 @@ fun AgenteTela(
                         fontSize = 12.sp,
                     )
                 }
+                if (aoMaestria != null) TextButton(onClick = aoMaestria) { Text("Maestria", color = Destaque) }
             }
         }
         item(key = "numeros") {

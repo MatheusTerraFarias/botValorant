@@ -97,6 +97,9 @@ interface FonteCatalogoPerfil {
 
     /** uuid do ato (minúsculo) → nome ("E9 · Ato 3") e datas. */
     suspend fun atos(): Map<String, br.lojavava.loja.Ato> = emptyMap()
+
+    /** Contratos de agente (maestria) pelo uuid do contrato em minúsculas. */
+    suspend fun contratosAgente(): Map<String, br.lojavava.perfil.ContratoAgente> = emptyMap()
 }
 
 /** Estado da conta no painel ([br.lojavava.painel.PainelCliente]). */

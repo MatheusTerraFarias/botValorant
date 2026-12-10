@@ -83,6 +83,7 @@ import br.lojavava.ui.LoginTela
 import br.lojavava.ui.SkinTela
 import br.lojavava.ui.AcessorioTela
 import br.lojavava.ui.LojaTela
+import br.lojavava.ui.MaestriaTela
 import br.lojavava.ui.LojaViewModel
 import br.lojavava.widget.esquecerWidget
 import br.lojavava.widget.guardarEloParaWidget
@@ -597,6 +598,7 @@ fun App(fluxo: Fluxo) {
                                         fonteCards = fluxo.catalogo,
                                         abrirPartida = perfil::partida,
                                         meuNick = estadoJogador.nick,
+                                        maestria = { agente, voltar -> Maestria(fluxo, perfil, agente, voltar) },
                                     )
                                 },
                                 temporada = { aoVoltar ->
@@ -607,6 +609,7 @@ fun App(fluxo: Fluxo) {
                                     TemporadaTela(estadoEstatisticas, partidasApp, fluxo.catalogo, aoVoltar)
                                 },
                                 gasto = gastoVp?.let { textoGasto(it, fluxo.taxaVp) },
+                                maestria = { aoVoltar -> Maestria(fluxo, perfil, null, aoVoltar) },
                             )
                         }
                     }
@@ -638,6 +641,20 @@ fun App(fluxo: Fluxo) {
     }
 }
 
+
+/** Maestria dos agentes (do Perfil ou, com [agente], da tela do agente). */
+@Composable
+private fun Maestria(fluxo: Fluxo, perfil: PerfilViewModel, agente: String?, aoVoltar: () -> Unit) {
+    val estado by perfil.maestria.collectAsState()
+    MaestriaTela(
+        estado, fluxo.catalogo, fluxo.catalogo,
+        aoCarregar = perfil::carregarMaestria,
+        aoTentar = perfil::recarregarMaestria,
+        aoReconectar = fluxo::reconectar,
+        aoVoltar = aoVoltar,
+        agenteInicial = agente,
+    )
+}
 
 /**
  * Marca/desmarca a skin. Na 1ª estrela (Android 13+) pede a permissão de notificação;

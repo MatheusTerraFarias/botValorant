@@ -25,6 +25,7 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.DateRange
+import androidx.compose.material.icons.outlined.MilitaryTech
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Button
@@ -83,6 +84,7 @@ fun PerfilTela(
     historico: (@Composable (aoVoltar: () -> Unit) -> Unit)? = null,
     estatisticas: (@Composable (aoVoltar: () -> Unit) -> Unit)? = null,
     temporada: (@Composable (aoVoltar: () -> Unit) -> Unit)? = null,
+    maestria: (@Composable (aoVoltar: () -> Unit) -> Unit)? = null,
     /** "≈ 23.450 VP · ≈ R$ 876,10 (estimativa)"; null (coleção não carregou) esconde o cartão. */
     gasto: String? = null,
 ) {
@@ -90,6 +92,7 @@ fun PerfilTela(
     var historicoAberto by rememberSaveable { mutableStateOf(false) }
     var estatisticasAbertas by rememberSaveable { mutableStateOf(false) }
     var temporadaAberta by rememberSaveable { mutableStateOf(false) }
+    var maestriaAberta by rememberSaveable { mutableStateOf(false) }
     var modo by rememberSaveable { mutableStateOf<String?>(null) }
     // Fica aqui (sempre na composição, salvável): a rolagem volta igual do placar.
     val estadoLista = rememberLazyListState()
@@ -107,6 +110,11 @@ fun PerfilTela(
     if (temporada != null && temporadaAberta) {
         BackHandler { temporadaAberta = false }
         temporada { temporadaAberta = false }
+        return
+    }
+    if (maestria != null && maestriaAberta) {
+        BackHandler { maestriaAberta = false }
+        maestria { maestriaAberta = false }
         return
     }
     if (historico != null && historicoAberto) {
@@ -151,6 +159,11 @@ fun PerfilTela(
         if (temporada != null) {
             item(key = "temporada") {
                 CartaoAtalho(Icons.Outlined.DateRange, "Temporada", "Seu desempenho ato por ato") { temporadaAberta = true }
+            }
+        }
+        if (maestria != null) {
+            item(key = "maestria") {
+                CartaoAtalho(Icons.Outlined.MilitaryTech, "Maestria", "Nível de cada agente e o que falta liberar") { maestriaAberta = true }
             }
         }
         if (historico != null) {

@@ -107,6 +107,8 @@ fun EstatisticasTela(
     fonteCards: FonteCards? = null,
     abrirPartida: suspend (id: String, rr: Int?) -> Partida? = { _, _ -> null },
     meuNick: String? = null,
+    /** Maestria de um agente (botão na tela do agente); null esconde o botão. */
+    maestria: (@Composable (agente: String, aoVoltar: () -> Unit) -> Unit)? = null,
 ) {
     val cat by produceState(CatalogoEstatisticas()) {
         value = CatalogoEstatisticas(
@@ -130,6 +132,7 @@ fun EstatisticasTela(
     var agenteAberto by rememberSaveable { mutableStateOf<String?>(null) }
     var mapaAberto by rememberSaveable { mutableStateOf<String?>(null) }
     var partidaAberta by rememberSaveable { mutableStateOf<String?>(null) }
+    var maestriaAberta by rememberSaveable { mutableStateOf(false) }
     // Ficam aqui (sempre na composição): voltar de uma subtela devolve a rolagem igual.
     val listaPrincipal = rememberLazyListState()
     val listaAgente = rememberSaveable(agenteAberto, saver = LazyListState.Saver) { LazyListState() }
@@ -159,9 +162,19 @@ fun EstatisticasTela(
         return
     }
     val agente = agenteAberto?.let { id -> agentes.firstOrNull { it.agente == id } }
+    if (agente != null && maestria != null && maestriaAberta) {
+        BackHandler { maestriaAberta = false }
+        maestria(agente.agente) { maestriaAberta = false }
+        return
+    }
     if (agente != null) {
         BackHandler { agenteAberto = null }
-        AgenteTela(agente, cat.agentes[agente.agente], cat.mapas, listaAgente, aoAbrirMapa = { mapaAberto = it }) { agenteAberto = null }
+        AgenteTela(
+            agente, cat.agentes[agente.agente], cat.mapas, listaAgente,
+            aoAbrirMapa = { mapaAberto = it },
+            aoVoltar = { agenteAberto = null },
+            aoMaestria = maestria?.let { { maestriaAberta = true } },
+        )
         return
     }
 

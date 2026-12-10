@@ -61,6 +61,9 @@ private class RiotFalso(
             caminho.startsWith("match-history/") -> fixture("match_history.json")
             caminho == "match-details/v1/matches/m-2" -> throw IOException("falhou")
             caminho.startsWith("match-details/") -> fixture("match_details.json")
+            caminho.startsWith("contracts/v1/contracts/") -> Json.parseToJsonElement(
+                """{"Contracts":[{"ContractDefinitionID":"C-JETT","ProgressionLevelReached":1,"ProgressionTowardsNextLevel":50}]}""",
+            ).jsonObject
             else -> error("caminho inesperado")
         }
     }
@@ -71,6 +74,9 @@ private class CatalogoFalso(val temporada: String? = "aaaa-atual") : FonteCatalo
     override suspend fun mapas() = mapOf("/game/maps/ascent/ascent" to MapaInfo("Ascent", null, null))
     override suspend fun agentes() = mapOf("add6443a-41bd-e414-f6ad-e58d267f4e95" to AgenteInfo("Jett", null))
     override suspend fun temporadaAtual(): String? = temporada
+    override suspend fun contratosAgente() = mapOf(
+        "c-jett" to ContratoAgente("add6443a-41bd-e414-f6ad-e58d267f4e95", listOf(NivelMaestria(100, 0, "Spray", "s1", 1), NivelMaestria(200, 500, "Spray", "s2", 1))),
+    )
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -202,5 +208,27 @@ class PerfilViewModelTest {
         assertEquals(true, p.detalhes.getValue("m-1")!!.venceu)
         assertNull(p.detalhes.getValue("m-1")!!.rr)
         assertNull(p.detalhes.getValue("m-3")!!.rr)
+    }
+
+    @Test
+    fun maestriaSoQuandoPedidaEComTokenVencidoReabre() = runTest(despachante) {
+        val riot = RiotFalso(tokenVencido = "TOK")
+        val v = vm(riot)
+        assertEquals(EstadoMaestria.Carregando, v.maestria.value)
+        v.carregarMaestria()
+        advanceUntilIdle()
+        val m = (v.maestria.value as EstadoMaestria.Pronta).lista.single()
+        assertEquals(1, m.nivel)
+        assertEquals(150, m.xpFalta)
+        assertEquals(listOf("SSID"), riot.sessoesAbertas)
+        assertTrue("contracts/v1/contracts/EU-PUUID" in riot.caminhos)
+    }
+
+    @Test
+    fun maestriaComLoginExpirado() = runTest(despachante) {
+        val v = vm(RiotFalso(erroSessao = CookieExpirado()), sessao = null)
+        v.carregarMaestria()
+        advanceUntilIdle()
+        assertEquals(EstadoMaestria.LoginExpirou, v.maestria.value)
     }
 }

@@ -37,6 +37,13 @@ sealed interface EstadoPartidas {
     data object Erro : EstadoPartidas
 }
 
+sealed interface EstadoMaestria {
+    data object Carregando : EstadoMaestria
+    data class Pronta(val lista: List<Maestria>) : EstadoMaestria
+    data object LoginExpirou : EstadoMaestria
+    data object Erro : EstadoMaestria
+}
+
 data class EstadoPerfil(
     val elo: EstadoElo = EstadoElo.Carregando,
     val partidas: EstadoPartidas = EstadoPartidas.Carregando,
@@ -67,6 +74,11 @@ class PerfilViewModel(
     private var sessaoCarregada: Int? = null
     private var trabalhos: List<Job> = emptyList()
 
+    /** Maestria dos agentes: só quando a tela abre ([carregarMaestria]); volta a Carregando no recarregar. */
+    private val _maestria = MutableStateFlow<EstadoMaestria>(EstadoMaestria.Carregando)
+    val maestria: StateFlow<EstadoMaestria> = _maestria.asStateFlow()
+    private var trabalhoMaestria: Job? = null
+
     private val trava = Mutex()
     private var sessao: SessaoRiot? = null
     private var reabriu = false
@@ -84,6 +96,7 @@ class PerfilViewModel(
 
     fun recarregar() {
         trabalhos.forEach { it.cancel() }
+        esquecerMaestria()
         reabriu = false
         falhaLogin = null
         eloLido = null
@@ -99,10 +112,41 @@ class PerfilViewModel(
 
     fun parar() {
         trabalhos.forEach { it.cancel() }
+        esquecerMaestria()
         trabalhos = emptyList()
         sessaoCarregada = null
         sessao = null
         _estado.value = EstadoPerfil()
+    }
+
+    /** Uma vez até o próximo recarregar; chamar de novo enquanto carrega ou depois não refaz. */
+    fun carregarMaestria() {
+        if (trabalhoMaestria != null) return
+        trabalhoMaestria = viewModelScope.launch {
+            _maestria.value = try {
+                val contratos = catalogo.contratosAgente()
+                val progresso = parseProgressoContratos(comSessao { riot.get(it, "contracts/v1/contracts/${it.puuid}") })
+                EstadoMaestria.Pronta(montarMaestria(contratos, progresso))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: CookieExpirado) {
+                EstadoMaestria.LoginExpirou
+            } catch (_: Exception) {
+                // Não loga: a mensagem pode carregar dados sensíveis.
+                EstadoMaestria.Erro
+            }
+        }
+    }
+
+    fun recarregarMaestria() {
+        esquecerMaestria()
+        carregarMaestria()
+    }
+
+    private fun esquecerMaestria() {
+        trabalhoMaestria?.cancel()
+        trabalhoMaestria = null
+        _maestria.value = EstadoMaestria.Carregando
     }
 
     private suspend fun carregarElo() {

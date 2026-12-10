@@ -6,6 +6,8 @@ import br.lojavava.dados.FonteCatalogoPerfil
 import br.lojavava.dados.FontePacotes
 import br.lojavava.dados.FontePrecos
 import br.lojavava.perfil.AgenteInfo
+import br.lojavava.perfil.ContratoAgente
+import br.lojavava.perfil.parseContratosAgente
 import br.lojavava.perfil.MapaInfo
 import br.lojavava.perfil.Tier
 import br.lojavava.perfil.nomeTier
@@ -307,6 +309,10 @@ class Catalogo(
             val pai = s.texto("parentUuid")?.lowercase() ?: return@mapNotNull null
             s.uuid() to Ato(nomeAto(episodios[pai], s.nome()), s.instante("startTime"), s.instante("endTime"))
         }.toMap()
+    }
+
+    override suspend fun contratosAgente(): Map<String, ContratoAgente> = withContext(Dispatchers.IO) {
+        parseContratosAgente(dados("contracts"))
     }
 
     override suspend fun tiersConteudo(): Map<String, TierConteudo> = withContext(Dispatchers.IO) {
