@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.serialization.json.JsonObject
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -206,7 +207,7 @@ class PerfilViewModel(
         // Uma de cada vez (os detalhes são grandes); cada uma aparece assim que chega.
         for (id in ids) {
             val partida = semFalha(null) {
-                comRr(parsePartida(comSessao { riot.get(it, "match-details/v1/matches/$id") }, puuid, mapas, agentes), id, rr)
+                comRr(parsePartida(comSessao { detalheComNomes(it, id) }, puuid, mapas, agentes), id, rr)
             }
             _estado.update { e ->
                 val p = e.partidas as? EstadoPartidas.Prontas ?: return@update e
@@ -226,7 +227,7 @@ class PerfilViewModel(
             var dono = ""
             val json = comSessao {
                 dono = it.puuid
-                riot.get(it, "match-details/v1/matches/$id")
+                detalheComNomes(it, id)
             }
             val p = parsePartida(json, dono, semFalha(emptyMap()) { catalogo.mapas() }, semFalha(emptyMap()) { catalogo.agentes() })
             if (rr == null) p else comRr(p, id, mapOf(id.lowercase() to rr))
@@ -287,6 +288,12 @@ class PerfilViewModel(
             falhaLogin = e
             throw e
         }
+    }
+
+    /** Detalhe da partida com os nicks que faltam buscados no name-service (falha = fica sem). */
+    private suspend fun detalheComNomes(s: SessaoRiot, id: String): JsonObject {
+        val json = riot.get(s, "match-details/v1/matches/$id")
+        return comNomes(json, semFalha(emptyMap()) { riot.nomes(s, semNome(json)) })
     }
 
     private suspend fun <T> semFalha(padrao: T, bloco: suspend () -> T): T = try {

@@ -180,6 +180,24 @@ fun parseHistorico(json: JsonObject): List<String> =
  * vazio quando nenhum time ganhou rodada (Mata-mata, Escalada). Rounds jogados = maior
  * `roundsPlayed` dos times ou, sem isso, o tamanho de `roundResults`.
  */
+/** puuids (minúsculos) dos jogadores sem `gameName` no detalhe da partida. */
+fun semNome(json: JsonObject): List<String> =
+    (json["players"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
+        .filter { it.texto("gameName").isNullOrBlank() }
+        .mapNotNull { it.texto("subject")?.lowercase() }
+
+/** Põe `gameName`/`tagLine` do name-service nos jogadores que vieram sem nome. */
+fun comNomes(json: JsonObject, nomes: Map<String, Pair<String, String>>): JsonObject {
+    if (nomes.isEmpty()) return json
+    val players = (json["players"] as? JsonArray) ?: return json
+    return JsonObject(json + ("players" to JsonArray(players.map { e ->
+        val o = e as? JsonObject ?: return@map e
+        val (nome, tag) = nomes[o.texto("subject")?.lowercase()] ?: return@map e
+        if (!o.texto("gameName").isNullOrBlank() || nome.isBlank()) e
+        else JsonObject(o + mapOf("gameName" to JsonPrimitive(nome), "tagLine" to JsonPrimitive(tag)))
+    })))
+}
+
 fun parsePartida(
     json: JsonObject,
     puuid: String,

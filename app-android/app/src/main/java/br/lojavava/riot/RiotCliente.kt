@@ -4,7 +4,9 @@ import br.lojavava.dados.FonteRiot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
@@ -105,6 +107,22 @@ class RiotCliente(
             caminho.substringBefore('/'),
         )
     }
+
+    override suspend fun nomes(s: SessaoRiot, puuids: List<String>): Map<String, Pair<String, String>> =
+        if (puuids.isEmpty()) emptyMap() else withContext(Dispatchers.IO) {
+            val corpo = Json.encodeToString(JsonArray.serializer(), JsonArray(puuids.map { JsonPrimitive(it) }))
+            val pedido = Request.Builder().url("${base.pd.trimEnd('/')}/name-service/v2/players")
+                .cabecalhos(s)
+                .put(corpo.toRequestBody("application/json".toMediaType())).build()
+            http.newCall(pedido).execute().use { resp ->
+                if (!resp.isSuccessful) throw RiotHttp(resp.code, "name-service")
+                Json.parseToJsonElement(resp.body!!.string()).jsonArray.mapNotNull { e ->
+                    val o = e as? JsonObject ?: return@mapNotNull null
+                    val id = o["Subject"]?.jsonPrimitive?.contentOrNull?.lowercase() ?: return@mapNotNull null
+                    id to ((o["GameName"]?.jsonPrimitive?.contentOrNull ?: "") to (o["TagLine"]?.jsonPrimitive?.contentOrNull ?: ""))
+                }.toMap()
+            }
+        }
 
     private fun Request.Builder.cabecalhos(s: SessaoRiot): Request.Builder =
         header("Authorization", "Bearer ${s.token}")

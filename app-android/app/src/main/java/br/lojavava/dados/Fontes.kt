@@ -30,6 +30,9 @@ interface FonteRiot : FonteLoja {
     /** GET em `pd.na.a.pvp.net/$caminho` com os cabeçalhos da sessão. */
     suspend fun get(s: SessaoRiot, caminho: String): JsonObject
 
+    /** name-service: puuid (minúsculo) → (gameName, tagLine). Vazio se a fonte não souber. */
+    suspend fun nomes(s: SessaoRiot, puuids: List<String>): Map<String, Pair<String, String>> = emptyMap()
+
     override suspend fun buscarLoja(ssid: String): Pair<JsonObject, String> {
         val s = abrirSessao(ssid)
         return loja(s) to s.ssid
