@@ -45,6 +45,15 @@ sealed interface EstadoMaestria {
     data object Erro : EstadoMaestria
 }
 
+/** Partidas do ato lidas direto da Riot (só as que o servidor/Perfil não tinham); [total] 0 = nada a baixar. */
+data class EstadoAto(
+    val partidas: List<PartidaStat> = emptyList(),
+    val carregando: Boolean = false,
+    val feito: Int = 0,
+    val total: Int = 0,
+    val aviso: String? = null,
+)
+
 data class EstadoPerfil(
     val elo: EstadoElo = EstadoElo.Carregando,
     val partidas: EstadoPartidas = EstadoPartidas.Carregando,
@@ -80,6 +89,14 @@ class PerfilViewModel(
     val maestria: StateFlow<EstadoMaestria> = _maestria.asStateFlow()
     private var trabalhoMaestria: Job? = null
 
+    /** Histórico completo de um ato (Temporada): fica em memória até o recarregar/parar. */
+    private val _ato = MutableStateFlow(EstadoAto())
+    val ato: StateFlow<EstadoAto> = _ato.asStateFlow()
+    private val buscadas = LinkedHashMap<String, PartidaStat>()
+    private val atosCompletos = mutableSetOf<String>()
+    private var trabalhoAto: Job? = null
+    private var atoEmCarga: String? = null
+
     private val trava = Mutex()
     private var sessao: SessaoRiot? = null
     private var reabriu = false
@@ -98,6 +115,7 @@ class PerfilViewModel(
     fun recarregar() {
         trabalhos.forEach { it.cancel() }
         esquecerMaestria()
+        esquecerAto()
         reabriu = false
         falhaLogin = null
         eloLido = null
@@ -114,6 +132,7 @@ class PerfilViewModel(
     fun parar() {
         trabalhos.forEach { it.cancel() }
         esquecerMaestria()
+        esquecerAto()
         trabalhos = emptyList()
         sessaoCarregada = null
         sessao = null
@@ -142,6 +161,100 @@ class PerfilViewModel(
     fun recarregarMaestria() {
         esquecerMaestria()
         carregarMaestria()
+    }
+
+    private fun esquecerAto() {
+        trabalhoAto?.cancel()
+        trabalhoAto = null
+        atoEmCarga = null
+        buscadas.clear()
+        atosCompletos.clear()
+        _ato.value = EstadoAto()
+    }
+
+    /**
+     * Baixa da Riot as partidas do ato [uuid] (null = o ato atual) que não estão em [conhecidos]
+     * (ids minúsculos do servidor/Perfil): pagina o histórico até passar do começo do ato e lê os
+     * detalhes um a um, com o RR das competitivas. Ato já completo ou em andamento não refaz.
+     * Falhas mantêm o que já veio e deixam um [EstadoAto.aviso]; 429 para na hora.
+     */
+    fun carregarAto(uuid: String?, conhecidos: Set<String>) {
+        if (uuid != null && (uuid == atoEmCarga || uuid in atosCompletos)) return
+        if (uuid == null && trabalhoAto?.isActive == true) return
+        trabalhoAto?.cancel()
+        trabalhoAto = viewModelScope.launch {
+            val alvo = uuid ?: semFalha(null) { catalogo.temporadaAtual() }?.lowercase() ?: return@launch
+            if (alvo in atosCompletos) return@launch
+            atoEmCarga = alvo
+            _ato.update { it.copy(carregando = true, feito = 0, total = 0, aviso = null) }
+            var aviso: String? = null
+            try {
+                val limites = semFalha(null) { catalogo.atos()[alvo] }
+                aviso = baixarAto(limites?.inicio, limites?.fim, conhecidos)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: RiotHttp) {
+                aviso = if (e.codigo == 429) "A Riot limitou, tente mais tarde." else "Não deu para carregar todas as partidas do ato."
+            } catch (_: CookieExpirado) {
+                aviso = "O login expirou; entre de novo para ver todas as partidas."
+            } catch (_: Exception) {
+                aviso = "Não deu para carregar todas as partidas do ato."
+            } finally {
+                if (atoEmCarga == alvo) atoEmCarga = null
+            }
+            if (aviso == null) atosCompletos += alvo
+            _ato.update { it.copy(carregando = false, aviso = aviso) }
+        }
+    }
+
+    /** Devolve o aviso (falhas isoladas) ou null; erros de página/429 sobem como exceção. */
+    private suspend fun baixarAto(inicioAto: Long?, fimAto: Long?, conhecidos: Set<String>): String? {
+        var dono = ""
+        val entradas = mutableListOf<EntradaHistorico>()
+        var i = 0
+        while (i < LIMITE_PARTIDAS_ATO) {
+            val pagina = parseHistoricoComInicio(comSessao {
+                dono = it.puuid
+                riot.get(it, "match-history/v1/history/${it.puuid}?startIndex=$i&endIndex=${i + PAGINA_RIOT}")
+            })
+            entradas += pagina.filter { noAto(it.inicio, inicioAto, fimAto) }
+            if (paginaTerminou(pagina.map { it.inicio }, inicioAto)) break
+            i += PAGINA_RIOT
+        }
+        val faltam = entradas.map { it.id }.distinct().filter { it !in conhecidos && it !in buscadas }
+        _ato.update { it.copy(feito = 0, total = faltam.size) }
+        if (faltam.isEmpty()) return null
+
+        val rr = HashMap<String, Int>()
+        var r = 0
+        while (r < LIMITE_PARTIDAS_ATO) {
+            val json = comSessao {
+                riot.get(it, "mmr/v1/players/${it.puuid}/competitiveupdates?startIndex=$r&endIndex=${r + PAGINA_RIOT}&queue=competitive")
+            }
+            rr += parseRr(json)
+            if (paginaTerminou(parseRrComInicio(json).map { it.second }, inicioAto)) break
+            r += PAGINA_RIOT
+        }
+        val mapas = semFalha(emptyMap()) { catalogo.mapas() }
+        val agentes = semFalha(emptyMap()) { catalogo.agentes() }
+        var falhas = 0
+        for ((n, id) in faltam.withIndex()) {
+            try {
+                val p = parsePartida(comSessao { riot.get(it, "match-details/v1/matches/$id") }, dono, mapas, agentes)
+                buscadas[id] = doApp(comRr(p.copy(id = id), id, rr))
+            } catch (e: RiotHttp) {
+                if (e.codigo == 429) throw e
+                falhas++
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: CookieExpirado) {
+                throw e
+            } catch (_: Exception) {
+                falhas++
+            }
+            _ato.update { it.copy(partidas = buscadas.values.toList(), feito = n + 1) }
+        }
+        return if (falhas > 0) "$falhas partida(s) não carregaram." else null
     }
 
     private fun esquecerMaestria() {

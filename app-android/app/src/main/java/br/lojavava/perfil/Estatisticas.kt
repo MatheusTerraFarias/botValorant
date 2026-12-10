@@ -81,7 +81,7 @@ private fun doServidor(p: PartidaMembro) = PartidaStat(
     extra = p.extra,
 )
 
-private fun doApp(p: Partida) = PartidaStat(
+internal fun doApp(p: Partida) = PartidaStat(
     id = p.id.lowercase(),
     inicio = p.inicio,
     fila = p.fila,
@@ -109,7 +109,7 @@ fun juntarPartidas(
     servidor: List<PartidaMembro>,
     app: List<Partida>,
     agora: Long,
-    dias: Int = DIAS_ESTATISTICAS,
+    dias: Int? = DIAS_ESTATISTICAS,
 ): List<PartidaStat> {
     val doApp = app.filter { it.id.isNotBlank() }.associate { it.id.lowercase() to doApp(it) }
     val porId = LinkedHashMap<String, PartidaStat>()
@@ -126,8 +126,8 @@ fun juntarPartidas(
         }
     }
     for ((id, a) in doApp) porId.putIfAbsent(id, a)
-    val corte = agora - dias * 24L * 60 * 60 * 1000
-    return porId.values.filter { it.inicio != null && it.inicio >= corte }.sortedByDescending { it.inicio }
+    val corte = dias?.let { agora - it * 24L * 60 * 60 * 1000 } // null = sem corte (tela da Temporada)
+    return porId.values.filter { it.inicio != null && (corte == null || it.inicio >= corte) }.sortedByDescending { it.inicio }
 }
 
 internal fun pctVitorias(ps: List<PartidaStat>): Int? {

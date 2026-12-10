@@ -606,7 +606,8 @@ fun App(fluxo: Fluxo) {
                                     val estadoEstatisticas by estatisticas.estado.collectAsState()
                                     val partidasApp = (estadoPerfil.partidas as? EstadoPartidas.Prontas)
                                         ?.detalhes?.values?.filterNotNull().orEmpty()
-                                    TemporadaTela(estadoEstatisticas, partidasApp, fluxo.catalogo, aoVoltar)
+                                    val estadoAto by perfil.ato.collectAsState()
+                                    TemporadaTela(estadoEstatisticas, partidasApp, fluxo.catalogo, estadoAto, perfil::carregarAto, aoVoltar)
                                 },
                                 gasto = gastoVp?.let { textoGasto(it, fluxo.taxaVp) },
                                 maestria = { aoVoltar -> Maestria(fluxo, perfil, null, aoVoltar) },

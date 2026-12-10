@@ -22,6 +22,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -41,7 +42,8 @@ import br.lojavava.galera.textoKd
 import br.lojavava.galera.textoPct
 import br.lojavava.loja.Ato
 import br.lojavava.perfil.AgenteInfo
-import br.lojavava.perfil.DIAS_TEMPORADA
+import br.lojavava.perfil.EstadoAto
+import br.lojavava.perfil.mesclarPartidas
 import br.lojavava.perfil.EstadoEstatisticas
 import br.lojavava.perfil.Partida
 import br.lojavava.perfil.StatAgenteCompleto
@@ -69,14 +71,16 @@ internal fun <T> ChipsLinha(opcoes: List<Pair<T, String>>, selecionado: T, aoEsc
 
 /**
  * Perfil > Temporada: escolha um ato (o mais novo vem marcado) e veja partidas, vitórias, K/D, HS,
- * ADR, RR do ato e os 3 agentes mais jogados nele. Usa as partidas dos últimos [DIAS_TEMPORADA] dias
- * (servidor + as do app).
+ * ADR, RR do ato e os 3 agentes mais jogados nele. Junta servidor + as do app + as que [ato] baixou
+ * direto da Riot ([carregarAto] pede o ato escolhido; sem corte de dias, vale o começo do ato).
  */
 @Composable
 fun TemporadaTela(
     estado: EstadoEstatisticas,
     partidasApp: List<Partida>,
     fontePerfil: FonteCatalogoPerfil,
+    ato: EstadoAto,
+    carregarAto: (uuid: String?, conhecidos: Set<String>) -> Unit,
     aoVoltar: () -> Unit,
 ) {
     BackHandler(onBack = aoVoltar)
@@ -86,12 +90,17 @@ fun TemporadaTela(
         value = atos to agentes
     }
     val servidor = (estado as? EstadoEstatisticas.Pronto)?.servidor.orEmpty()
-    val partidas = remember(servidor, partidasApp) {
-        juntarPartidas(servidor, partidasApp, System.currentTimeMillis(), dias = DIAS_TEMPORADA)
+    val conhecidas = remember(servidor, partidasApp) {
+        juntarPartidas(servidor, partidasApp, System.currentTimeMillis(), dias = null)
     }
+    val partidas = remember(conhecidas, ato.partidas) { mesclarPartidas(conhecidas, ato.partidas) }
     val atos = remember(partidas) { porAto(partidas) }
     var escolhido by rememberSaveable { mutableStateOf<String?>(null) }
     val atual = atos.firstOrNull { it.temporada == escolhido } ?: atos.firstOrNull()
+    val pronto = estado is EstadoEstatisticas.Pronto
+    LaunchedEffect(pronto, atual?.temporada) {
+        if (pronto) carregarAto(atual?.temporada, conhecidas.map { it.id }.toSet())
+    }
     val agentes = remember(partidas, atual) {
         porAgenteCompleto(partidas.filter { it.temporada == atual?.temporada }).take(3)
     }
@@ -103,12 +112,21 @@ fun TemporadaTela(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item(key = "topo") {
-            TopoSubtela("Temporada", "Últimos $DIAS_TEMPORADA dias, por ato", aoVoltar) {
+            TopoSubtela("Temporada", "Todas as partidas, por ato", aoVoltar) {
                 if (estado is EstadoEstatisticas.Carregando) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
             }
         }
+        if (ato.carregando || ato.aviso != null) {
+            item(key = "progresso") {
+                Text(
+                    ato.aviso ?: if (ato.total > 0) "Carregando partidas do ato… ${ato.feito}/${ato.total}" else "Carregando partidas do ato…",
+                    color = TextoFraco,
+                    fontSize = 12.sp,
+                )
+            }
+        }
         if (atual == null) {
-            item(key = "vazio") { VazioEstat("Sem partidas neste ato") }
+            if (!ato.carregando) item(key = "vazio") { VazioEstat("Sem partidas neste ato") }
             return@LazyColumn
         }
         item(key = "atos") {
