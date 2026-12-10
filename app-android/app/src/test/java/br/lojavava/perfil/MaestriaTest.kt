@@ -37,7 +37,7 @@ class MaestriaTest {
         val yoru = c.getValue("c-yoru")
         assertEquals("ag-yoru", yoru.agente)
         assertEquals(listOf(100, 200, 300, 400), yoru.niveis.map { it.xp })
-        assertEquals(NivelMaestria(400, 8000, "EquippableSkinLevel", "k1", 1), yoru.niveis[3])
+        assertEquals(NivelMaestria(400, 8000, "EquippableSkinLevel", "k1", 1, 4), yoru.niveis[3])
         assertEquals(2000, c.getValue("c-jett").niveis[0].quantidade)
     }
 

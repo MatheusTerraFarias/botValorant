@@ -86,13 +86,13 @@ fun MaestriaTela(
             }
             item(key = "barra") { BarraMaestria(m) }
             if (m.faltando.isEmpty()) {
-                item(key = "completa") { VazioEstat("Maestria completa: tudo liberado") }
+                item(key = "completa") { VazioEstat("Você já tem todos os prêmios desse agente") }
             } else {
                 item(key = "titulo-falta") {
                     TituloEstat(if (m.kcFalta > 0) "Falta liberar · ${milhar(m.kcFalta)} KC" else "Falta liberar")
                 }
                 items(m.faltando.indices.toList(), key = { "falta-$it" }) { i ->
-                    LinhaPremio(m.faltando[i], m.nivel + i + 1, itens, liberado = false)
+                    LinhaPremio(m.faltando[i], m.faltando[i].numero, itens, liberado = false)
                 }
             }
             if (m.liberados.isNotEmpty()) {
@@ -103,7 +103,7 @@ fun MaestriaTela(
                     }
                     if (ver) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            m.liberados.forEachIndexed { i, n -> LinhaPremio(n, i + 1, itens, liberado = true) }
+                            m.liberados.forEach { n -> LinhaPremio(n, n.numero, itens, liberado = true) }
                         }
                     }
                 }

@@ -20,4 +20,14 @@ class BloomlineTest {
         assertEquals(listOf("b", "a"), r.map { it.agente })
         assertEquals(16, r[0].maestria)
     }
+
+    @Test fun premioQueVoceTemContaComoLiberado() {
+        val n1 = NivelMaestria(100, 1000, "Spray", "s1", 1, 1)
+        val n2 = NivelMaestria(100, 1000, "PlayerCard", "c2", 1, 2)
+        val n3 = NivelMaestria(100, null, "Currency", "k", 5, 3)
+        val m = Maestria("a", 0, 3, 100, emptyList(), listOf(n1, n2, n3))
+        val r = comPosse(listOf(m), setOf("c2"))[0]
+        assertEquals(listOf(n2), r.liberados)
+        assertEquals(listOf(n1, n3), r.faltando)
+    }
 }

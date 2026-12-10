@@ -147,7 +147,8 @@ class PerfilViewModel(
                 val contratos = catalogo.contratosAgente()
                 val progresso = parseProgressoContratos(comSessao { riot.get(it, "contracts/v1/contracts/${it.puuid}") })
                 val bloomline = semFalha(emptyMap()) { parseBloomline(comSessao { riot.get(it, "bloomline/v0/players/${it.puuid}") }) }
-                EstadoMaestria.Pronta(comBloomline(montarMaestria(contratos, progresso), bloomline))
+                val posse = TIPOS_POSSE.flatMap { t -> semFalha(emptySet()) { parsePosse(comSessao { riot.get(it, "store/v1/entitlements/${it.puuid}/$t") }) } }.toSet()
+                EstadoMaestria.Pronta(comBloomline(comPosse(montarMaestria(contratos, progresso), posse), bloomline))
             } catch (e: CancellationException) {
                 throw e
             } catch (_: CookieExpirado) {
@@ -214,10 +215,15 @@ class PerfilViewModel(
         val entradas = mutableListOf<EntradaHistorico>()
         var i = 0
         while (i < LIMITE_PARTIDAS_ATO) {
-            val pagina = parseHistoricoComInicio(comSessao {
-                dono = it.puuid
-                riot.get(it, "match-history/v1/history/${it.puuid}?startIndex=$i&endIndex=${i + PAGINA_RIOT}")
-            })
+            // A Riot responde 400 ao pedir além do histórico que guarda: fim da busca, fica o que veio.
+            val pagina = try {
+                parseHistoricoComInicio(comSessao {
+                    dono = it.puuid
+                    riot.get(it, "match-history/v1/history/${it.puuid}?startIndex=$i&endIndex=${i + PAGINA_RIOT}")
+                })
+            } catch (e: RiotHttp) {
+                if (e.codigo == 400 && i > 0) break else throw e
+            }
             entradas += pagina.filter { noAto(it.inicio, inicioAto, fimAto) }
             if (paginaTerminou(pagina.map { it.inicio }, inicioAto)) break
             i += PAGINA_RIOT
@@ -229,8 +235,12 @@ class PerfilViewModel(
         val rr = HashMap<String, Int>()
         var r = 0
         while (r < LIMITE_PARTIDAS_ATO) {
-            val json = comSessao {
-                riot.get(it, "mmr/v1/players/${it.puuid}/competitiveupdates?startIndex=$r&endIndex=${r + PAGINA_RIOT}&queue=competitive")
+            val json = try {
+                comSessao {
+                    riot.get(it, "mmr/v1/players/${it.puuid}/competitiveupdates?startIndex=$r&endIndex=${r + PAGINA_RIOT}&queue=competitive")
+                }
+            } catch (e: RiotHttp) {
+                if (e.codigo == 400 && r > 0) break else throw e
             }
             rr += parseRr(json)
             if (paginaTerminou(parseRrComInicio(json).map { it.second }, inicioAto)) break

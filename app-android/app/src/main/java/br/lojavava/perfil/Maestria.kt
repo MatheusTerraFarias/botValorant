@@ -12,7 +12,7 @@ const val MOEDA_RADIANITA = "e59aa87c-4cbf-517a-5983-6e81511be9b7"
  * Um nível do contrato de agente: XP para chegar nele, custo em Créditos do Reino
  * ([custoKc] null = não se compra) e o prêmio ([tipo]/[uuid] da valorant-api, [quantidade] para moedas).
  */
-data class NivelMaestria(val xp: Int, val custoKc: Int?, val tipo: String, val uuid: String, val quantidade: Int)
+data class NivelMaestria(val xp: Int, val custoKc: Int?, val tipo: String, val uuid: String, val quantidade: Int, val numero: Int = 0)
 
 /** Contrato de agente da valorant-api; [agente] = uuid do agente em minúsculas; níveis de todos os capítulos em ordem. */
 data class ContratoAgente(val agente: String, val niveis: List<NivelMaestria>)
@@ -42,7 +42,7 @@ fun parseContratosAgente(contratos: List<JsonObject>): Map<String, ContratoAgent
     if (conteudo.texto("relationType") != "Agent") return@mapNotNull null
     val id = c.texto("uuid")?.lowercase() ?: return@mapNotNull null
     val agente = conteudo.texto("relationUuid")?.lowercase() ?: return@mapNotNull null
-    val niveis = conteudo.lista("chapters").flatMap { it.lista("levels") }.mapNotNull { n ->
+    val niveis = conteudo.lista("chapters").flatMap { it.lista("levels") }.mapIndexedNotNull { i, n ->
         val premio = n["reward"] as? JsonObject ?: return@mapNotNull null
         NivelMaestria(
             xp = n.inteiro("xp") ?: 0,
@@ -50,6 +50,7 @@ fun parseContratosAgente(contratos: List<JsonObject>): Map<String, ContratoAgent
             tipo = premio.texto("type") ?: "",
             uuid = premio.texto("uuid")?.lowercase() ?: "",
             quantidade = premio.inteiro("amount") ?: 1,
+            numero = i + 1,
         )
     }
     id to ContratoAgente(agente, niveis)
@@ -101,6 +102,23 @@ fun parseBloomline(json: JsonObject): Map<String, NivelBloomline> =
 fun comBloomline(lista: List<Maestria>, niveis: Map<String, NivelBloomline>): List<Maestria> =
     lista.map { m -> niveis[m.agente]?.let { m.copy(maestria = it.total, maestriaAto = it.ato) } ?: m }
         .sortedWith(compareByDescending<Maestria> { it.maestria ?: 0 }.thenByDescending { it.nivel }.thenBy { it.agente })
+
+/** Tipos de entitlement da Riot dos prêmios de agente (spray, card, título, chaveiro, skin). */
+val TIPOS_POSSE = listOf(
+    "d5f120f8-ff8c-4aac-92ea-f2b5acbe9475", "3f296c07-64c3-494c-923b-fe692a4fa1bd",
+    "de7caa6b-adf7-4588-bbd1-143831e786c6", "dd3bf334-87f3-40bd-b043-682a57a8dc3a",
+    "e7c63390-eda7-46e0-bb7a-a6abdacd2433",
+)
+
+/** `store/v1/entitlements/{puuid}/{tipo}` → ItemIDs (minúsculos). */
+fun parsePosse(json: JsonObject): Set<String> =
+    (json["Entitlements"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.texto("ItemID")?.lowercase() }.toSet()
+
+/** Prêmio que você já tem (comprado fora da ordem do contrato) conta como liberado. Moedas seguem o nível. */
+fun comPosse(lista: List<Maestria>, posse: Set<String>): List<Maestria> = if (posse.isEmpty()) lista else lista.map { m ->
+    val (tem, falta) = m.faltando.partition { it.uuid in posse }
+    m.copy(liberados = (m.liberados + tem).sortedBy { it.numero }, faltando = falta)
+}
 
 /** Nome pt-BR do tipo de prêmio. */
 fun tipoRecompensa(tipo: String, uuid: String): String = when (tipo) {
