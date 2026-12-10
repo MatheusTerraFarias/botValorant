@@ -242,7 +242,45 @@ def test_coletar_grava_elo_e_so_partidas_novas():
     cab = responses.calls[0].request.headers
     assert cab["Authorization"] == "Bearer TOKEN" and cab["X-Riot-Entitlements-JWT"] == "ENT"
     hist = next(c.request.url for c in responses.calls if "match-history" in c.request.url)
-    assert "endIndex=10" in hist
+    assert "endIndex=20" in hist
+
+
+@responses.activate
+def test_coletar_pagina_ate_achar_partida_ja_gravada():
+    responses.add(responses.GET, f"{PD}/personalization/v3/players/{PUUID}/playerloadout", json={})
+    responses.add(responses.GET, f"{PD}/mmr/v1/players/{PUUID}", json=MMR)
+    responses.add(responses.GET, f"{PD}/mmr/v1/players/{PUUID}/competitiveupdates", json={"Matches": []})
+    ids = [f"m{n}" for n in range(45)]
+
+    def historico(request):
+        ini = int(request.url.split("startIndex=")[1].split("&")[0])
+        return 200, {}, json.dumps({"History": [{"MatchID": i} for i in ids[ini:ini + 20]]})
+
+    responses.add_callback(responses.GET, f"{PD}/match-history/v1/history/{PUUID}", callback=historico)
+    for i in ids:
+        responses.add(responses.GET, f"{PD}/match-details/v1/matches/{i}", json=_detalhe(i))
+    repo = FakeRepoStats(existentes={"m25"})  # na 2a pagina: nao pede a 3a
+    stats.coletar(_sessao(), "c1", repo, "2026-12-03")
+    assert len(repo.partidas) == 39  # m0..m39 menos a gravada (m25)
+    assert not any("startIndex=40" in c.request.url for c in responses.calls)
+
+
+@responses.activate
+def test_coletar_respeita_o_teto():
+    responses.add(responses.GET, f"{PD}/personalization/v3/players/{PUUID}/playerloadout", json={})
+    responses.add(responses.GET, f"{PD}/mmr/v1/players/{PUUID}", json=MMR)
+    responses.add(responses.GET, f"{PD}/mmr/v1/players/{PUUID}/competitiveupdates", json={"Matches": []})
+
+    def historico(request):
+        ini = int(request.url.split("startIndex=")[1].split("&")[0])
+        return 200, {}, json.dumps({"History": [{"MatchID": f"m{ini + n}"} for n in range(20)]})
+
+    responses.add_callback(responses.GET, f"{PD}/match-history/v1/history/{PUUID}", callback=historico)
+    # detalhes nao mockados: cada partida falha sozinha e so conta o paginamento
+    repo = FakeRepoStats()
+    stats.coletar(_sessao(), "c1", repo, "2026-12-03")
+    hist = [c.request.url for c in responses.calls if "match-history" in c.request.url]
+    assert len(hist) == 3  # 60 partidas = teto
 
 
 @responses.activate

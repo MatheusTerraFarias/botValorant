@@ -7,7 +7,8 @@ import requests
 log = logging.getLogger(__name__)
 
 TIMEOUT = 15
-ULTIMAS_PARTIDAS = 10
+PAGINA = 20  # tamanho da página do histórico/RR na Riot
+MAX_PARTIDAS = 60  # teto de partidas olhadas por coleta
 
 
 class RepoStats:
@@ -196,12 +197,28 @@ def coletar(sessao, conta_id: str, repo, data: str) -> None:
     tier, rr = parse_mmr(sessao.get(f"/mmr/v1/players/{puuid}"))
     repo.gravar_elo({"conta_id": conta_id, "data": data, "tier": tier, "rr": rr, "nick": nick, "card": _card(sessao)})
 
-    rr_por_partida = parse_rr_por_partida(
-        sessao.get(f"/mmr/v1/players/{puuid}/competitiveupdates?startIndex=0&endIndex=20&queue=competitive")
-    )
-    historico = sessao.get(f"/match-history/v1/history/{puuid}?startIndex=0&endIndex={ULTIMAS_PARTIDAS}")
-    ids = list(dict.fromkeys(h["MatchID"] for h in historico.get("History") or [] if h.get("MatchID")))
-    gravados = repo.ids_gravados(conta_id, ids)
+    ids: list[str] = []
+    gravados: set[str] = set()
+    inicio = 0
+    while inicio < MAX_PARTIDAS:
+        historico = sessao.get(f"/match-history/v1/history/{puuid}?startIndex={inicio}&endIndex={inicio + PAGINA}")
+        pagina = [h["MatchID"] for h in historico.get("History") or [] if h.get("MatchID")]
+        novos = [i for i in dict.fromkeys(pagina) if i not in ids]
+        ids += novos
+        gravados |= repo.ids_gravados(conta_id, novos)
+        # Para ao chegar numa partida já gravada, numa página curta/vazia ou sem nada novo.
+        if not novos or len(pagina) < PAGINA or gravados:
+            break
+        inicio += PAGINA
+
+    rr_por_partida: dict[str, int] = {}
+    for inicio in range(0, max(len(ids), 1), PAGINA):
+        updates = sessao.get(
+            f"/mmr/v1/players/{puuid}/competitiveupdates?startIndex={inicio}&endIndex={inicio + PAGINA}&queue=competitive"
+        )
+        if not updates.get("Matches"):
+            break
+        rr_por_partida.update(parse_rr_por_partida(updates))
     linhas = []
     for match_id in ids:
         if match_id in gravados:
