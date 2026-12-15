@@ -81,6 +81,19 @@ class HistoricoTest {
     }
 
     @Test
+    fun mercadoNoturnoContaUmaVezPorMercado() {
+        val dias = listOf(
+            dia("2026-12-05", emptyList(), mercado = listOf("m")),
+            dia("2026-12-04", emptyList(), mercado = listOf("m")),
+            dia("2026-12-03", emptyList(), mercado = listOf("m")),
+            dia("2026-12-02", emptyList()),
+            dia("2026-12-01", emptyList(), mercado = listOf("m")),
+        )
+        // um mercado de 3 dias + outro mercado separado = 2
+        assertEquals(listOf("m" to 2), maisApareceram(dias))
+    }
+
+    @Test
     fun dataCurtaViraDiaMes() {
         assertEquals("02/12", dataCurta("2026-12-02"))
         assertEquals("algo", dataCurta("algo"))

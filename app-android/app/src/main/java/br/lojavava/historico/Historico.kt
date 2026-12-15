@@ -57,9 +57,16 @@ fun parseHistorico(json: JsonObject): List<DiaHistorico> =
         )
     }
 
-/** Skins que mais apareceram (diária + mercado), mais vezes primeiro; empate pelo id. */
+/**
+ * Skins que mais apareceram (diária + mercado), mais vezes primeiro; empate pelo id.
+ * O mercado noturno dura vários dias com as mesmas skins: cada uma conta só 1 vez,
+ * no primeiro dia em que apareceu naquele mercado ([dias] vem do mais novo para o mais velho).
+ */
 fun maisApareceram(dias: List<DiaHistorico>, n: Int = 5): List<Pair<String, Int>> =
-    dias.flatMap { d -> d.diaria.map { it.id } + d.mercado.orEmpty().map { it.id } }
+    dias.withIndex().flatMap { (i, d) ->
+        val ontem = dias.getOrNull(i + 1)?.mercado.orEmpty().map { it.id }.toSet()
+        d.diaria.map { it.id } + d.mercado.orEmpty().map { it.id }.filter { it !in ontem }
+    }
         .groupingBy { it }
         .eachCount()
         .toList()
