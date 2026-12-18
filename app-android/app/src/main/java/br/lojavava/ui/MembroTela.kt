@@ -26,6 +26,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import br.lojavava.perfil.formaRecente
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
@@ -44,9 +49,10 @@ import br.lojavava.perfil.PartidaStat
 import coil.compose.AsyncImage
 
 /**
- * Perfil de um membro da galera: card, nome e elo; K/D, HS%, vitórias, agente e mapa
- * mais jogados (últimos 30 dias); a loja de hoje dele (tocar abre a skin) e, se
- * [podeComparar], o botão "Comparar comigo".
+ * Perfil de um membro da galera: card, nome, elo e a posição na galera; RR da semana, K/D, HS% e vitórias
+ * em caixinhas (últimos 30 dias) e três abas: Resumo (últimas 15 partidas, agente e mapa mais jogados, a
+ * última partida e, se [podeComparar], o botão "Comparar comigo"), Partidas (recentes; tocar abre o placar)
+ * e Loja de hoje (tocar abre a skin).
  */
 @Composable
 internal fun MembroTela(
@@ -59,7 +65,10 @@ internal fun MembroTela(
     partidas: List<PartidaStat>? = null,
     carregouPartidas: Boolean = true,
     aoAbrirPartida: (String) -> Unit = {},
+    /** Lugar dele na lista por elo (1 = primeiro); 0 = não mostrar. */
+    posicao: Int = 0,
 ) {
+    var aba by rememberSaveable { mutableIntStateOf(0) }
     LazyColumn(
         Modifier.fillMaxSize().background(Fundo),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
@@ -82,91 +91,111 @@ internal fun MembroTela(
                     )
                     LinhaElo(m, cat, tamanhoIcone = 24.dp, fonte = 14)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(textoRrSemana(m.rrSemana), color = corRrSemana(m.rrSemana), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        if (posicao > 0) Text("${posicao}º na galera", color = Destaque, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         if (m.loginExpirou) SeloLoginExpirou()
                     }
                 }
             }
         }
         item(key = "stats") {
-            Surface(color = Cartao, shape = RoundedCornerShape(8.dp)) {
-                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(Modifier.fillMaxWidth()) {
-                        Numero("K/D", textoKd(m.kd), Modifier.weight(1f))
-                        Numero("HS%", textoPct(m.hs), Modifier.weight(1f))
-                        Numero("Vitórias", textoPct(m.vitorias), Modifier.weight(1f))
+            Surface(color = Cartao, shape = RoundedCornerShape(14.dp)) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp)) {
+                    CelulasLinha(
+                        listOf(
+                            Celula(
+                                if (m.rrSemana > 0) "+${m.rrSemana}" else if (m.rrSemana < 0) "−${-m.rrSemana}" else "0",
+                                "RR semana",
+                                corRrSemana(m.rrSemana),
+                            ),
+                            Celula(textoKd(m.kd), "K/D"),
+                            Celula(textoPct(m.hs), "HS"),
+                            Celula(textoPct(m.vitorias), "Vitórias"),
+                        ),
+                    )
+                    Text(
+                        "Últimos 30 dias · ${m.partidasSemana} partidas na semana",
+                        color = TextoFraco,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(start = 8.dp, top = 6.dp, bottom = 4.dp),
+                    )
+                }
+            }
+        }
+        item(key = "abas") { BarraAbas(listOf("Resumo", "Partidas", "Loja de hoje"), aba) { aba = it } }
+        when (aba) {
+            0 -> {
+                if (!partidas.isNullOrEmpty()) {
+                    item(key = "titulo-forma") { TituloEstat("Últimas ${minOf(partidas.size, 15)} partidas") }
+                    item(key = "forma") { FormaRecente(formaRecente(partidas)) }
+                }
+                item(key = "titulo-favoritos") { TituloEstat("Mais jogados") }
+                item(key = "favoritos") {
+                    Surface(color = Cartao, shape = RoundedCornerShape(14.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            val agente = m.agenteTop?.let { cat.agentes[it] }
+                            Favorito("Agente mais jogado", agente?.nome ?: "—", agente?.icone)
+                            val mapa = m.mapaTop?.let { cat.mapas[it] }
+                            Favorito("Mapa mais jogado", mapa?.nome ?: "—", mapa?.splash)
+                        }
                     }
-                    Text("Últimos 30 dias · ${m.partidasSemana} partidas na semana", color = TextoFraco, fontSize = 12.sp)
+                }
+                partidas?.firstOrNull()?.let { p ->
+                    item(key = "titulo-ultima") { TituloEstat("Última partida") }
+                    item(key = "ultima") {
+                        val mapa = p.mapa?.let { cat.mapas[it] }
+                        LinhaPartidaStat(
+                            p,
+                            nomeMapa(p.mapa.orEmpty(), mapa),
+                            mapa?.faixa,
+                            p.agente?.let { nomeAgente(cat.agentes[it]) } ?: "—",
+                        ) { aoAbrirPartida(p.id) }
+                    }
+                }
+                if (podeComparar) {
+                    item(key = "comparar") {
+                        Button(onClick = aoComparar, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                            Text("Comparar comigo")
+                        }
+                    }
                 }
             }
-        }
-        item(key = "favoritos") {
-            Surface(color = Cartao, shape = RoundedCornerShape(8.dp)) {
-                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    val agente = m.agenteTop?.let { cat.agentes[it] }
-                    Favorito("Agente mais jogado", agente?.nome ?: "—", agente?.icone)
-                    val mapa = m.mapaTop?.let { cat.mapas[it] }
-                    Favorito("Mapa mais jogado", mapa?.nome ?: "—", mapa?.splash)
+            1 -> {
+                if (partidas.isNullOrEmpty()) {
+                    item(key = "partidas-vazio") {
+                        Text(
+                            when {
+                                !carregouPartidas -> "Carregando partidas…"
+                                partidas == null -> "Não deu para carregar as partidas"
+                                else -> "Sem partidas nos últimos 30 dias"
+                            },
+                            color = TextoFraco,
+                            fontSize = 13.sp,
+                        )
+                    }
+                } else {
+                    items(partidas.take(20), key = { "partida-${it.id}" }) { p ->
+                        val mapa = p.mapa?.let { cat.mapas[it] }
+                        LinhaPartidaStat(
+                            p,
+                            nomeMapa(p.mapa.orEmpty(), mapa),
+                            mapa?.faixa,
+                            p.agente?.let { nomeAgente(cat.agentes[it]) } ?: "—",
+                        ) { aoAbrirPartida(p.id) }
+                    }
                 }
             }
-        }
-        item(key = "titulo-loja") {
-            Text(
-                "Loja de hoje",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = Texto,
-                modifier = Modifier.padding(top = 8.dp),
-            )
-        }
-        if (m.lojaHoje.isEmpty()) {
-            item(key = "loja-vazia") {
-                Text("A loja de hoje ainda não chegou", color = TextoFraco, fontSize = 13.sp)
-            }
-        } else {
-            items(m.lojaHoje.chunked(2), key = { "loja-${it.first()}" }) { par ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    par.forEach { id -> SkinDaLoja(cat.skins[id], Modifier.weight(1f)) { aoAbrirSkin(id) } }
-                    if (par.size == 1) Spacer(Modifier.weight(1f))
-                }
-            }
-        }
-        item(key = "titulo-partidas") {
-            Text(
-                "Partidas recentes",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = Texto,
-                modifier = Modifier.padding(top = 8.dp),
-            )
-        }
-        if (partidas.isNullOrEmpty()) {
-            item(key = "partidas-vazio") {
-                Text(
-                    when {
-                        !carregouPartidas -> "Carregando partidas…"
-                        partidas == null -> "Não deu para carregar as partidas"
-                        else -> "Sem partidas nos últimos 30 dias"
-                    },
-                    color = TextoFraco,
-                    fontSize = 13.sp,
-                )
-            }
-        } else {
-            items(partidas.take(20), key = { "partida-${it.id}" }) { p ->
-                val mapa = p.mapa?.let { cat.mapas[it] }
-                LinhaPartidaStat(
-                    p,
-                    nomeMapa(p.mapa.orEmpty(), mapa),
-                    mapa?.faixa,
-                    p.agente?.let { nomeAgente(cat.agentes[it]) } ?: "—",
-                ) { aoAbrirPartida(p.id) }
-            }
-        }
-        if (podeComparar) {
-            item(key = "comparar") {
-                Button(onClick = aoComparar, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                    Text("Comparar comigo")
+            else -> {
+                if (m.lojaHoje.isEmpty()) {
+                    item(key = "loja-vazia") {
+                        Text("A loja de hoje ainda não chegou", color = TextoFraco, fontSize = 13.sp)
+                    }
+                } else {
+                    items(m.lojaHoje.chunked(2), key = { "loja-${it.first()}" }) { par ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            par.forEach { id -> SkinDaLoja(cat.skins[id], Modifier.weight(1f)) { aoAbrirSkin(id) } }
+                            if (par.size == 1) Spacer(Modifier.weight(1f))
+                        }
+                    }
                 }
             }
         }

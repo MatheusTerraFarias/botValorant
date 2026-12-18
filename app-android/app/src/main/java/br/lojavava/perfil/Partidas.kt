@@ -79,6 +79,9 @@ data class Partida(
     /** Seus tiros na cabeça e o total (cabeça+corpo+perna), para o HS médio ponderado. */
     val tirosCabeca: Int = 0,
     val tirosTotal: Int = 0,
+    /** Seus tiros no corpo e nas pernas (só a partida lida no app; o servidor não guarda esse corte). */
+    val tirosCorpo: Int = 0,
+    val tirosPerna: Int = 0,
     /** Pontos de rank ganhos/perdidos (só competitivo); null = sem dado. */
     val rr: Int? = null,
     /** `mapId` em minúsculas e uuid do seu agente (minúsculo), para as estatísticas; "" = sem dado. */
@@ -259,6 +262,7 @@ fun parsePartida(
     }
     val porSubject = todos.mapIndexedNotNull { i, o -> o.texto("subject")?.lowercase()?.let { it to jogadores[i] } }.toMap()
     val meusTiros = jogador?.texto("subject")?.lowercase()?.let { tiros[it] }
+    val corpoEPernas = jogador?.let { corpoEPernasDe(json, puuid) }
     return Partida(
         mapa = mapa,
         agente = agente,
@@ -278,6 +282,8 @@ fun parsePartida(
         fila = fila,
         tirosCabeca = meusTiros?.first ?: 0,
         tirosTotal = meusTiros?.second ?: 0,
+        tirosCorpo = corpoEPernas?.first ?: 0,
+        tirosPerna = corpoEPernas?.second ?: 0,
         mapaId = caminhoMapa.lowercase(),
         agenteId = jogador?.texto("characterId")?.lowercase() ?: "",
         detalhesRounds = parseRounds(json, porSubject),
@@ -291,6 +297,22 @@ fun parsePartida(
 private fun JsonObject.lista(chave: String): List<JsonObject> = (this[chave] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
 
 private fun JsonObject.eh(chave: String, puuid: String) = texto(chave)?.equals(puuid, ignoreCase = true) == true
+
+/** Seus tiros (corpo, pernas) somando `roundResults[].playerStats[seu].damage[]`; null sem `roundResults`. */
+private fun corpoEPernasDe(json: JsonObject, puuid: String): Pair<Int, Int>? {
+    val rounds = json.lista("roundResults").ifEmpty { return null }
+    var corpo = 0
+    var perna = 0
+    for (r in rounds) {
+        for (st in r.lista("playerStats").filter { it.eh("subject", puuid) }) {
+            for (d in st.lista("damage")) {
+                corpo += d.inteiro("bodyshots") ?: 0
+                perna += d.inteiro("legshots") ?: 0
+            }
+        }
+    }
+    return corpo to perna
+}
 
 /** Soma de `roundResults[].playerStats[seu].damage[].damage` (igual ao bot); null sem `roundResults`. */
 private fun danoDe(json: JsonObject, puuid: String): Int? {

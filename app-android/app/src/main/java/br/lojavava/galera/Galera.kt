@@ -154,6 +154,31 @@ fun nicksDe(membros: List<Membro>): Map<String, String> =
 
 fun nomeMembro(m: Membro): String = m.nick?.takeIf { it.isNotBlank() } ?: m.nome
 
+/** Como a lista da galera é ordenada. [Elo] é a ordem que o painel já manda. */
+enum class OrdemGalera(val rotulo: String) {
+    Elo("Elo"),
+    RrSemana("RR da semana"),
+    Kd("K/D"),
+    Partidas("Partidas"),
+}
+
+/** [membros] na [ordem]; quem empata fica na ordem do elo (a ordenação é estável). Sem dado vai para o fim. */
+fun ordenarMembros(membros: List<Membro>, ordem: OrdemGalera): List<Membro> = when (ordem) {
+    OrdemGalera.Elo -> membros
+    OrdemGalera.RrSemana -> membros.sortedByDescending { it.rrSemana }
+    OrdemGalera.Kd -> membros.sortedByDescending { it.kd ?: -1.0 }
+    OrdemGalera.Partidas -> membros.sortedByDescending { it.partidasSemana }
+}
+
+/** Quem mais subiu, mais jogou e tem o melhor K/D; null quando ninguém passa de zero. */
+data class DestaquesSemana(val subiu: Membro?, val jogou: Membro?, val kd: Membro?)
+
+fun destaquesDaSemana(membros: List<Membro>): DestaquesSemana = DestaquesSemana(
+    subiu = membros.filter { it.rrSemana > 0 }.maxByOrNull { it.rrSemana },
+    jogou = membros.filter { it.partidasSemana > 0 }.maxByOrNull { it.partidasSemana },
+    kd = membros.filter { (it.kd ?: 0.0) > 0.0 }.maxByOrNull { it.kd!! },
+)
+
 /** A sua entrada na lista (marcada pelo painel); null se não estiver. */
 fun eu(membros: List<Membro>): Membro? = membros.firstOrNull { it.voce }
 

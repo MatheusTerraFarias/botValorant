@@ -23,13 +23,30 @@ data class StatAgenteCompleto(
     val maisMenosPorRound: Double?,
     val melhorMapa: String?,
     val mapas: List<StatMapa>,
+    /** Pontos / rounds das partidas com os dois dados; null sem nenhuma. */
+    val acs: Int? = null,
 )
 
 /** Uma arma: [vitorias] = % dos rounds com ela que o seu time ganhou (null sem rounds). */
 data class StatArma(val arma: String, val abates: Int, val rounds: Int, val vitorias: Int?)
 
 /** Uma função de agente ("Duelista"…). */
-data class StatClasse(val classe: String, val partidas: Int, val vitorias: Int?, val kd: Double, val adr: Int?, val hs: Int?)
+data class StatClasse(
+    val classe: String,
+    val partidas: Int,
+    val vitorias: Int?,
+    val kd: Double,
+    val adr: Int?,
+    val hs: Int?,
+    val abates: Int = 0,
+    val mortes: Int = 0,
+    val assistencias: Int = 0,
+    val vitoriasN: Int = 0,
+    val derrotasN: Int = 0,
+) {
+    /** (abates + assistências) / mortes (sem mortes → abates + assistências). */
+    val kda: Double get() = if (mortes == 0) (abates + assistencias).toDouble() else (abates + assistencias).toDouble() / mortes
+}
 
 /** Um ato ([temporada] = uuid minúsculo). [rr] = soma do RR das partidas com RR; null sem nenhuma. */
 data class StatAto(
@@ -43,7 +60,14 @@ data class StatAto(
 )
 
 /** Partidas com [membro] no seu time; [kd] = o seu K/D nelas. */
-data class StatCompanheiro(val membro: Membro, val partidas: Int, val vitorias: Int?, val kd: Double)
+data class StatCompanheiro(
+    val membro: Membro,
+    val partidas: Int,
+    val vitorias: Int?,
+    val kd: Double,
+    val vitoriasN: Int = 0,
+    val derrotasN: Int = 0,
+)
 
 /** Filtro "outros" de [filtrarPorModo]: filas fora de [FILAS_COM_FILTRO]. */
 const val MODO_OUTROS = "outros"
@@ -67,6 +91,13 @@ private fun adr(ps: List<PartidaStat>): Int? {
     return Math.round(com.sumOf { it.dano!! }.toDouble() / com.sumOf { it.rounds!! }).toInt()
 }
 
+/** ACS = pontos / rounds, só das partidas com os dois dados; null sem nenhuma. */
+fun acs(ps: List<PartidaStat>): Int? {
+    val com = comRounds(ps).filter { it.score != null }
+    if (com.isEmpty()) return null
+    return Math.round(com.sumOf { it.score!! }.toDouble() / com.sumOf { it.rounds!! }).toInt()
+}
+
 /** Por agente, com tudo da tela do agente; mais jogados primeiro. */
 fun porAgenteCompleto(ps: List<PartidaStat>): List<StatAgenteCompleto> =
     ps.filter { it.agente != null }.groupBy { it.agente!! }.map { (agente, lista) ->
@@ -86,6 +117,7 @@ fun porAgenteCompleto(ps: List<PartidaStat>): List<StatAgenteCompleto> =
                 .maxWithOrNull(compareBy<StatMapa> { it.vitorias }.thenBy { it.partidas })?.mapa
                 ?: mapas.firstOrNull()?.mapa,
             mapas = mapas,
+            acs = acs(lista),
         )
     }.sortedWith(compareByDescending<StatAgenteCompleto> { it.partidas }.thenByDescending { it.vitorias ?: -1 })
 
@@ -110,7 +142,11 @@ fun porArma(ps: List<PartidaStat>): List<StatArma> {
  */
 fun porClasse(ps: List<PartidaStat>, agentes: Map<String, AgenteInfo>): List<StatClasse> =
     ps.groupBy { p -> p.agente?.let { agentes[it]?.classe } }.filterKeys { it != null }.map { (classe, lista) ->
-        StatClasse(classe!!, lista.size, pctVitorias(lista), kd(lista), adr(lista), hs(lista))
+        StatClasse(
+            classe!!, lista.size, pctVitorias(lista), kd(lista), adr(lista), hs(lista),
+            abates = lista.sumOf { it.k }, mortes = lista.sumOf { it.d }, assistencias = lista.sumOf { it.a },
+            vitoriasN = lista.count { it.venceu == true }, derrotasN = lista.count { it.venceu == false },
+        )
     }.sortedWith(compareByDescending<StatClasse> { it.partidas }.thenByDescending { it.vitorias ?: -1 })
 
 /** Por ato, do mais recente (pela partida mais nova) ao mais antigo. Ato sem partida não aparece. */
@@ -129,7 +165,10 @@ fun comCompanheiros(ps: List<PartidaStat>, membros: List<Membro>): List<StatComp
     membros.filter { !it.voce && !it.puuid.isNullOrBlank() }.mapNotNull { m ->
         val puuid = m.puuid!!.lowercase()
         val juntos = ps.filter { p -> p.extra?.aliados?.any { it.equals(puuid, ignoreCase = true) } == true }
-        if (juntos.isEmpty()) null else StatCompanheiro(m, juntos.size, pctVitorias(juntos), kd(juntos))
+        if (juntos.isEmpty()) null else StatCompanheiro(
+            m, juntos.size, pctVitorias(juntos), kd(juntos),
+            vitoriasN = juntos.count { it.venceu == true }, derrotasN = juntos.count { it.venceu == false },
+        )
     }.sortedWith(compareByDescending<StatCompanheiro> { it.partidas }.thenByDescending { it.vitorias ?: -1 })
 
 /** A fila está no [modo]? null = todos; [MODO_OUTROS] = fora de [FILAS_COM_FILTRO]; senão a fila exata. */
@@ -140,6 +179,62 @@ fun noModo(fila: String, modo: String?): Boolean = when (modo) {
 }
 
 fun filtrarPorModo(ps: List<PartidaStat>, modo: String?): List<PartidaStat> = ps.filter { noModo(it.fila, modo) }
+
+/** Resumo dos últimos 7 dias. [rr] = soma do RR das partidas com RR; null sem nenhuma. */
+data class ResumoSemana(val rr: Int?, val partidas: Int, val vitorias: Int, val derrotas: Int, val kd: Double?)
+
+private const val DIA_MS = 24L * 60 * 60 * 1000
+
+fun resumoSemana(ps: List<PartidaStat>, agora: Long): ResumoSemana {
+    val semana = ps.filter { (it.inicio ?: 0L) >= agora - 7 * DIA_MS }
+    val rrs = semana.mapNotNull { it.rr }
+    return ResumoSemana(
+        rr = if (rrs.isEmpty()) null else rrs.sum(),
+        partidas = semana.size,
+        vitorias = semana.count { it.venceu == true },
+        derrotas = semana.count { it.venceu == false },
+        kd = if (semana.isEmpty()) null else kd(semana),
+    )
+}
+
+/** Resultado das [n] partidas mais novas (mais nova primeiro); null = sem resultado. */
+fun formaRecente(ps: List<PartidaStat>, n: Int = 15): List<Boolean?> =
+    ps.sortedByDescending { it.inicio ?: 0L }.take(n).map { it.venceu }
+
+/** Um dia do calendário de atividade. [kd] e [minutos] null = sem dado; [vitoriasPct] null sem resultado. */
+data class DiaAtividade(val dia: java.time.LocalDate, val partidas: Int, val kd: Double?, val vitoriasPct: Int?, val minutos: Int?)
+
+/** Partidas agrupadas pelo dia (no fuso [zona]) em que começaram; partida sem horário fica de fora. */
+fun atividadePorDia(ps: List<PartidaStat>, zona: java.time.ZoneId = java.time.ZoneId.systemDefault()): Map<java.time.LocalDate, DiaAtividade> =
+    ps.filter { it.inicio != null }
+        .groupBy { java.time.Instant.ofEpochMilli(it.inicio!!).atZone(zona).toLocalDate() }
+        .mapValues { (dia, lista) ->
+            val duracoes = lista.mapNotNull { it.duracaoMs }
+            DiaAtividade(
+                dia = dia,
+                partidas = lista.size,
+                kd = kd(lista),
+                vitoriasPct = pctVitorias(lista),
+                minutos = if (duracoes.isEmpty()) null else Math.round(duracoes.sum() / 60000.0).toInt(),
+            )
+        }
+
+/** Tiros em cada zona do corpo; [total] 0 = sem dado. */
+data class Precisao(val cabeca: Int, val corpo: Int, val perna: Int) {
+    val total: Int get() = cabeca + corpo + perna
+    fun pct(parte: Int): Double? = if (total == 0) null else 100.0 * parte / total
+}
+
+/** Soma só das partidas com o corte corpo/pernas (as que o app leu; as do servidor só têm cabeça/total). */
+fun precisao(ps: List<PartidaStat>): Precisao {
+    val com = ps.filter { it.tirosTotal > 0 && it.tirosCabeca + it.tirosCorpo + it.tirosPerna == it.tirosTotal }
+    return Precisao(com.sumOf { it.tirosCabeca }, com.sumOf { it.tirosCorpo }, com.sumOf { it.tirosPerna })
+}
+
+/** HS % de cada uma das [max] partidas mais novas com tiros, da mais velha para a mais nova. */
+fun hsPorPartida(ps: List<PartidaStat>, max: Int = 20): List<Int> =
+    ps.filter { it.tirosTotal > 0 }.sortedByDescending { it.inicio ?: 0L }.take(max).reversed()
+        .mapNotNull { hsPercentual(it.tirosCabeca, it.tirosTotal) }
 
 /** "12,5 h"; sem dado → "—". */
 fun textoHoras(h: Double?): String = h?.let { String.format(java.util.Locale.US, "%.1f h", it).replace('.', ',') } ?: "—"

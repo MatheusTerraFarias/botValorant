@@ -58,16 +58,23 @@ import br.lojavava.perfil.Tier
 import br.lojavava.perfil.MODO_OUTROS
 import br.lojavava.perfil.hsMedio
 import br.lojavava.perfil.noModo
+import br.lojavava.perfil.PartidaStat
+import br.lojavava.perfil.atividadePorDia
+import br.lojavava.perfil.filtrarPorModo
+import br.lojavava.perfil.formaRecente
+import br.lojavava.perfil.resumoSemana
+import br.lojavava.perfil.serieRr
+import androidx.compose.runtime.remember
 import br.lojavava.perfil.textoRr
 import coil.compose.AsyncImage
 
 /**
- * Aba "Perfil": saldo completo, elo do ato e as últimas 10 partidas (aparecem uma a uma),
- * cada uma com HS% e, nas competitivas, o RR; no topo delas, o HS médio ponderado pelos tiros.
+ * Aba "Perfil", em abas que rolam para o lado (Resumo, Partidas, Precisão, Agentes, Mapas, Armas, Aliados)
+ * e um filtro de modo que vale para todas. O Resumo traz saldo, elo, a semana, as últimas 15 partidas, o
+ * calendário de atividade e os atalhos (Temporada, Maestria, Histórico da loja); Partidas, as últimas 10
+ * (aparecem uma a uma), cada uma com HS% e, nas competitivas, o RR. As outras abas vêm de [estatisticas].
  * Cada parte carrega e falha sozinha. [carteiraDaLoja] tem prioridade sobre a lida aqui.
  * Tocar numa partida abre o placar ([PartidaTela]); voltar mantém a rolagem.
- * Os cartões "Estatísticas" e "Histórico da loja" abrem [estatisticas] e [historico]
- * (recebem o "voltar") como subtelas; voltar mantém a rolagem.
  */
 @Composable
 fun PerfilTela(
@@ -82,29 +89,33 @@ fun PerfilTela(
     meuNick: String? = null,
     nicksBot: Map<String, String> = emptyMap(),
     historico: (@Composable (aoVoltar: () -> Unit) -> Unit)? = null,
-    estatisticas: (@Composable (aoVoltar: () -> Unit) -> Unit)? = null,
+    /**
+     * Conteúdo das abas de desempenho (Precisão, Agentes, Mapas, Armas, Aliados): recebe a aba, o modo
+     * do filtro e um aviso de "abri uma subtela" (o Perfil esconde o topo e as abas enquanto ela está aberta).
+     */
+    estatisticas: (@Composable (aba: AbaPerfil, modo: String?, aoSubtela: (Boolean) -> Unit) -> Unit)? = null,
     temporada: (@Composable (aoVoltar: () -> Unit) -> Unit)? = null,
     maestria: (@Composable (aoVoltar: () -> Unit) -> Unit)? = null,
     /** "≈ 23.450 VP · ≈ R$ 876,10 (estimativa)"; null (coleção não carregou) esconde o cartão. */
     gasto: String? = null,
+    /** Suas partidas (servidor + app, sem corte de dias), para a semana, a forma e o calendário. */
+    partidasStat: List<PartidaStat> = emptyList(),
 ) {
     var partidaAberta by rememberSaveable { mutableStateOf<String?>(null) }
     var historicoAberto by rememberSaveable { mutableStateOf(false) }
-    var estatisticasAbertas by rememberSaveable { mutableStateOf(false) }
     var temporadaAberta by rememberSaveable { mutableStateOf(false) }
     var maestriaAberta by rememberSaveable { mutableStateOf(false) }
     var modo by rememberSaveable { mutableStateOf<String?>(null) }
-    // Fica aqui (sempre na composição, salvável): a rolagem volta igual do placar.
-    val estadoLista = rememberLazyListState()
+    var abaIdx by rememberSaveable { mutableStateOf(0) }
+    val aba = AbaPerfil.entries[abaIdx.coerceIn(0, AbaPerfil.entries.size - 1)]
+    var subtela by remember { mutableStateOf(false) }
+    // Ficam aqui (sempre na composição, salvas): a rolagem volta igual do placar.
+    val listaResumo = rememberLazyListState()
+    val listaPartidas = rememberLazyListState()
     val aberta = partidaAberta?.let { id -> (estado.partidas as? EstadoPartidas.Prontas)?.detalhes?.get(id) }
     if (aberta != null) {
         BackHandler { partidaAberta = null }
         PartidaTela(aberta, aoVoltar = { partidaAberta = null }, meuNick = meuNick, nicksBot = nicksBot)
-        return
-    }
-    if (estatisticas != null && estatisticasAbertas) {
-        BackHandler { estatisticasAbertas = false }
-        estatisticas { estatisticasAbertas = false }
         return
     }
     if (temporada != null && temporadaAberta) {
@@ -122,17 +133,56 @@ fun PerfilTela(
         historico { historicoAberto = false }
         return
     }
-    LazyColumn(
-        Modifier.fillMaxSize().background(Fundo),
-        state = estadoLista,
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        item(key = "titulo") {
-            TopoJogador(nick = nome, cardUrl = cardUrl, subtitulo = "Perfil", tamanhoCard = 64.dp) {
-                TextButton(onClick = aoAtualizar) { Text("Atualizar", color = Destaque) }
+    val filtradas = remember(partidasStat, modo) { filtrarPorModo(partidasStat, modo) }
+    Column(Modifier.fillMaxSize().background(Fundo)) {
+        if (!subtela) {
+            Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
+                TopoJogador(nick = nome, cardUrl = cardUrl, subtitulo = "Perfil", tamanhoCard = 64.dp) {
+                    TextButton(onClick = aoAtualizar) { Text("Atualizar", color = Destaque) }
+                }
+            }
+            BarraAbasPerfil(aba) { abaIdx = it.ordinal }
+            Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { ChipsLinha(MODOS_FILTRO, modo) { modo = it } }
+        }
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            when {
+                aba == AbaPerfil.Resumo -> ResumoPerfil(
+                    estado, carteiraDaLoja, aoReconectar, gasto, filtradas, listaResumo,
+                    aoTemporada = temporada?.let { { temporadaAberta = true } },
+                    aoMaestria = maestria?.let { { maestriaAberta = true } },
+                    aoHistorico = historico?.let { { historicoAberto = true } },
+                )
+                aba == AbaPerfil.Partidas -> PartidasPerfil(estado, aoReconectar, modo, listaPartidas) { partidaAberta = it }
+                estatisticas != null -> estatisticas(aba, modo) { subtela = it }
+                else -> Aviso("Indisponível agora")
             }
         }
+    }
+}
+
+@Composable
+private fun ResumoPerfil(
+    estado: EstadoPerfil,
+    carteiraDaLoja: Carteira?,
+    aoReconectar: () -> Unit,
+    gasto: String?,
+    partidas: List<PartidaStat>,
+    lista: androidx.compose.foundation.lazy.LazyListState,
+    aoTemporada: (() -> Unit)?,
+    aoMaestria: (() -> Unit)?,
+    aoHistorico: (() -> Unit)?,
+) {
+    val agora = System.currentTimeMillis()
+    val semana = remember(partidas) { resumoSemana(partidas, agora) }
+    val forma = remember(partidas) { formaRecente(partidas) }
+    val atividade = remember(partidas) { atividadePorDia(partidas) }
+    val serie = remember(partidas) { serieRr(partidas) }
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        state = lista,
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         item(key = "saldo") {
             CartaoSaldo(carteiraDaLoja ?: estado.carteira, carteiraDaLoja == null && estado.carteiraFalhou)
         }
@@ -147,34 +197,50 @@ fun PerfilTela(
             }
         }
         item(key = "elo") { CartaoElo(estado.elo, estado.tiers, aoReconectar) }
-        if (estatisticas != null) {
-            item(key = "estatisticas") {
-                CartaoAtalho(
-                    Icons.Outlined.Insights,
-                    "Estatísticas",
-                    "Gráfico de RR, agentes, mapas, armas, classes e galera",
-                ) { estatisticasAbertas = true }
-            }
+        item(key = "titulo-semana") { Subtitulo("Esta semana") }
+        item(key = "semana") { CartaoSemana(semana) }
+        if (forma.isNotEmpty()) {
+            item(key = "titulo-forma") { Subtitulo("Últimas ${forma.size} partidas") }
+            item(key = "forma") { FormaRecente(forma) }
         }
-        if (temporada != null) {
+        if (serie.size >= 2) {
+            item(key = "titulo-rr") { Subtitulo("Gráfico de RR") }
+            item(key = "grafico-rr") { GraficoRr(serie) }
+        }
+        item(key = "titulo-atividade") { Subtitulo("Atividade") }
+        item(key = "atividade") { CalendarioAtividade(atividade) }
+        if (aoTemporada != null) {
             item(key = "temporada") {
-                CartaoAtalho(Icons.Outlined.DateRange, "Temporada", "Seu desempenho ato por ato") { temporadaAberta = true }
+                CartaoAtalho(Icons.Outlined.DateRange, "Temporada", "Seu desempenho ato por ato", aoTemporada)
             }
         }
-        if (maestria != null) {
+        if (aoMaestria != null) {
             item(key = "maestria") {
-                CartaoAtalho(Icons.Outlined.MilitaryTech, "Maestria", "Nível de cada agente e o que falta liberar") { maestriaAberta = true }
+                CartaoAtalho(Icons.Outlined.MilitaryTech, "Maestria", "Nível de cada agente e o que falta liberar", aoMaestria)
             }
         }
-        if (historico != null) {
+        if (aoHistorico != null) {
             item(key = "historico") {
-                CartaoAtalho(
-                    Icons.Outlined.History,
-                    "Histórico da loja",
-                    "Suas lojas dos últimos dias, guardadas pelo bot",
-                ) { historicoAberto = true }
+                CartaoAtalho(Icons.Outlined.History, "Histórico da loja", "Suas lojas dos últimos dias, guardadas pelo bot", aoHistorico)
             }
         }
+    }
+}
+
+@Composable
+private fun PartidasPerfil(
+    estado: EstadoPerfil,
+    aoReconectar: () -> Unit,
+    modo: String?,
+    lista: androidx.compose.foundation.lazy.LazyListState,
+    aoAbrir: (String) -> Unit,
+) {
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        state = lista,
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         item(key = "titulo-partidas") {
             val hs = (estado.partidas as? EstadoPartidas.Prontas)?.let { hsMedio(it.detalhes.values.toList()) }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
@@ -182,7 +248,6 @@ fun PerfilTela(
                 if (hs != null) Text("HS médio $hs%", color = TextoFraco, fontSize = 13.sp)
             }
         }
-        item(key = "filtro-modo") { ChipsLinha(MODOS_FILTRO, modo) { modo = it } }
         when (val p = estado.partidas) {
             EstadoPartidas.Carregando -> item(key = "partidas-carregando") { Carregando() }
             EstadoPartidas.Erro -> item(key = "partidas-erro") { Aviso("Partidas indisponíveis agora") }
@@ -193,7 +258,7 @@ fun PerfilTela(
                 val filtradas = p.ids.filter { id -> modo == null || p.detalhes[id]?.let { noModo(it.fila, modo) } == true }
                 items(filtradas, key = { "partida-$it" }) { id ->
                     if (id in p.detalhes) {
-                        LinhaPartida(p.detalhes[id]) { partidaAberta = id }
+                        LinhaPartida(p.detalhes[id]) { aoAbrir(id) }
                     } else {
                         LinhaPartidaCarregando()
                     }

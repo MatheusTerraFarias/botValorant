@@ -46,6 +46,11 @@ data class PartidaStat(
     val duracaoMs: Long? = null,
     val temporada: String? = null,
     val extra: ExtraPartida? = null,
+    /** 1.9: assistências, pontos (ACS = pontos / rounds) e tiros no corpo/pernas (0 = sem dado). */
+    val a: Int = 0,
+    val score: Int? = null,
+    val tirosCorpo: Int = 0,
+    val tirosPerna: Int = 0,
 )
 
 /** [vitorias] e [hs] em %, null = sem dado; [kd] = kills / mortes (sem mortes → kills). */
@@ -79,6 +84,8 @@ internal fun doServidor(p: PartidaMembro) = PartidaStat(
     duracaoMs = p.duracaoMs,
     temporada = p.temporada.semVazio(),
     extra = p.extra,
+    a = p.a ?: 0,
+    score = p.score,
 )
 
 internal fun doApp(p: Partida) = PartidaStat(
@@ -98,6 +105,11 @@ internal fun doApp(p: Partida) = PartidaStat(
     duracaoMs = p.duracaoMs,
     temporada = p.temporada.semVazio(),
     extra = p.extra,
+    a = p.a,
+    // O app só tem o ACS (pontos / rounds, arredondado): refaz os pontos para somar nas médias.
+    score = p.jogadores.firstOrNull { it.voce }?.acs?.let { it * maxOf(p.rounds, 1) }?.takeIf { p.rounds > 0 },
+    tirosCorpo = p.tirosCorpo,
+    tirosPerna = p.tirosPerna,
 )
 
 /**
@@ -121,7 +133,8 @@ fun juntarPartidas(
             s.copy(
                 rr = s.rr ?: a.rr, mapa = s.mapa ?: a.mapa, agente = s.agente ?: a.agente, rounds = s.rounds ?: a.rounds,
                 dano = s.dano ?: a.dano, duracaoMs = s.duracaoMs ?: a.duracaoMs, temporada = s.temporada ?: a.temporada,
-                extra = s.extra ?: a.extra,
+                extra = s.extra ?: a.extra, score = s.score ?: a.score,
+                tirosCorpo = a.tirosCorpo, tirosPerna = a.tirosPerna, a = if (s.a == 0) a.a else s.a,
             )
         }
     }
