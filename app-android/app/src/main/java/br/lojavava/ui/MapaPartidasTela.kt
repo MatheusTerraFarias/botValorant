@@ -77,7 +77,7 @@ fun MapaPartidasTela(
 
 /** Uma partida das estatísticas, no jeito da lista do Perfil. */
 @Composable
-private fun LinhaPartidaStat(p: PartidaStat, nomeMapa: String, faixa: String?, nomeAgente: String, aoTocar: () -> Unit) {
+internal fun LinhaPartidaStat(p: PartidaStat, nomeMapa: String, faixa: String?, nomeAgente: String, aoTocar: () -> Unit) {
     val cor = when (p.venceu) {
         true -> Destaque
         false -> Perigo

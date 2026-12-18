@@ -46,7 +46,12 @@ import br.lojavava.galera.EstadoGalera
 import br.lojavava.galera.MSG_ERRO_GALERA
 import br.lojavava.galera.Membro
 import br.lojavava.galera.eu
+import br.lojavava.galera.PartidaMembro
+import br.lojavava.galera.nicksDe
 import br.lojavava.galera.nomeMembro
+import br.lojavava.perfil.Partida
+import br.lojavava.perfil.PartidaStat
+import br.lojavava.perfil.doServidor
 import br.lojavava.galera.textoElo
 import br.lojavava.galera.textoRrSemana
 import br.lojavava.loja.SkinDetalhe
@@ -91,6 +96,8 @@ fun GaleraTela(
     fontePerfil: FonteCatalogoPerfil,
     aoAbrirSkin: (String) -> Unit,
     aoTentarDeNovo: () -> Unit,
+    partidasDe: suspend (conta: String) -> List<PartidaMembro>? = { null },
+    abrirPartida: suspend (id: String, rr: Int?, puuid: String) -> Partida? = { _, _, _ -> null },
 ) {
     val cat by produceState(CatalogoGalera()) {
         value = CatalogoGalera(
@@ -109,6 +116,20 @@ fun GaleraTela(
     val membros = (estado as? EstadoGalera.Pronto)?.membros.orEmpty()
     val membro = aberto?.let { id -> membros.firstOrNull { it.id == id } }
     val voce = eu(membros)
+    var partidaAberta by rememberSaveable(aberto) { mutableStateOf<String?>(null) }
+    // first = já respondeu; second = partidas do membro aberto (null = falhou).
+    val partidasDoMembro by produceState<Pair<Boolean, List<PartidaStat>?>>(false to null, aberto) {
+        val id = aberto
+        value = if (id == null) false to null
+        else true to partidasDe(id)?.map(::doServidor)?.sortedByDescending { it.inicio ?: 0L }
+    }
+    val idPartida = partidaAberta
+    if (membro != null && idPartida != null) {
+        BackHandler { partidaAberta = null }
+        val rr = partidasDoMembro.second?.firstOrNull { it.id == idPartida.lowercase() }?.rr
+        CarregarPartida(idPartida, rr, { i, r -> abrirPartida(i, r, membro.puuid.orEmpty()) }, null, nicksDe(membros)) { partidaAberta = null }
+        return
+    }
     if (membro != null && comparando && voce != null) {
         BackHandler { comparando = false }
         CompararTela(voce, membro, cat, aoVoltar = { comparando = false })
@@ -123,6 +144,9 @@ fun GaleraTela(
             aoAbrirSkin = aoAbrirSkin,
             aoComparar = { comparando = true },
             aoVoltar = { aberto = null },
+            partidas = if (partidasDoMembro.first) partidasDoMembro.second else null,
+            carregouPartidas = partidasDoMembro.first,
+            aoAbrirPartida = { partidaAberta = it },
         )
         return
     }

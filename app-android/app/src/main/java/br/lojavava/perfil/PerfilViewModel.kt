@@ -344,16 +344,19 @@ class PerfilViewModel(
      * Placar de uma partida qualquer (aberta das estatísticas): usa a já carregada no Perfil,
      * senão baixa o detalhe; [rr] vem da linha das estatísticas. null se falhar.
      */
-    suspend fun partida(id: String, rr: Int?): Partida? {
-        (_estado.value.partidas as? EstadoPartidas.Prontas)?.detalhes?.entries
-            ?.firstOrNull { it.key.equals(id, ignoreCase = true) }?.value?.let { return it }
+    suspend fun partida(id: String, rr: Int?, puuidDe: String? = null): Partida? {
+        // Partida de um amigo: o placar é do ponto de vista dele, então nada de cache do Perfil.
+        if (puuidDe == null) {
+            (_estado.value.partidas as? EstadoPartidas.Prontas)?.detalhes?.entries
+                ?.firstOrNull { it.key.equals(id, ignoreCase = true) }?.value?.let { return it }
+        }
         return semFalha(null) {
             var dono = ""
             val json = comSessao {
                 dono = it.puuid
                 detalheComNomes(it, id)
             }
-            val p = parsePartida(json, dono, semFalha(emptyMap()) { catalogo.mapas() }, semFalha(emptyMap()) { catalogo.agentes() })
+            val p = parsePartida(json, puuidDe ?: dono, semFalha(emptyMap()) { catalogo.mapas() }, semFalha(emptyMap()) { catalogo.agentes() })
             if (rr == null) p else comRr(p, id, mapOf(id.lowercase() to rr))
         }
     }

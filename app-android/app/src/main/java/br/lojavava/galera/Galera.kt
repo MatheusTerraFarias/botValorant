@@ -267,6 +267,18 @@ class GaleraViewModel(
         _estado.value = EstadoGalera.Carregando
     }
 
+    /** Partidas de um membro (últimos 30 dias); null em qualquer falha. */
+    suspend fun partidasDe(conta: String): List<PartidaMembro>? {
+        val chave = lerChave() ?: return null
+        return try {
+            fonte.partidasMembro(chave, conta, 30)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     fun recarregar() {
         trabalho?.cancel()
         _estado.value = EstadoGalera.Carregando

@@ -40,6 +40,7 @@ import br.lojavava.galera.textoKd
 import br.lojavava.galera.textoPct
 import br.lojavava.galera.textoRrSemana
 import br.lojavava.loja.SkinDetalhe
+import br.lojavava.perfil.PartidaStat
 import coil.compose.AsyncImage
 
 /**
@@ -55,6 +56,9 @@ internal fun MembroTela(
     aoAbrirSkin: (String) -> Unit,
     aoComparar: () -> Unit,
     aoVoltar: () -> Unit,
+    partidas: List<PartidaStat>? = null,
+    carregouPartidas: Boolean = true,
+    aoAbrirPartida: (String) -> Unit = {},
 ) {
     LazyColumn(
         Modifier.fillMaxSize().background(Fundo),
@@ -125,6 +129,38 @@ internal fun MembroTela(
                     par.forEach { id -> SkinDaLoja(cat.skins[id], Modifier.weight(1f)) { aoAbrirSkin(id) } }
                     if (par.size == 1) Spacer(Modifier.weight(1f))
                 }
+            }
+        }
+        item(key = "titulo-partidas") {
+            Text(
+                "Partidas recentes",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = Texto,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
+        if (partidas.isNullOrEmpty()) {
+            item(key = "partidas-vazio") {
+                Text(
+                    when {
+                        !carregouPartidas -> "Carregando partidas…"
+                        partidas == null -> "Não deu para carregar as partidas"
+                        else -> "Sem partidas nos últimos 30 dias"
+                    },
+                    color = TextoFraco,
+                    fontSize = 13.sp,
+                )
+            }
+        } else {
+            items(partidas.take(20), key = { "partida-${it.id}" }) { p ->
+                val mapa = p.mapa?.let { cat.mapas[it] }
+                LinhaPartidaStat(
+                    p,
+                    nomeMapa(p.mapa.orEmpty(), mapa),
+                    mapa?.faixa,
+                    p.agente?.let { nomeAgente(cat.agentes[it]) } ?: "—",
+                ) { aoAbrirPartida(p.id) }
             }
         }
         if (podeComparar) {

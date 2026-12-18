@@ -62,7 +62,7 @@ fun inicioMillis(iso: String?): Long? = try {
 
 private fun String?.semVazio(): String? = this?.lowercase()?.takeIf { it.isNotBlank() }
 
-private fun doServidor(p: PartidaMembro) = PartidaStat(
+internal fun doServidor(p: PartidaMembro) = PartidaStat(
     id = p.matchId.lowercase(),
     inicio = inicioMillis(p.inicio),
     fila = p.fila.orEmpty(),
