@@ -72,7 +72,9 @@ import br.lojavava.galera.EstadoGalera
 import br.lojavava.galera.GaleraViewModel
 import br.lojavava.galera.nicksDe
 import br.lojavava.perfil.EstadoPartidas
+import br.lojavava.perfil.EstadoEstatisticas
 import br.lojavava.perfil.EstatisticasViewModel
+import br.lojavava.perfil.juntarPartidas
 import br.lojavava.ui.EstatisticasTela
 import br.lojavava.ui.TemporadaTela
 import br.lojavava.ui.GaleraTela
@@ -467,6 +469,9 @@ fun App(fluxo: Fluxo) {
         }
         is Tela.Loja -> {
             LaunchedEffect(Unit) { fluxo.verificarAtualizacao() }
+            val pedirAviso = lembrarPedidoDeAviso(fluxo)
+            // Os avisos (loja, mercado, login, atualização) precisam da permissão: pede uma vez ao abrir a loja.
+            LaunchedEffect(Unit) { pedirAviso() }
             BackHandler(enabled = fluxo.aba != Aba.Loja) { fluxo.escolherAba(Aba.Loja) }
             val estadoLoja by loja.estado.collectAsState()
             val estadoColecao by colecao.estado.collectAsState()
@@ -566,6 +571,19 @@ fun App(fluxo: Fluxo) {
                                     null
                                 }
                             }
+                            // Partidas do servidor: uma vez por login, assim que o Perfil abre (o Resumo e as abas usam).
+                            LaunchedEffect(fluxo.sessaoLoja) { estatisticas.carregar(fluxo.sessaoLoja) }
+                            val estadoEstatisticasPerfil by estatisticas.estado.collectAsState()
+                            val partidasAppPerfil = (estadoPerfil.partidas as? EstadoPartidas.Prontas)
+                                ?.detalhes?.values?.filterNotNull().orEmpty()
+                            val partidasStat = remember(estadoEstatisticasPerfil, partidasAppPerfil) {
+                                juntarPartidas(
+                                    (estadoEstatisticasPerfil as? EstadoEstatisticas.Pronto)?.servidor.orEmpty(),
+                                    partidasAppPerfil,
+                                    System.currentTimeMillis(),
+                                    dias = null,
+                                )
+                            }
                             PerfilTela(
                                 estadoPerfil,
                                 (estadoLoja as? EstadoLoja.Pronta)?.carteira,
@@ -587,17 +605,15 @@ fun App(fluxo: Fluxo) {
                                         aoVoltar,
                                     )
                                 },
-                                estatisticas = { aoVoltar ->
-                                    // Partidas do servidor: uma vez por login, quando as estatísticas abrem.
-                                    LaunchedEffect(fluxo.sessaoLoja) { estatisticas.carregar(fluxo.sessaoLoja) }
-                                    val estadoEstatisticas by estatisticas.estado.collectAsState()
-                                    val partidasApp = (estadoPerfil.partidas as? EstadoPartidas.Prontas)
-                                        ?.detalhes?.values?.filterNotNull().orEmpty()
+                                partidasStat = partidasStat,
+                                estatisticas = { aba, modo, aoSubtela ->
                                     EstatisticasTela(
-                                        estadoEstatisticas,
-                                        partidasApp,
+                                        estadoEstatisticasPerfil,
+                                        partidasAppPerfil,
                                         fluxo.catalogo,
-                                        aoVoltar,
+                                        aba,
+                                        modo,
+                                        aoSubtela,
                                         fonteLoja = fluxo.catalogo,
                                         fonteCards = fluxo.catalogo,
                                         abrirPartida = perfil::partida,
