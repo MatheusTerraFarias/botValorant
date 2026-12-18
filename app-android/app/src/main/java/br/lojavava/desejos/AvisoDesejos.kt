@@ -20,17 +20,21 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import br.lojavava.BuildConfig
 import br.lojavava.MainActivity
+import br.lojavava.atualizacao.Versao
 import br.lojavava.dados.Cofre
 import br.lojavava.dados.FonteLoja
 import br.lojavava.dados.Guardado
 import br.lojavava.loja.Catalogo
 import br.lojavava.loja.Loja
 import br.lojavava.loja.parseLoja
+import br.lojavava.riot.CookieExpirado
 import br.lojavava.riot.RiotCliente
 import br.lojavava.widget.LojaWidget
 import br.lojavava.widget.ViradaWidget
 import br.lojavava.widget.guardarParaWidget
+import br.lojavava.atualizacao.AtualizacaoCliente
 import kotlinx.coroutines.CancellationException
 import okhttp3.OkHttpClient
 import java.time.Instant
@@ -39,6 +43,9 @@ import java.util.concurrent.TimeUnit
 private const val NOME_TRABALHO = "aviso_desejos"
 private const val CANAL = "desejos"
 private const val CANAL_MERCADO = "mercado_noturno"
+private const val CANAL_LOJA = "loja_nova"
+private const val CANAL_LOGIN = "login"
+private const val CANAL_ATUALIZACAO = "atualizacao"
 private const val NOME_GENERICO = "Uma skin da sua lista"
 
 fun textoAviso(nome: String): String = "⭐ $nome está na sua loja hoje!"
@@ -50,11 +57,68 @@ interface MemoriaAviso {
 
     /** [chaveDaLoja] (fim) do último mercado noturno avisado (0 = nenhum). */
     var ultimoMercadoAvisado: Long
+
+    /** [chaveDaLoja] da última loja avisada como "loja nova" (0 = nenhuma). */
+    var ultimaLojaNovaAvisada: Long
+
+    /** [chaveDaLoja] (fim) do último mercado cujo "fecha em breve" já foi avisado. */
+    var ultimoFimMercadoAvisado: Long
+
+    /** versionCode da última atualização do app avisada (0 = nenhuma). */
+    var ultimaVersaoAvisada: Int
+
+    /** Já avisou que o login expirou; volta a false quando a loja é lida de novo. */
+    var loginAvisado: Boolean
 }
 
 private class MemoriaSoNestaExecucao : MemoriaAviso {
     override var ultimaLojaAvisada: Long = 0L
     override var ultimoMercadoAvisado: Long = 0L
+    override var ultimaLojaNovaAvisada: Long = 0L
+    override var ultimoFimMercadoAvisado: Long = 0L
+    override var ultimaVersaoAvisada: Int = 0
+    override var loginAvisado: Boolean = false
+}
+
+const val MSG_LOGIN_EXPIROU = "🔒 Seu login da Riot expirou. Entre de novo no app para ver a loja."
+
+/** "🛍️ Sua loja de hoje chegou: A, B, C e D." (sem nomes: texto genérico). */
+fun textoLojaNova(nomes: List<String>): String {
+    val lista = nomes.filter { it.isNotBlank() }
+    return when {
+        lista.isEmpty() -> "🛍️ Sua loja de hoje chegou."
+        lista.size == 1 -> "🛍️ Sua loja de hoje chegou: ${lista[0]}."
+        else -> "🛍️ Sua loja de hoje chegou: ${lista.dropLast(1).joinToString(", ")} e ${lista.last()}."
+    }
+}
+
+/** Lembrete de que o mercado fecha em até 24 h; null se fechado, longe do fim ou já lembrado. */
+fun avisoFimDoMercado(loja: Loja, agoraSegundos: Long, ultimaChave: Long, nomes: Map<String, String>): AvisoMercado? {
+    val ofertas = loja.mercado?.takeIf { it.isNotEmpty() && loja.mercadoSegundos in 1..86_400 } ?: return null
+    val chave = chaveDaLoja(agoraSegundos, loja.mercadoSegundos)
+    if (chave == ultimaChave) return null
+    val melhor = ofertas.maxByOrNull { it.desconto } ?: return null
+    val nome = nomes[melhor.id]?.takeIf { it.isNotBlank() } ?: "uma skin"
+    val horas = (loja.mercadoSegundos + 3599) / 3600
+    return AvisoMercado(chave, "🌙 Mercado noturno fecha em ${horas}h — maior desconto: $nome (-${melhor.desconto}%)")
+}
+
+/** Avisa uma única vez cada versão nova do app; falha ao checar não avisa. */
+suspend fun avisarAtualizacao(
+    verificar: suspend () -> Versao?,
+    memoria: MemoriaAviso,
+    notificar: (String) -> Unit,
+) {
+    val versao = try {
+        verificar()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    } ?: return
+    if (versao.versionCode == memoria.ultimaVersaoAvisada) return
+    notificar("⬇️ HavenHub ${versao.versionName} disponível. Abra o app para atualizar.")
+    memoria.ultimaVersaoAvisada = versao.versionCode
 }
 
 /** O aviso do mercado noturno: [chave] identifica aquele mercado (hora em que acaba). */
@@ -96,9 +160,11 @@ suspend fun avisarDesejos(
     agoraSegundos: () -> Long = { System.currentTimeMillis() / 1000 },
     aoLerLoja: (suspend (Loja) -> Unit)? = null,
     notificarMercado: ((String) -> Unit)? = null,
+    notificarLojaNova: ((String) -> Unit)? = null,
+    notificarLogin: ((String) -> Unit)? = null,
     notificar: (String) -> Unit,
 ) {
-    if (desejos.isEmpty() && aoLerLoja == null && notificarMercado == null) return
+    if (desejos.isEmpty() && aoLerLoja == null && notificarMercado == null && notificarLojaNova == null && notificarLogin == null) return
     val ssid = cofre.ssid ?: return
     val loja = try {
         val (json, renovado) = riot.buscarLoja(ssid)
@@ -106,10 +172,17 @@ suspend fun avisarDesejos(
         parseLoja(json)
     } catch (e: CancellationException) {
         throw e
+    } catch (_: CookieExpirado) {
+        if (notificarLogin != null && !memoria.loginAvisado) {
+            notificarLogin(MSG_LOGIN_EXPIROU)
+            memoria.loginAvisado = true
+        }
+        return
     } catch (_: Exception) {
         // CookieExpirado, rede ou JSON estranho: tenta de novo amanhã. Não loga (dados sensíveis).
         return
     }
+    memoria.loginAvisado = false
     if (aoLerLoja != null) {
         try {
             aoLerLoja(loja)
@@ -125,11 +198,22 @@ suspend fun avisarDesejos(
             notificarMercado(aviso.texto)
             memoria.ultimoMercadoAvisado = aviso.chave
         }
+        // Mercado visto pela primeira vez já no fim: o "aberto" já serve, sem avisar duas vezes.
+        val fim = if (aviso != null) null
+        else avisoFimDoMercado(loja, agoraSegundos(), memoria.ultimoFimMercadoAvisado, nomesOuVazio(nomes))
+        if (fim != null) {
+            notificarMercado(fim.texto)
+            memoria.ultimoFimMercadoAvisado = fim.chave
+        }
     }
-    if (desejos.isEmpty()) return
     val chave = chaveDaLoja(agoraSegundos(), loja.diariaSegundos)
-    if (chave == memoria.ultimaLojaAvisada) return
-    val achados = desejosNaLoja(desejos, loja)
+    val achados = if (desejos.isEmpty() || chave == memoria.ultimaLojaAvisada) emptyList() else desejosNaLoja(desejos, loja)
+    // Com desejo na loja, o aviso do desejo já é o "loja nova" do dia.
+    if (notificarLojaNova != null && achados.isEmpty() && chave != memoria.ultimaLojaNovaAvisada && chave != memoria.ultimaLojaAvisada) {
+        val mapa = nomesOuVazio(nomes)
+        notificarLojaNova(textoLojaNova(loja.diaria.map { mapa[it.id].orEmpty() }))
+        memoria.ultimaLojaNovaAvisada = chave
+    }
     if (achados.isEmpty()) return
     val mapa = nomesOuVazio(nomes)
     achados.forEach { id -> notificar(textoAviso(mapa[id]?.takeIf { it.isNotBlank() } ?: NOME_GENERICO)) }
@@ -161,11 +245,20 @@ class AvisoDesejos(contexto: Context, params: WorkerParameters) : CoroutineWorke
             } catch (_: Exception) {
                 false
             }
+            val config = avisosConfig(ctx)
+            val memoria = MemoriaPrefs(prefsDesejos(ctx))
+            if (config.atualizacao) {
+                avisarAtualizacao(
+                    verificar = { AtualizacaoCliente(http).verificar(BuildConfig.VERSION_CODE) },
+                    memoria = memoria,
+                    notificar = { mostrarAviso(ctx, it, CANAL_ATUALIZACAO, "Atualização do app") },
+                )
+            }
             avisarDesejos(
                 riot = RiotCliente(http),
                 cofre = guardado,
                 desejos = Desejos(prefsDesejos(ctx)).lista(),
-                memoria = MemoriaPrefs(prefsDesejos(ctx)),
+                memoria = memoria,
                 aoLerLoja = if (!temWidget) null else { loja ->
                     // Sem catálogo o widget ainda mostra preços e a virada ("Skin nova").
                     val skins = try {
@@ -188,7 +281,9 @@ class AvisoDesejos(contexto: Context, params: WorkerParameters) : CoroutineWorke
                     }
                     skins + detalhes
                 },
-                notificarMercado = { mostrarAviso(ctx, it, CANAL_MERCADO, "Mercado noturno") },
+                notificarMercado = if (!config.mercado) null else { { mostrarAviso(ctx, it, CANAL_MERCADO, "Mercado noturno") } },
+                notificarLojaNova = if (!config.lojaNova) null else { { mostrarAviso(ctx, it, CANAL_LOJA, "Loja nova") } },
+                notificarLogin = if (!config.login) null else { { mostrarAviso(ctx, it, CANAL_LOGIN, "Login") } },
                 notificar = { mostrarAviso(ctx, it) },
             )
         } catch (e: CancellationException) {
@@ -212,7 +307,37 @@ private class MemoriaPrefs(private val prefs: SharedPreferences) : MemoriaAviso 
     override var ultimoMercadoAvisado: Long
         get() = prefs.getLong("mercado_avisado", 0L)
         set(v) = prefs.edit().putLong("mercado_avisado", v).apply()
+    override var ultimaLojaNovaAvisada: Long
+        get() = prefs.getLong("loja_nova_avisada", 0L)
+        set(v) = prefs.edit().putLong("loja_nova_avisada", v).apply()
+    override var ultimoFimMercadoAvisado: Long
+        get() = prefs.getLong("fim_mercado_avisado", 0L)
+        set(v) = prefs.edit().putLong("fim_mercado_avisado", v).apply()
+    override var ultimaVersaoAvisada: Int
+        get() = prefs.getInt("versao_avisada", 0)
+        set(v) = prefs.edit().putInt("versao_avisada", v).apply()
+    override var loginAvisado: Boolean
+        get() = prefs.getBoolean("login_avisado", false)
+        set(v) = prefs.edit().putBoolean("login_avisado", v).apply()
 }
+
+/** Quais avisos ficam ligados (todos começam ligados); lista de desejos fica sempre ligada. */
+class AvisosConfig(private val prefs: SharedPreferences) {
+    var lojaNova: Boolean
+        get() = prefs.getBoolean("aviso_loja_nova", true)
+        set(v) = prefs.edit().putBoolean("aviso_loja_nova", v).apply()
+    var mercado: Boolean
+        get() = prefs.getBoolean("aviso_mercado", true)
+        set(v) = prefs.edit().putBoolean("aviso_mercado", v).apply()
+    var login: Boolean
+        get() = prefs.getBoolean("aviso_login", true)
+        set(v) = prefs.edit().putBoolean("aviso_login", v).apply()
+    var atualizacao: Boolean
+        get() = prefs.getBoolean("aviso_atualizacao", true)
+        set(v) = prefs.edit().putBoolean("aviso_atualizacao", v).apply()
+}
+
+fun avisosConfig(ctx: Context) = AvisosConfig(prefsDesejos(ctx))
 
 /**
  * Agenda a próxima execução às 00:10 UTC com rede. Ao abrir o app mantém o que já

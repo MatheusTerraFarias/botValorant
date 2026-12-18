@@ -21,6 +21,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -34,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import br.lojavava.desejos.AvisosConfig
 import br.lojavava.loja.TAXA_PADRAO
 import br.lojavava.loja.campoMil
 import br.lojavava.loja.taxaDoCampoMil
@@ -138,5 +141,40 @@ fun SecaoTema(modo: ModoTema, aoEscolher: (ModoTema) -> Unit) {
                 }
             }
         }
+    }
+}
+
+/** Seção "Avisos": liga ou desliga cada notificação (a da lista de desejos fica sempre ligada). */
+@Composable
+fun SecaoAvisos(config: AvisosConfig) {
+    var lojaNova by rememberSaveable { mutableStateOf(config.lojaNova) }
+    var mercado by rememberSaveable { mutableStateOf(config.mercado) }
+    var login by rememberSaveable { mutableStateOf(config.login) }
+    var atualizacao by rememberSaveable { mutableStateOf(config.atualizacao) }
+    Surface(color = Cartao, shape = RoundedCornerShape(8.dp)) {
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Avisos", color = Texto, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            LinhaAviso("Loja nova do dia", lojaNova) { lojaNova = it; config.lojaNova = it }
+            LinhaAviso("Mercado noturno (abre e fecha)", mercado) { mercado = it; config.mercado = it }
+            LinhaAviso("Login expirado", login) { login = it; config.login = it }
+            LinhaAviso("Atualização do app", atualizacao) { atualizacao = it; config.atualizacao = it }
+            Text(
+                "Os avisos chegam uma vez por dia, depois que a loja nova sai. O da lista de desejos fica sempre ligado.",
+                color = TextoFraco,
+                fontSize = 12.sp,
+            )
+        }
+    }
+}
+
+@Composable
+private fun LinhaAviso(titulo: String, ligado: Boolean, aoMudar: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(titulo, color = Texto, fontSize = 14.sp, modifier = Modifier.weight(1f))
+        Switch(
+            checked = ligado,
+            onCheckedChange = aoMudar,
+            colors = SwitchDefaults.colors(checkedTrackColor = Destaque),
+        )
     }
 }
