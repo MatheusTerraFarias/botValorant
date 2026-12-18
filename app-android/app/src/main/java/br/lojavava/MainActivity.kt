@@ -467,6 +467,9 @@ fun App(fluxo: Fluxo) {
         }
         is Tela.Loja -> {
             LaunchedEffect(Unit) { fluxo.verificarAtualizacao() }
+            val pedirAviso = lembrarPedidoDeAviso(fluxo)
+            // Os avisos (loja, mercado, login, atualização) precisam da permissão: pede uma vez ao abrir a loja.
+            LaunchedEffect(Unit) { pedirAviso() }
             BackHandler(enabled = fluxo.aba != Aba.Loja) { fluxo.escolherAba(Aba.Loja) }
             val estadoLoja by loja.estado.collectAsState()
             val estadoColecao by colecao.estado.collectAsState()
