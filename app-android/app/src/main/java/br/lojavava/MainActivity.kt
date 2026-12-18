@@ -43,6 +43,7 @@ import br.lojavava.atualizacao.podeInstalar
 import br.lojavava.dados.Guardado
 import br.lojavava.desejos.Desejos
 import br.lojavava.desejos.agendarAvisoDesejos
+import br.lojavava.desejos.avisosConfig
 import br.lojavava.desejos.prefsDesejos
 import br.lojavava.desejos.todosMarcados
 import br.lojavava.loja.Catalogo
@@ -92,6 +93,7 @@ import br.lojavava.ui.EstadoLoja
 import br.lojavava.ui.TemaLoja
 import br.lojavava.ui.ModoTema
 import br.lojavava.ui.PreferenciaTema
+import br.lojavava.ui.SecaoAvisos
 import br.lojavava.ui.SecaoTema
 import br.lojavava.ui.prefsTema
 import kotlinx.coroutines.CancellationException
@@ -634,6 +636,7 @@ fun App(fluxo: Fluxo) {
         is Tela.Configuracoes -> {
             BackHandler { fluxo.fecharConfiguracoes() }
             ConfiguracoesTela(fluxo.taxaVp, fluxo::mudarTaxa, fluxo::fecharConfiguracoes) {
+                SecaoAvisos(avisosConfig(LocalContext.current))
                 SecaoTema(fluxo.modoTema, fluxo::mudarTema)
             }
         }

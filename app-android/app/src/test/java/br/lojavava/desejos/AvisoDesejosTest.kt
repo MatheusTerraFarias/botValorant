@@ -31,6 +31,10 @@ private class LojaFalsa(val erro: Exception? = null, val renovado: String = "SSI
 private class MemoriaFalsa(
     override var ultimaLojaAvisada: Long = 0L,
     override var ultimoMercadoAvisado: Long = 0L,
+    override var ultimaLojaNovaAvisada: Long = 0L,
+    override var ultimoFimMercadoAvisado: Long = 0L,
+    override var ultimaVersaoAvisada: Int = 0,
+    override var loginAvisado: Boolean = false,
 ) : MemoriaAviso
 
 private class CofreFalso(override var ssid: String? = "SSID-VELHO") : Cofre {
@@ -188,7 +192,8 @@ class AvisoDesejosTest {
                 notificarMercado = { avisos += it },
             ) {}
         }
-        assertEquals(listOf("🌙 Mercado noturno aberto — maior desconto: Vandal Teste (-40%)"), avisos)
+        // O mercado do teste já está nas últimas 24 h: a 2ª leitura só traz o "fecha em breve".
+        assertEquals(listOf("🌙 Mercado noturno aberto — maior desconto: Vandal Teste (-40%)"), avisos.filter { "aberto" in it })
     }
 
     private fun mercadoJson(): JsonObject = Json.parseToJsonElement(
@@ -197,4 +202,85 @@ class AvisoDesejosTest {
         {"DiscountPercent":40,"DiscountCosts":{"85ad13f7-3d1b-5128-9eb2-7cd8ee0b5741":600},
         "Offer":{"Cost":{"85ad13f7-3d1b-5128-9eb2-7cd8ee0b5741":1000},"Rewards":[{"ItemID":"$idNaLoja"}]}}]}}""",
     ).jsonObject
+}
+
+class AvisosNovosTest {
+    private val idNaLoja = "aaaaaaaa-0000-0000-0000-000000000001"
+
+    @Test
+    fun `login vencido avisa uma vez so e volta a avisar depois de ler a loja`() = runTest {
+        val avisos = mutableListOf<String>()
+        val memoria = MemoriaFalsa()
+        repeat(2) {
+            avisarDesejos(LojaFalsa(CookieExpirado()), CofreFalso(), emptySet(), { emptyMap() }, memoria = memoria, notificarLogin = { avisos += it }) {}
+        }
+        assertEquals(listOf(MSG_LOGIN_EXPIROU), avisos)
+        avisarDesejos(LojaFalsa(), CofreFalso(), emptySet(), { emptyMap() }, memoria = memoria, notificarLogin = { avisos += it }) {}
+        assertEquals(false, memoria.loginAvisado)
+        avisarDesejos(LojaFalsa(CookieExpirado()), CofreFalso(), emptySet(), { emptyMap() }, memoria = memoria, notificarLogin = { avisos += it }) {}
+        assertEquals(2, avisos.size)
+    }
+
+    @Test
+    fun `loja nova avisa uma vez por loja mesmo sem desejos`() = runTest {
+        val avisos = mutableListOf<String>()
+        val memoria = MemoriaFalsa()
+        repeat(2) {
+            avisarDesejos(
+                LojaFalsa(), CofreFalso(), emptySet(), { emptyMap() },
+                memoria = memoria, agoraSegundos = { 100_000L }, notificarLojaNova = { avisos += it },
+            ) {}
+        }
+        assertEquals(1, avisos.size)
+        assertEquals(chaveDaLoja(100_000L, 1000L), memoria.ultimaLojaNovaAvisada)
+    }
+
+    @Test
+    fun `desejo na loja vale como aviso da loja nova sem duplicar`() = runTest {
+        val desejos = mutableListOf<String>()
+        val novas = mutableListOf<String>()
+        avisarDesejos(
+            LojaFalsa(), CofreFalso(), setOf(idNaLoja), { emptyMap() },
+            agoraSegundos = { 100_000L }, notificarLojaNova = { novas += it },
+        ) { desejos += it }
+        assertEquals(1, desejos.size)
+        assertTrue(novas.isEmpty())
+    }
+
+    @Test
+    fun `texto da loja nova lista os nomes`() {
+        assertEquals("🛍️ Sua loja de hoje chegou.", textoLojaNova(emptyList()))
+        assertEquals("🛍️ Sua loja de hoje chegou: A.", textoLojaNova(listOf("A", "")))
+        assertEquals("🛍️ Sua loja de hoje chegou: A, B e C.", textoLojaNova(listOf("A", "B", "C")))
+    }
+
+    private fun lojaComMercado(segundos: Long) = Loja(
+        diaria = emptyList(), diariaSegundos = 0, acessorios = null, acessoriosSegundos = 0,
+        mercado = listOf(OfertaNoturna("x", 500, 1000, 50), OfertaNoturna("y", 800, 1000, 20)),
+        mercadoSegundos = segundos,
+    )
+
+    @Test
+    fun `fim do mercado so avisa nas ultimas 24 horas e uma vez`() {
+        val nomes = mapOf("x" to "Vandal Teste")
+        assertNull(avisoFimDoMercado(lojaComMercado(3 * 86_400L), 1_000_000L, 0L, nomes))
+        assertNull(avisoFimDoMercado(lojaComMercado(0), 1_000_000L, 0L, nomes))
+        val aviso = avisoFimDoMercado(lojaComMercado(7_200L), 1_000_000L, 0L, nomes)!!
+        assertEquals("🌙 Mercado noturno fecha em 2h — maior desconto: Vandal Teste (-50%)", aviso.texto)
+        assertNull(avisoFimDoMercado(lojaComMercado(7_200L), 1_000_000L, aviso.chave, nomes))
+    }
+
+    @Test
+    fun `atualizacao avisa uma vez por versao`() = runTest {
+        val avisos = mutableListOf<String>()
+        val memoria = MemoriaFalsa()
+        val nova = br.lojavava.atualizacao.Versao(19, "1.8.8")
+        repeat(2) { avisarAtualizacao({ nova }, memoria) { avisos += it } }
+        assertEquals(listOf("⬇️ HavenHub 1.8.8 disponível. Abra o app para atualizar."), avisos)
+        avisarAtualizacao({ br.lojavava.atualizacao.Versao(20, "1.8.9") }, memoria) { avisos += it }
+        assertEquals(2, avisos.size)
+        avisarAtualizacao({ null }, memoria) { avisos += it }
+        avisarAtualizacao({ throw IOException() }, memoria) { avisos += it }
+        assertEquals(2, avisos.size)
+    }
 }
