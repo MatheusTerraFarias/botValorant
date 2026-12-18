@@ -537,6 +537,8 @@ fun App(fluxo: Fluxo) {
                                 fluxo.catalogo,
                                 fluxo::aoAbrirSkin,
                                 galera::recarregar,
+                                galera::partidasDe,
+                                { id, rr, puuid -> perfil.partida(id, rr, puuid) },
                             )
                         }
                         Aba.Perfil -> {

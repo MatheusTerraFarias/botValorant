@@ -232,7 +232,7 @@ fun EstatisticasTela(
 
 /** Placar de uma partida das estatísticas: busca o detalhe e mostra [PartidaTela]. */
 @Composable
-private fun CarregarPartida(
+internal fun CarregarPartida(
     id: String,
     rr: Int?,
     abrir: suspend (String, Int?) -> Partida?,
