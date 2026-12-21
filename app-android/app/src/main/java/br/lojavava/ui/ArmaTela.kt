@@ -122,6 +122,7 @@ fun ArmaTela(arma: ArmaColecao, loadoutPronto: Boolean, tiers: Map<String, TierC
                     skin = s,
                     imagem = if (s.nivel1 == arma.skinPadrao) arma.imagemPadrao ?: s.imagem else s.imagem ?: arma.imagemPadrao,
                     equipada = loadoutPronto && s.nivel1 == arma.nivelEquipada,
+                    raridade = raridadeDe(s, tiers),
                 ) { aoAbrirSkin(s.nivel1) }
             }
         }
@@ -133,10 +134,10 @@ private fun corTier(hex: String): Color? =
     hex.takeIf { it.length == 8 }?.toLongOrNull(16)?.let { Color(((it shr 8) or ((it and 0xFF) shl 24)).toInt()) }
 
 @Composable
-private fun CartaoSkinArma(skin: SkinDetalhe, imagem: String?, equipada: Boolean, aoTocar: () -> Unit) {
-    val forma = RoundedCornerShape(8.dp)
+private fun CartaoSkinArma(skin: SkinDetalhe, imagem: String?, equipada: Boolean, raridade: Raridade? = null, aoTocar: () -> Unit) {
+    val forma = FormaCartaoPequeno
     val base = Modifier.fillMaxWidth()
-    Surface(color = Cartao, shape = forma) {
+    Surface(color = Cartao, shape = forma, modifier = Modifier.entrada().brilhoRaridade(raridade, forma)) {
         Column(
             (if (equipada) base.border(1.5.dp, Destaque, forma) else base)
                 .clickable(onClick = aoTocar)

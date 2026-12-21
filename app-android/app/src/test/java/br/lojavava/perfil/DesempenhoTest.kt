@@ -58,6 +58,23 @@ class DesempenhoTest {
     }
 
     @Test
+    fun resumoDoAtoVaiDesdeOInicioDele() {
+        val inicioAto = agora - (40 * dia)
+        val ps = listOf(
+            p("nova", 1.0, true, k = 20, d = 10, rr = 20, cabeca = 20, corpo = 80, rounds = 20),
+            p("meio", 30.0, false, k = 10, d = 10, rr = -15),
+            p("antes", 60.0, true, rr = 99), // anterior ao ato: fica de fora
+        )
+        val r = resumoDesde(ps, inicioAto)
+        assertEquals(2, r.base.partidas)
+        assertEquals(5, r.base.rr)
+        assertEquals(50, r.vitoriasPct)
+        assertEquals(20, r.hs)
+        assertNull(r.adr) // sem dano lido
+        assertEquals(1.5, r.base.kd!!, 0.001)
+    }
+
+    @Test
     fun semanaSemPartidasNaoTemRrNemKd() {
         val r = resumoSemana(listOf(p("velha", 20.0)), agora)
         assertEquals(0, r.partidas)

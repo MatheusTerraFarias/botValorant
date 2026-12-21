@@ -30,7 +30,7 @@ import br.lojavava.perfil.textoRr
  */
 @Composable
 fun GraficoRr(serie: List<Int>, modifier: Modifier = Modifier) {
-    Surface(color = Cartao, shape = RoundedCornerShape(8.dp), modifier = modifier.fillMaxWidth()) {
+    Surface(color = Cartao, shape = FormaCartaoPequeno, modifier = modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (serie.isEmpty()) {
                 Text(

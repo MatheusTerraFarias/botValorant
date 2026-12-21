@@ -1,5 +1,6 @@
 """Coleta de elo e partidas de cada conta (Riot) e gravação no Supabase (PostgREST, chave service_role)."""
 import logging
+import os
 from datetime import datetime, timezone
 
 import requests
@@ -9,6 +10,7 @@ log = logging.getLogger(__name__)
 TIMEOUT = 15
 PAGINA = 20  # tamanho da página do histórico/RR na Riot
 MAX_PARTIDAS = 60  # teto de partidas olhadas por coleta
+MAX_PARTIDAS_DESDE = 300  # teto na coleta com COLETA_DESDE (varre o histórico até essa data)
 
 
 class RepoStats:
@@ -190,8 +192,26 @@ def _card(sessao) -> str | None:
         return None  # sem card não impede o resto
 
 
-def coletar(sessao, conta_id: str, repo, data: str) -> None:
-    """Grava o elo do dia e as partidas novas da conta. Erros propagam (quem chama isola)."""
+def _desde_ms(desde: str | None) -> int | None:
+    """"AAAA-MM-DD" (UTC) → ms; vazio ou inválido → None (coleta normal)."""
+    if not desde:
+        return None
+    try:
+        return int(datetime.strptime(desde.strip(), "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp() * 1000)
+    except ValueError:
+        log.warning("COLETA_DESDE inválida: use AAAA-MM-DD")
+        return None
+
+
+def coletar(sessao, conta_id: str, repo, data: str, desde: str | None = None) -> None:
+    """Grava o elo do dia e as partidas novas da conta. Erros propagam (quem chama isola).
+
+    Normal: para ao achar uma partida já gravada (só as novas). Com `desde` (ou COLETA_DESDE=AAAA-MM-DD
+    no ambiente, ex.: o início do ato) varre o histórico que a Riot guarda até essa data, pulando as já
+    gravadas: serve para recuperar o ato atual. Rodar uma vez e depois remover a variável.
+    """
+    corte = _desde_ms(desde if desde is not None else os.environ.get("COLETA_DESDE"))
+    limite = MAX_PARTIDAS if corte is None else MAX_PARTIDAS_DESDE
     puuid = sessao.puuid
     nick = (sessao.userinfo.get("acct") or {}).get("game_name")
     tier, rr = parse_mmr(sessao.get(f"/mmr/v1/players/{puuid}"))
@@ -200,14 +220,28 @@ def coletar(sessao, conta_id: str, repo, data: str) -> None:
     ids: list[str] = []
     gravados: set[str] = set()
     inicio = 0
-    while inicio < MAX_PARTIDAS:
-        historico = sessao.get(f"/match-history/v1/history/{puuid}?startIndex={inicio}&endIndex={inicio + PAGINA}")
-        pagina = [h["MatchID"] for h in historico.get("History") or [] if h.get("MatchID")]
-        novos = [i for i in dict.fromkeys(pagina) if i not in ids]
+    while inicio < limite:
+        try:
+            historico = sessao.get(f"/match-history/v1/history/{puuid}?startIndex={inicio}&endIndex={inicio + PAGINA}")
+        except Exception:
+            # Passou do histórico que a Riot guarda (ela responde erro): na varredura por data é o fim.
+            if corte is not None and inicio > 0:
+                break
+            raise
+        entradas = [h for h in historico.get("History") or [] if h.get("MatchID")]
+        pagina = [h["MatchID"] for h in entradas]
+        novos = [
+            h["MatchID"] for h in entradas
+            if h["MatchID"] not in ids and (corte is None or (h.get("GameStartTime") or corte) >= corte)
+        ]
+        novos = list(dict.fromkeys(novos))
         ids += novos
         gravados |= repo.ids_gravados(conta_id, novos)
-        # Para ao chegar numa partida já gravada, numa página curta/vazia ou sem nada novo.
-        if not novos or len(pagina) < PAGINA or gravados:
+        # O histórico vem da mais nova para a mais velha: passou da data, acabou o ato.
+        passou = corte is not None and any(0 < (h.get("GameStartTime") or 0) < corte for h in entradas)
+        # Normal: para numa partida já gravada, numa página curta/vazia ou sem nada novo.
+        # Por data: segue pelas já gravadas até passar da data ou acabar o histórico.
+        if passou or len(pagina) < PAGINA or (corte is None and (not novos or gravados)):
             break
         inicio += PAGINA
 

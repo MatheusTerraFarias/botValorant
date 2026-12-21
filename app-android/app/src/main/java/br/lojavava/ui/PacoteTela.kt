@@ -139,7 +139,7 @@ fun PacoteTela(
 
 @Composable
 private fun CartaoSkinPacote(skin: SkinDetalhe, desejada: Boolean, aoTocar: () -> Unit, aoEstrela: () -> Unit) {
-    val forma = RoundedCornerShape(8.dp)
+    val forma = FormaCartaoPequeno
     val base = Modifier.fillMaxWidth()
     Surface(color = Cartao, shape = forma) {
         Column((if (desejada) base.border(1.5.dp, Destaque, forma) else base).clickable(onClick = aoTocar)) {

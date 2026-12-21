@@ -2,12 +2,15 @@ package br.lojavava.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,6 +24,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -37,6 +41,7 @@ import androidx.compose.ui.unit.sp
 import br.lojavava.galera.textoKd
 import br.lojavava.galera.textoPct
 import br.lojavava.perfil.DiaAtividade
+import br.lojavava.perfil.ResumoPeriodo
 import br.lojavava.perfil.ResumoSemana
 import br.lojavava.perfil.textoRr
 import java.time.LocalDate
@@ -63,31 +68,56 @@ fun BarraAbasPerfil(aba: AbaPerfil, aoEscolher: (AbaPerfil) -> Unit) {
 /** Barra de abas genérica: [rotulos], a aba [atual] (índice) e [aoEscolher] com o índice tocado. */
 @Composable
 fun BarraAbas(rotulos: List<String>, atual: Int, aoEscolher: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+    // Abas numeradas ("01 RESUMO"): o número e a linha de baixo ficam vermelhos na aba atual.
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
         rotulos.forEachIndexed { i, rotulo ->
             val selecionada = i == atual
-            Column(
-                Modifier.clickable { aoEscolher(i) }.padding(horizontal = 12.dp).padding(top = 10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
+            val cor by androidx.compose.animation.animateColorAsState(
+                if (selecionada) AcentoVal else Borda,
+                androidx.compose.animation.core.tween(if (efeitosLigados) 200 else 0),
+                label = "linha-aba",
+            )
+            Column(Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { aoEscolher(i) }.padding(end = 18.dp, top = 8.dp)) {
                 Text(
-                    rotulo,
-                    color = if (selecionada) Destaque else TextoFraco,
+                    "%02d".format(i + 1),
+                    color = if (selecionada) AcentoVal else TextoFraco.copy(alpha = 0.7f),
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp,
+                )
+                Text(
+                    rotulo.uppercase(),
+                    color = if (selecionada) Texto else TextoFraco,
                     fontWeight = if (selecionada) FontWeight.Bold else FontWeight.Normal,
-                    fontSize = 14.sp,
+                    fontSize = 12.sp,
+                    letterSpacing = 0.8.sp,
                     maxLines = 1,
                 )
-                Box(
-                    Modifier.padding(top = 8.dp).height(3.dp).fillMaxWidth()
-                        .background(if (selecionada) Destaque else Color.Transparent, RoundedCornerShape(2.dp)),
-                )
+                Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(2.dp).background(cor))
             }
         }
     }
 }
 
 /** Uma caixinha de número: [valor] em destaque e [rotulo] pequeno embaixo; [cor] null = [Texto]. */
-data class Celula(val valor: String, val rotulo: String, val cor: Color? = null)
+data class Celula(
+    val valor: String,
+    val rotulo: String,
+    val cor: Color? = null,
+    /** Com [numero] e [formato], o valor sobe de 0 até o número ao aparecer (e [valor] vira o texto final). */
+    val numero: Double? = null,
+    val formato: ((Double) -> String)? = null,
+)
+
+/** Célula de um inteiro que sobe até ele; [sinal] mostra "+" e o menos de verdade; [sufixo] vai depois ("%"). */
+fun celulaInt(valor: Int?, rotulo: String, cor: Color? = null, sinal: Boolean = false, sufixo: String = ""): Celula {
+    fun texto(n: Int) = (if (sinal && n > 0) "+$n" else if (n < 0) "−${-n}" else "$n") + sufixo
+    return if (valor == null) Celula("—", rotulo, cor) else Celula(texto(valor), rotulo, cor, valor.toDouble()) { texto(Math.round(it).toInt()) }
+}
+
+/** Célula de um K/D que sobe até ele (duas casas, vírgula). */
+fun celulaKd(kd: Double?, rotulo: String = "K/D"): Celula =
+    if (kd == null) Celula("—", rotulo) else Celula(textoKd(kd), rotulo, null, kd) { textoKd(it) }
 
 /** Cor da porcentagem de vitórias: verde a partir de 50 %, vermelho abaixo; sem dado, fraca. */
 @Composable
@@ -110,32 +140,48 @@ fun CartaoDesempenho(
     modifier: Modifier = Modifier,
     rotuloPct: String = "vitórias",
     aoTocar: (() -> Unit)? = null,
+    /** Posição na lista: atrasa a entrada para os cartões aparecerem em sequência. */
+    ordem: Int = 0,
     icone: @Composable () -> Unit = {},
 ) {
-    val forma = RoundedCornerShape(14.dp)
+    val forma = FormaCartao
     val cor = corVitorias(pct)
     Surface(
         color = Cartao,
         shape = forma,
-        modifier = modifier.fillMaxWidth().clip(forma).then(if (aoTocar != null) Modifier.clickable(onClick = aoTocar) else Modifier),
+        modifier = modifier.entrada(ordem).fillMaxWidth().clip(forma).then(if (aoTocar != null) Modifier.clickable(onClick = aoTocar) else Modifier),
     ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
+      Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+        Box(Modifier.width(4.dp).fillMaxHeight().background(AcentoVal))
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 icone()
                 Column(Modifier.weight(1f)) {
-                    Text(titulo, color = Texto, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(titulo.uppercase(), color = Texto, fontWeight = FontWeight.Bold, fontSize = 16.sp, letterSpacing = 0.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(subtitulo, color = TextoFraco, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Column(horizontalAlignment = Alignment.End) {
-                    Text(textoPct(pct), color = cor, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                    if (pct != null) {
+                        TextoContado(pct.toDouble(), { "${Math.round(it)}%" }, cor, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                    } else {
+                        Text(textoPct(pct), color = cor, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                    }
                     Text(rotuloPct, color = TextoFraco, fontSize = 11.sp)
                 }
             }
-            Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(4.dp).clip(CircleShape).background(CartaoAlto)) {
-                Box(Modifier.fillMaxWidth((pct ?: 0).coerceIn(0, 100) / 100f).height(4.dp).background(cor))
-            }
+            BarraInclinada(((pct ?: 0).coerceIn(0, 100)) / 100f, cor, Modifier.padding(top = 8.dp))
             if (celulas.isNotEmpty()) CelulasLinha(celulas, Modifier.padding(top = 8.dp))
         }
+      }
+    }
+}
+
+/** Barra de progresso de ponta inclinada que enche de 0 até [fracao] ao aparecer. */
+@Composable
+fun BarraInclinada(fracao: Float, cor: Color, modifier: Modifier = Modifier, altura: androidx.compose.ui.unit.Dp = 5.dp) {
+    val f = animarFracao(fracao.coerceIn(0f, 1f))
+    Box(modifier.fillMaxWidth().height(altura).clip(FormaParalelogramo(altura)).background(CartaoAlto)) {
+        Box(Modifier.fillMaxWidth(f).height(altura).clip(FormaParalelogramo(altura)).background(cor))
     }
 }
 
@@ -143,28 +189,56 @@ fun CartaoDesempenho(
 @Composable
 fun CelulasLinha(celulas: List<Celula>, modifier: Modifier = Modifier) {
     Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(CartaoAlto.copy(alpha = 0.6f)).padding(vertical = 7.dp),
+        modifier.fillMaxWidth().clip(FormaCartaoPequeno).background(CartaoAlto.copy(alpha = 0.6f)).padding(vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         celulas.forEachIndexed { i, c ->
             if (i > 0) Box(Modifier.width(1.dp).height(26.dp).background(Borda))
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(c.valor, color = c.cor ?: Texto, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1)
+                if (c.numero != null && c.formato != null) {
+                    TextoContado(c.numero, c.formato, c.cor ?: Texto, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                } else {
+                    Text(c.valor, color = c.cor ?: Texto, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1)
+                }
                 Text(c.rotulo, color = TextoFraco, fontSize = 11.sp, maxLines = 1)
             }
         }
     }
 }
 
+/** Resumo do ato: a faixa da semana (RR, partidas, V–D, K/D) e embaixo vitórias %, HS e ADR. */
+@Composable
+fun CartaoPeriodo(p: ResumoPeriodo) {
+    Surface(color = Cartao, shape = FormaCartao, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(horizontal = 4.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            CelulasLinha(
+                listOf(
+                    celulaInt(p.base.rr, "RR", p.base.rr?.let { corRr(it) }, sinal = true),
+                    celulaInt(p.base.partidas, "partidas"),
+                    Celula("${p.base.vitorias}–${p.base.derrotas}", "V–D"),
+                    celulaKd(p.base.kd),
+                ),
+            )
+            CelulasLinha(
+                listOf(
+                    celulaInt(p.vitoriasPct, "vitórias", corVitorias(p.vitoriasPct), sufixo = "%"),
+                    celulaInt(p.hs, "HS", sufixo = "%"),
+                    celulaInt(p.adr, "ADR"),
+                ),
+            )
+        }
+    }
+}
+
 @Composable
 fun CartaoSemana(r: ResumoSemana) {
-    Surface(color = Cartao, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+    Surface(color = Cartao, shape = FormaCartao, modifier = Modifier.fillMaxWidth()) {
         CelulasLinha(
             listOf(
-                Celula(r.rr?.let { textoRr(it).removeSuffix(" RR") } ?: "—", "RR", r.rr?.let { corRr(it) }),
-                Celula("${r.partidas}", "partidas"),
+                celulaInt(r.rr, "RR", r.rr?.let { corRr(it) }, sinal = true),
+                celulaInt(r.partidas, "partidas"),
                 Celula("${r.vitorias}–${r.derrotas}", "V–D"),
-                Celula(textoKd(r.kd), "K/D"),
+                celulaKd(r.kd),
             ),
             Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
         )
@@ -209,7 +283,7 @@ fun CalendarioAtividade(dias: Map<LocalDate, DiaAtividade>, hoje: LocalDate = Lo
         else -> d?.minutos?.toDouble()
     }
     val maximo = dias.values.filter { it.dia >= inicio }.mapNotNull { valor(it) }.maxOrNull() ?: 0.0
-    Surface(color = Cartao, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+    Surface(color = Cartao, shape = FormaCartao, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             ChipsLinha(METRICAS_ATIVIDADE, metrica) { metrica = it }
             BoxWithConstraints(Modifier.fillMaxWidth()) {

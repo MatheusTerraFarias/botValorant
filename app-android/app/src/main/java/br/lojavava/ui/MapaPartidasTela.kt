@@ -88,7 +88,7 @@ internal fun LinhaPartidaStat(p: PartidaStat, nomeMapa: String, faixa: String?, 
         false -> "Derrota"
         null -> "—"
     }
-    val forma = RoundedCornerShape(8.dp)
+    val forma = FormaCartaoPequeno
     Surface(color = Cartao, shape = forma, modifier = Modifier.fillMaxWidth().clip(forma).clickable(onClick = aoTocar)) {
         Box(Modifier.fillMaxWidth()) {
             // Faixa do mapa ao fundo, escurecida para o texto ler bem.

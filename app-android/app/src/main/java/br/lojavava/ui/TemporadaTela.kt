@@ -62,9 +62,9 @@ internal fun nomeAto(temporada: String, atos: Map<String, Ato>): String =
 /** Linha de chips que rola de lado; [selecionado] null = o chip "Todos"-like de valor null. */
 @Composable
 internal fun <T> ChipsLinha(opcoes: List<Pair<T, String>>, selecionado: T, aoEscolher: (T) -> Unit) {
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         for ((valor, rotulo) in opcoes) {
-            FilterChip(selected = valor == selecionado, onClick = { aoEscolher(valor) }, label = { Text(rotulo) })
+            ChipCortado(rotulo, valor == selecionado) { aoEscolher(valor) }
         }
     }
 }
@@ -133,7 +133,7 @@ fun TemporadaTela(
             ChipsLinha(atos.map { it.temporada to nomeAto(it.temporada, cat.first) }, atual.temporada) { escolhido = it }
         }
         item(key = "resumo") {
-            Surface(color = Cartao, shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
+            Surface(color = Cartao, shape = FormaCartaoPequeno, modifier = Modifier.fillMaxWidth()) {
                 Row(
                     Modifier.fillMaxWidth().padding(12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -155,7 +155,7 @@ fun TemporadaTela(
 
 @Composable
 private fun LinhaAgenteAto(s: StatAgenteCompleto, info: AgenteInfo?) {
-    Surface(color = Cartao, shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
+    Surface(color = Cartao, shape = FormaCartaoPequeno, modifier = Modifier.fillMaxWidth()) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,

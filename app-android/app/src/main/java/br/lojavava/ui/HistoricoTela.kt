@@ -151,7 +151,7 @@ private fun Subtitulo(texto: String) {
 
 @Composable
 private fun LinhaTop(skin: SkinDetalhe?, vezes: Int, aoTocar: () -> Unit) {
-    Surface(color = Cartao, shape = RoundedCornerShape(8.dp)) {
+    Surface(color = Cartao, shape = FormaCartaoPequeno) {
         Row(
             Modifier.fillMaxWidth().clickable(onClick = aoTocar).padding(8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -175,7 +175,7 @@ private fun LinhaTop(skin: SkinDetalhe?, vezes: Int, aoTocar: () -> Unit) {
 
 @Composable
 private fun CartaoDia(dia: DiaHistorico, skins: Map<String, SkinDetalhe>, aoAbrirSkin: (String) -> Unit) {
-    Surface(color = Cartao, shape = RoundedCornerShape(8.dp)) {
+    Surface(color = Cartao, shape = FormaCartaoPequeno) {
         Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(dataCurta(dia.data), color = Texto, fontWeight = FontWeight.Bold, fontSize = 14.sp)
             Grade(dia.diaria.map { Miniatura(it.id, precoVp(it.preco)) }, skins, aoAbrirSkin)

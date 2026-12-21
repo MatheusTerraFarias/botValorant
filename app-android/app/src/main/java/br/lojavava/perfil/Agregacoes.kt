@@ -72,8 +72,13 @@ data class StatCompanheiro(
 /** Filtro "outros" de [filtrarPorModo]: filas fora de [FILAS_COM_FILTRO]. */
 const val MODO_OUTROS = "outros"
 
+/** Filtro "personalizadas" de [filtrarPorModo]: partidas customizadas (a Riot manda a fila vazia ou "custom"). */
+const val MODO_PERSONALIZADAS = "personalizadas"
+
 /** Filas com filtro próprio, na ordem dos chips. */
-val FILAS_COM_FILTRO = listOf("competitive", "unrated", "swiftplay", "spikerush", "deathmatch")
+val FILAS_COM_FILTRO = listOf("competitive", "unrated", "swiftplay", "spikerush", "deathmatch", "hurm")
+
+private fun ehPersonalizada(fila: String) = fila.isBlank() || fila.equals("custom", ignoreCase = true)
 
 private fun kd(ps: List<PartidaStat>): Double {
     val k = ps.sumOf { it.k }
@@ -171,10 +176,14 @@ fun comCompanheiros(ps: List<PartidaStat>, membros: List<Membro>): List<StatComp
         )
     }.sortedWith(compareByDescending<StatCompanheiro> { it.partidas }.thenByDescending { it.vitorias ?: -1 })
 
-/** A fila está no [modo]? null = todos; [MODO_OUTROS] = fora de [FILAS_COM_FILTRO]; senão a fila exata. */
+/**
+ * A fila está no [modo]? null = todos; [MODO_PERSONALIZADAS] = customizadas; [MODO_OUTROS] = fora de
+ * [FILAS_COM_FILTRO] e das customizadas; senão a fila exata.
+ */
 fun noModo(fila: String, modo: String?): Boolean = when (modo) {
     null -> true
-    MODO_OUTROS -> fila.lowercase() !in FILAS_COM_FILTRO
+    MODO_PERSONALIZADAS -> ehPersonalizada(fila)
+    MODO_OUTROS -> fila.lowercase() !in FILAS_COM_FILTRO && !ehPersonalizada(fila)
     else -> fila.equals(modo, ignoreCase = true)
 }
 
@@ -185,15 +194,26 @@ data class ResumoSemana(val rr: Int?, val partidas: Int, val vitorias: Int, val 
 
 private const val DIA_MS = 24L * 60 * 60 * 1000
 
-fun resumoSemana(ps: List<PartidaStat>, agora: Long): ResumoSemana {
-    val semana = ps.filter { (it.inicio ?: 0L) >= agora - 7 * DIA_MS }
-    val rrs = semana.mapNotNull { it.rr }
-    return ResumoSemana(
-        rr = if (rrs.isEmpty()) null else rrs.sum(),
-        partidas = semana.size,
-        vitorias = semana.count { it.venceu == true },
-        derrotas = semana.count { it.venceu == false },
-        kd = if (semana.isEmpty()) null else kd(semana),
+fun resumoSemana(ps: List<PartidaStat>, agora: Long): ResumoSemana = resumoDesde(ps, agora - 7 * DIA_MS).base
+
+/** Resumo de um período (a semana, o ato): os números da semana mais vitórias %, HS % e ADR. */
+data class ResumoPeriodo(val base: ResumoSemana, val vitoriasPct: Int?, val hs: Int?, val adr: Int?)
+
+/** Partidas que começaram em [desde] (ms) ou depois; sem horário ficam de fora. */
+fun resumoDesde(ps: List<PartidaStat>, desde: Long): ResumoPeriodo {
+    val periodo = ps.filter { (it.inicio ?: 0L) >= desde }
+    val rrs = periodo.mapNotNull { it.rr }
+    return ResumoPeriodo(
+        base = ResumoSemana(
+            rr = if (rrs.isEmpty()) null else rrs.sum(),
+            partidas = periodo.size,
+            vitorias = periodo.count { it.venceu == true },
+            derrotas = periodo.count { it.venceu == false },
+            kd = if (periodo.isEmpty()) null else kd(periodo),
+        ),
+        vitoriasPct = pctVitorias(periodo),
+        hs = hs(periodo),
+        adr = adr(periodo),
     )
 }
 

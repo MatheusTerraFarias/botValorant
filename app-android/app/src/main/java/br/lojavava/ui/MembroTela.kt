@@ -67,6 +67,8 @@ internal fun MembroTela(
     aoAbrirPartida: (String) -> Unit = {},
     /** Lugar dele na lista por elo (1 = primeiro); 0 = não mostrar. */
     posicao: Int = 0,
+    /** Os números são do ato (e não da semana): muda os rótulos. */
+    doAto: Boolean = false,
 ) {
     var aba by rememberSaveable { mutableIntStateOf(0) }
     LazyColumn(
@@ -98,13 +100,13 @@ internal fun MembroTela(
             }
         }
         item(key = "stats") {
-            Surface(color = Cartao, shape = RoundedCornerShape(14.dp)) {
+            Surface(color = Cartao, shape = FormaCartao) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp)) {
                     CelulasLinha(
                         listOf(
                             Celula(
                                 if (m.rrSemana > 0) "+${m.rrSemana}" else if (m.rrSemana < 0) "−${-m.rrSemana}" else "0",
-                                "RR semana",
+                                if (doAto) "RR do ato" else "RR semana",
                                 corRrSemana(m.rrSemana),
                             ),
                             Celula(textoKd(m.kd), "K/D"),
@@ -113,7 +115,7 @@ internal fun MembroTela(
                         ),
                     )
                     Text(
-                        "Últimos 30 dias · ${m.partidasSemana} partidas na semana",
+                        if (doAto) "Ato atual · ${m.partidasSemana} partidas" else "Últimos 30 dias · ${m.partidasSemana} partidas na semana",
                         color = TextoFraco,
                         fontSize = 12.sp,
                         modifier = Modifier.padding(start = 8.dp, top = 6.dp, bottom = 4.dp),
@@ -130,7 +132,7 @@ internal fun MembroTela(
                 }
                 item(key = "titulo-favoritos") { TituloEstat("Mais jogados") }
                 item(key = "favoritos") {
-                    Surface(color = Cartao, shape = RoundedCornerShape(14.dp)) {
+                    Surface(color = Cartao, shape = FormaCartao) {
                         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             val agente = m.agenteTop?.let { cat.agentes[it] }
                             Favorito("Agente mais jogado", agente?.nome ?: "—", agente?.icone)
@@ -227,7 +229,7 @@ private fun Favorito(rotulo: String, nome: String, imagem: String?) {
 
 @Composable
 private fun SkinDaLoja(skin: SkinDetalhe?, modifier: Modifier, aoTocar: () -> Unit) {
-    Surface(color = Cartao, shape = RoundedCornerShape(8.dp), modifier = modifier) {
+    Surface(color = Cartao, shape = FormaCartaoPequeno, modifier = modifier) {
         Column(Modifier.clickable(onClick = aoTocar).padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.fillMaxWidth().aspectRatio(2f), contentAlignment = Alignment.Center) {
                 skin?.imagem?.let {

@@ -94,6 +94,8 @@ fun LojaTela(
     /** R$ por VP (null → reais escondidos) e abrir as Configurações (menu ⋮). */
     taxaVp: Double? = null,
     aoConfiguracoes: () -> Unit = {},
+    /** Raridade de cada skin (id do nível 1 → cor; as raras ganham brilho); vazio → sem brilho. */
+    raridades: Map<String, Raridade> = emptyMap(),
 ) {
     LaunchedEffect(sessao) { vm.carregar(sessao) }
     val estado by vm.estado.collectAsState()
@@ -162,7 +164,7 @@ fun LojaTela(
             modifier = Modifier.fillMaxSize(),
         ) {
             when {
-                mostrada != null -> Conteudo(mostrada, desejos, colecao, taxaVp, aoAbrirSkin, aoAbrirAcessorio)
+                mostrada != null -> Conteudo(mostrada, desejos, colecao, taxaVp, aoAbrirSkin, aoAbrirAcessorio, raridades)
                 estado is EstadoLoja.LoginExpirou -> Aviso(
                     titulo = "Seu login expirou",
                     texto = "A Riot pediu para você entrar de novo.",
@@ -328,6 +330,7 @@ private fun Conteudo(
     taxaVp: Double?,
     aoAbrirSkin: (String) -> Unit,
     aoAbrirAcessorio: (String, String, Int) -> Unit,
+    raridades: Map<String, Raridade> = emptyMap(),
 ) {
     val loja = p.loja
     LazyColumn(
@@ -347,6 +350,7 @@ private fun Conteudo(
                 nome = nomeSkin(p.skins[o.id]),
                 desejo = o.id in desejos,
                 jaTem = possui(colecao, o.id),
+                raridade = raridades[o.id.lowercase()],
                 aoTocar = { aoAbrirSkin(o.id) },
             ) {
                 Preco(precoVp(o.preco))
@@ -365,6 +369,7 @@ private fun Conteudo(
                     corTextoSelo = Color.White,
                     desejo = o.id in desejos,
                 jaTem = possui(colecao, o.id),
+                    raridade = raridades[o.id.lowercase()],
                     aoTocar = { aoAbrirSkin(o.id) },
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -401,7 +406,7 @@ private fun Conteudo(
 /** Saldo da conta no topo da loja; carrega à parte e nunca segura a loja. */
 @Composable
 private fun FaixaSaldo(p: EstadoLoja.Pronta, taxaVp: Double?) {
-    Surface(color = Cartao, shape = RoundedCornerShape(8.dp)) {
+    Surface(color = Cartao, shape = FormaCartaoPequeno) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -473,10 +478,11 @@ private fun CartaoItem(
     corTextoSelo: Color = SobreDestaque,
     desejo: Boolean = false,
     jaTem: Boolean = false,
+    raridade: Raridade? = null,
     aoTocar: (() -> Unit)? = null,
     preco: @Composable () -> Unit,
 ) {
-    Surface(color = Cartao, shape = RoundedCornerShape(8.dp)) {
+    Surface(color = Cartao, shape = FormaCartaoPequeno, modifier = Modifier.entrada().brilhoRaridade(raridade, FormaCartaoPequeno)) {
         val toque = if (aoTocar != null) Modifier.clickable(onClick = aoTocar) else Modifier
         Column(Modifier.fillMaxWidth().then(toque).padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Box(Modifier.fillMaxWidth().height(96.dp)) {

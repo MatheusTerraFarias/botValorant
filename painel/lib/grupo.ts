@@ -223,10 +223,10 @@ export async function grupoDoBot(agora: Date = new Date(), pagina = PAGINA): Pro
   );
 }
 
-const MAX_PARTIDAS_MEMBRO = 200;
+const MAX_PARTIDAS_MEMBRO = 1000; // uma página cheia do PostgREST; cabe um ato inteiro de quem joga muito
 
 /**
- * Partidas de `contaId` nos últimos `dias` (até 200, mais novas primeiro). Só para contas ativas
+ * Partidas de `contaId` nos últimos `dias` (até 1000, mais novas primeiro). Só para contas ativas
  * (ou a própria conta de quem pede); senão devolve null.
  */
 export async function partidasDoMembro(

@@ -284,6 +284,60 @@ def test_coletar_respeita_o_teto():
 
 
 @responses.activate
+def test_coletar_desde_passa_das_gravadas_e_para_ao_sair_do_ato():
+    responses.add(responses.GET, f"{PD}/personalization/v3/players/{PUUID}/playerloadout", json={})
+    responses.add(responses.GET, f"{PD}/mmr/v1/players/{PUUID}", json=MMR)
+    responses.add(responses.GET, f"{PD}/mmr/v1/players/{PUUID}/competitiveupdates", json={"Matches": []})
+    inicio_ato = 1_699_920_000_000  # 2023-11-14 00:00 UTC
+    # 45 partidas, da mais nova para a mais velha; as 30 primeiras são do ato, as demais são anteriores.
+    ids = [f"m{n}" for n in range(45)]
+    quando = {i: inicio_ato + (30 - n) * 1000 if n < 30 else inicio_ato - (n - 29) * 1000 for n, i in enumerate(ids)}
+
+    def historico(request):
+        ini = int(request.url.split("startIndex=")[1].split("&")[0])
+        return 200, {}, json.dumps({"History": [{"MatchID": i, "GameStartTime": quando[i]} for i in ids[ini:ini + 20]]})
+
+    responses.add_callback(responses.GET, f"{PD}/match-history/v1/history/{PUUID}", callback=historico)
+    for i in ids:
+        responses.add(responses.GET, f"{PD}/match-details/v1/matches/{i}", json=_detalhe(i))
+    repo = FakeRepoStats(existentes={"m5"})  # gravada na 1a pagina: a coleta normal pararia aqui
+    stats.coletar(_sessao(), "c1", repo, "2026-12-03", desde="2023-11-14")
+    # m0..m29 são do ato (GameStartTime >= início); m30.. são anteriores e ficam de fora.
+    assert sorted(p["match_id"] for p in repo.partidas) == sorted(f"m{n}" for n in range(30) if n != 5)
+    assert not any("matches/m35" in c.request.url for c in responses.calls)
+
+
+@responses.activate
+def test_coletar_desde_termina_quando_a_riot_responde_erro():
+    responses.add(responses.GET, f"{PD}/personalization/v3/players/{PUUID}/playerloadout", json={})
+    responses.add(responses.GET, f"{PD}/mmr/v1/players/{PUUID}", json=MMR)
+    responses.add(responses.GET, f"{PD}/mmr/v1/players/{PUUID}/competitiveupdates", json={"Matches": []})
+    ids = [f"m{n}" for n in range(20)]
+
+    def historico(request):
+        ini = int(request.url.split("startIndex=")[1].split("&")[0])
+        if ini >= 20:  # além do que a Riot guarda
+            return 400, {}, "{}"
+        return 200, {}, json.dumps({"History": [{"MatchID": i, "GameStartTime": 2_000_000_000_000} for i in ids]})
+
+    responses.add_callback(responses.GET, f"{PD}/match-history/v1/history/{PUUID}", callback=historico)
+    for i in ids:
+        responses.add(responses.GET, f"{PD}/match-details/v1/matches/{i}", json=_detalhe(i))
+    repo = FakeRepoStats()
+    stats.coletar(_sessao(), "c1", repo, "2026-12-03", desde="2026-10-14")
+    assert len(repo.partidas) == 20
+
+
+@responses.activate
+def test_coletar_desde_pelo_ambiente(monkeypatch):
+    monkeypatch.setenv("COLETA_DESDE", "1970-01-01")
+    _mock_riot(ids=("m1", "m2"))
+    repo = FakeRepoStats(existentes={"m1"})
+    stats.coletar(_sessao(), "c1", repo, "2026-12-03")
+    assert [p["match_id"] for p in repo.partidas] == ["m2"]
+
+
+@responses.activate
 def test_coletar_sem_card_ainda_grava_elo():
     _mock_riot(ids=())
     responses.replace(

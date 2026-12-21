@@ -147,10 +147,15 @@ class AgregacoesTest {
 
     @Test
     fun filtroPorModoComOutros() {
-        val ps = listOf(stat("1", fila = "competitive"), stat("2", fila = "Unrated"), stat("3", fila = "hurm"), stat("4", fila = ""))
-        assertEquals(listOf("1", "2", "3", "4"), filtrarPorModo(ps, null).map { it.id })
+        val ps = listOf(
+            stat("1", fila = "competitive"), stat("2", fila = "Unrated"), stat("3", fila = "hurm"),
+            stat("4", fila = ""), stat("5", fila = "ggteam"), stat("6", fila = "custom"),
+        )
+        assertEquals(listOf("1", "2", "3", "4", "5", "6"), filtrarPorModo(ps, null).map { it.id })
         assertEquals(listOf("2"), filtrarPorModo(ps, "unrated").map { it.id })
-        assertEquals(listOf("3", "4"), filtrarPorModo(ps, MODO_OUTROS).map { it.id })
+        assertEquals(listOf("3"), filtrarPorModo(ps, "hurm").map { it.id })
+        assertEquals(listOf("4", "6"), filtrarPorModo(ps, MODO_PERSONALIZADAS).map { it.id })
+        assertEquals(listOf("5"), filtrarPorModo(ps, MODO_OUTROS).map { it.id })
     }
 
     @Test

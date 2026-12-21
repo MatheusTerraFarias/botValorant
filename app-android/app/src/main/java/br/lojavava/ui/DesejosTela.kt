@@ -92,6 +92,8 @@ fun DesejosTela(
     /** Preço estimado das skins (para o total do pacote) e R$ por VP (null → sem reais). */
     fontePrecos: FontePrecos? = null,
     taxaVp: Double? = null,
+    /** Faixa logo abaixo do título (ex.: os chips da Coleção); some quando um pacote está aberto. */
+    cabecalho: (@Composable () -> Unit)? = null,
 ) {
     // Só para o total do pacote; falhou → o pacote não mostra total.
     val precos by produceState<Map<String, Int>>(emptyMap(), fontePrecos) {
@@ -134,21 +136,8 @@ fun DesejosTela(
             color = Texto,
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
         )
-        OutlinedTextField(
-            value = termo,
-            onValueChange = { termo = it },
-            placeholder = { Text("Buscar pacote ou skin", color = TextoFraco) },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = Texto,
-                unfocusedTextColor = Texto,
-                focusedBorderColor = Destaque,
-                unfocusedBorderColor = TextoFraco,
-                cursorColor = Destaque,
-            ),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-        )
+        cabecalho?.invoke()
+        CampoBusca(termo, { termo = it }, "Buscar pacote ou skin")
         if (d == null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             return@Column
@@ -229,7 +218,7 @@ internal fun TituloSecao(texto: String, modifier: Modifier = Modifier) {
 
 @Composable
 private fun CartaoPacote(pacote: Pacote, legenda: String, aoTocar: () -> Unit) {
-    Surface(color = Cartao, shape = RoundedCornerShape(8.dp)) {
+    Surface(color = Cartao, shape = FormaCartaoPequeno) {
         Column(Modifier.fillMaxWidth().clickable(onClick = aoTocar)) {
             Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(CartaoAlto), contentAlignment = Alignment.Center) {
                 pacote.imagem?.let {
@@ -258,7 +247,7 @@ private fun CartaoPacote(pacote: Pacote, legenda: String, aoTocar: () -> Unit) {
 
 @Composable
 private fun LinhaSkin(skin: SkinDetalhe?, desejada: Boolean, aoTocar: () -> Unit) {
-    Surface(color = Cartao, shape = RoundedCornerShape(8.dp)) {
+    Surface(color = Cartao, shape = FormaCartaoPequeno) {
         Row(
             Modifier.fillMaxWidth().clickable(onClick = aoTocar).padding(8.dp),
             verticalAlignment = Alignment.CenterVertically,

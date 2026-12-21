@@ -53,6 +53,10 @@ import br.lojavava.colecao.contarSkinsColecao
 import br.lojavava.colecao.filtrarColecao
 import br.lojavava.colecao.montarColecao
 import br.lojavava.dados.FonteCatalogo
+import br.lojavava.dados.FontePacotes
+import br.lojavava.colecao.progressoPorLinha
+import br.lojavava.desejos.Pacote
+import br.lojavava.desejos.agruparPacotes
 import br.lojavava.loja.ArmaCatalogo
 import br.lojavava.loja.SkinDetalhe
 import br.lojavava.loja.TierConteudo
@@ -84,6 +88,10 @@ fun ColecaoTela(
     aoAbrirSkin: (String) -> Unit,
     aoReconectar: () -> Unit,
     aoTentarDeNovo: () -> Unit,
+    /** Temas e pacotes (linhas de skins) para a aba "Linhas"; null esconde a aba. */
+    fontePacotes: FontePacotes? = null,
+    /** Lista de desejos dentro da Coleção: recebe o cabeçalho com os chips (Armas, Linhas, Desejos). Null esconde o chip. */
+    desejos: (@Composable (cabecalho: @Composable () -> Unit) -> Unit)? = null,
 ) {
     val dados by produceState<CatalogoColecao?>(null) {
         value = try {
@@ -94,11 +102,32 @@ fun ColecaoTela(
             CatalogoColecao(emptyMap(), emptyMap(), emptyMap(), true)
         }
     }
+    // Linhas de skins (Reaver, Oni…) para o progresso; só depois do catálogo de skins, falha deixa vazio.
+    val pacotes by produceState<List<Pacote>?>(null, dados?.skins, fontePacotes) {
+        val skins = dados?.skins ?: return@produceState
+        value = if (fontePacotes == null || skins.isEmpty()) emptyList() else try {
+            agruparPacotes(skins, fontePacotes.temas(), fontePacotes.bundles(), fontePacotes.niveisDePasse())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+    // 0 = Armas, 1 = Linhas, 2 = Desejos.
+    var modoCol by rememberSaveable { mutableStateOf(0) }
+    val chipsModo: @Composable () -> Unit = {
+        val opcoes = listOf(0 to "Armas", 1 to "Linhas") + (if (desejos != null) listOf(2 to "Desejos") else emptyList())
+        Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { ChipsLinha(opcoes, modoCol) { modoCol = it } }
+    }
     var termo by rememberSaveable { mutableStateOf("") }
     var armaAberta by rememberSaveable { mutableStateOf<String?>(null) }
     // Fica aqui (sempre na composição, salvável): a rolagem da grade volta igual da arma/skin.
     val estadoGrade = rememberLazyGridState()
 
+    if (modoCol == 2 && desejos != null) {
+        desejos(chipsModo)
+        return
+    }
     val d = dados
     val categorias = remember(estado, d, loadout) {
         if (estado is EstadoColecao.Pronta && d != null && d.armas.isNotEmpty()) {
@@ -157,21 +186,16 @@ fun ColecaoTela(
             )
             return@Column
         }
-        OutlinedTextField(
-            value = termo,
-            onValueChange = { termo = it },
-            placeholder = { Text("Buscar na coleção", color = TextoFraco) },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = Texto,
-                unfocusedTextColor = Texto,
-                focusedBorderColor = Destaque,
-                unfocusedBorderColor = TextoFraco,
-                cursorColor = Destaque,
-            ),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-        )
+        if (fontePacotes != null || desejos != null) {
+            chipsModo()
+            if (modoCol == 1 && fontePacotes != null) {
+                val ids = (estado as? EstadoColecao.Pronta)?.ids.orEmpty()
+                val linhas = remember(pacotes, ids) { pacotes?.let { progressoPorLinha(it, ids) } }
+                LinhasColecao(linhas, aoAbrirSkin)
+                return@Column
+            }
+        }
+        CampoBusca(termo, { termo = it }, "Buscar na coleção")
         if (categorias != null && termo.isBlank()) {
             GradeArmas(categorias, estadoGrade) { armaAberta = it.armaId }
             return@Column
@@ -247,7 +271,7 @@ private fun GradeArmas(
 
 @Composable
 private fun CartaoArma(arma: ArmaColecao, aoTocar: () -> Unit) {
-    Surface(color = Cartao, shape = RoundedCornerShape(8.dp)) {
+    Surface(color = Cartao, shape = FormaCartaoPequeno) {
         Column(Modifier.fillMaxWidth().clickable(onClick = aoTocar).padding(10.dp)) {
             Box(Modifier.fillMaxWidth().aspectRatio(2.4f), contentAlignment = Alignment.Center) {
                 ImagemArma(arma.imagemEquipada)
@@ -292,7 +316,7 @@ private fun AvisoColecao(texto: String, botao: String, aoClicar: () -> Unit) {
 
 @Composable
 private fun LinhaColecao(skin: SkinDetalhe, aoTocar: () -> Unit) {
-    Surface(color = Cartao, shape = RoundedCornerShape(8.dp)) {
+    Surface(color = Cartao, shape = FormaCartaoPequeno) {
         Row(
             Modifier.fillMaxWidth().clickable(onClick = aoTocar).padding(8.dp),
             verticalAlignment = Alignment.CenterVertically,
