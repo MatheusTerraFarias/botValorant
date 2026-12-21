@@ -575,6 +575,8 @@ fun App(fluxo: Fluxo) {
                                 fluxo::reconectar,
                                 { colecao.recarregar(); jogador.recarregar() },
                                 fontePacotes = fluxo.catalogo,
+                                carregarTipo = { tipo -> colecao.lerTipo(tipo) },
+                                aoAbrirAcessorio = { id, tipoId -> fluxo.aoAbrirAcessorio(id, tipoId, null) },
                                 // A lista de desejos agora é um chip da Coleção (Armas, Linhas, Desejos).
                                 desejos = { cabecalho ->
                                     DesejosTela(

@@ -55,6 +55,7 @@ import br.lojavava.colecao.montarColecao
 import br.lojavava.dados.FonteCatalogo
 import br.lojavava.dados.FontePacotes
 import br.lojavava.colecao.progressoPorLinha
+import br.lojavava.colecao.TipoItem
 import br.lojavava.desejos.Pacote
 import br.lojavava.desejos.agruparPacotes
 import br.lojavava.loja.ArmaCatalogo
@@ -92,6 +93,9 @@ fun ColecaoTela(
     fontePacotes: FontePacotes? = null,
     /** Lista de desejos dentro da Coleção: recebe o cabeçalho com os chips (Armas, Linhas, Desejos). Null esconde o chip. */
     desejos: (@Composable (cabecalho: @Composable () -> Unit) -> Unit)? = null,
+    /** Chaveiros, cards e títulos: lê os ids do tipo na Riot e abre a inspeção de um item. Null esconde esses chips. */
+    carregarTipo: (suspend (TipoItem) -> Set<String>)? = null,
+    aoAbrirAcessorio: ((id: String, tipoId: String) -> Unit)? = null,
 ) {
     val dados by produceState<CatalogoColecao?>(null) {
         value = try {
@@ -113,10 +117,12 @@ fun ColecaoTela(
             emptyList()
         }
     }
-    // 0 = Armas, 1 = Linhas, 2 = Desejos.
+    // 0 = Armas, 1 = Linhas, 2 = Desejos, 3 = Chaveiros, 4 = Cards, 5 = Títulos.
     var modoCol by rememberSaveable { mutableStateOf(0) }
     val chipsModo: @Composable () -> Unit = {
-        val opcoes = listOf(0 to "Armas", 1 to "Linhas") + (if (desejos != null) listOf(2 to "Desejos") else emptyList())
+        val opcoes = listOf(0 to "Armas") +
+            (if (carregarTipo != null) listOf(3 to "Chaveiros", 4 to "Cards", 5 to "Títulos") else emptyList()) +
+            listOf(1 to "Linhas") + (if (desejos != null) listOf(2 to "Desejos") else emptyList())
         Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { ChipsLinha(opcoes, modoCol) { modoCol = it } }
     }
     var termo by rememberSaveable { mutableStateOf("") }
@@ -172,6 +178,14 @@ fun ColecaoTela(
                 return@Column
             }
             else -> Unit
+        }
+        if (modoCol in 3..5 && carregarTipo != null && aoAbrirAcessorio != null) {
+            // Chaveiros, cards e títulos não esperam o catálogo de skins.
+            ItensColecaoTela(
+                TipoItem.entries[modoCol - 3], chipsModo, carregarTipo,
+                carregarCatalogo = { catalogo.acessorios() }, aoAbrir = aoAbrirAcessorio,
+            )
+            return@Column
         }
         if (grupos == null || d == null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }

@@ -163,9 +163,9 @@ suspend fun avisarDesejos(
     notificarLojaNova: ((String) -> Unit)? = null,
     notificarLogin: ((String) -> Unit)? = null,
     notificar: (String) -> Unit,
-) {
-    if (desejos.isEmpty() && aoLerLoja == null && notificarMercado == null && notificarLojaNova == null && notificarLogin == null) return
-    val ssid = cofre.ssid ?: return
+): Boolean {
+    if (desejos.isEmpty() && aoLerLoja == null && notificarMercado == null && notificarLojaNova == null && notificarLogin == null) return false
+    val ssid = cofre.ssid ?: return false
     val loja = try {
         val (json, renovado) = riot.buscarLoja(ssid)
         if (renovado != ssid) cofre.ssid = renovado
@@ -177,10 +177,10 @@ suspend fun avisarDesejos(
             notificarLogin(MSG_LOGIN_EXPIROU)
             memoria.loginAvisado = true
         }
-        return
+        return false
     } catch (_: Exception) {
         // CookieExpirado, rede ou JSON estranho: tenta de novo amanhã. Não loga (dados sensíveis).
-        return
+        return false
     }
     memoria.loginAvisado = false
     if (aoLerLoja != null) {
@@ -207,6 +207,8 @@ suspend fun avisarDesejos(
         }
     }
     val chave = chaveDaLoja(agoraSegundos(), loja.diariaSegundos)
+    // Ainda é a loja que já foi avisada (a Riot pode demorar uns minutos para trocar): quem agendou tenta de novo.
+    val lojaVelha = chave == memoria.ultimaLojaAvisada || chave == memoria.ultimaLojaNovaAvisada
     val achados = if (desejos.isEmpty() || chave == memoria.ultimaLojaAvisada) emptyList() else desejosNaLoja(desejos, loja)
     // Com desejo na loja, o aviso do desejo já é o "loja nova" do dia.
     if (notificarLojaNova != null && achados.isEmpty() && chave != memoria.ultimaLojaNovaAvisada && chave != memoria.ultimaLojaAvisada) {
@@ -214,10 +216,11 @@ suspend fun avisarDesejos(
         notificarLojaNova(textoLojaNova(loja.diaria.map { mapa[it.id].orEmpty() }))
         memoria.ultimaLojaNovaAvisada = chave
     }
-    if (achados.isEmpty()) return
+    if (achados.isEmpty()) return lojaVelha
     val mapa = nomesOuVazio(nomes)
     achados.forEach { id -> notificar(textoAviso(mapa[id]?.takeIf { it.isNotBlank() } ?: NOME_GENERICO)) }
     memoria.ultimaLojaAvisada = chave
+    return false
 }
 
 private suspend fun nomesOuVazio(nomes: suspend () -> Map<String, String>): Map<String, String> = try {
@@ -232,6 +235,8 @@ private suspend fun nomesOuVazio(nomes: suspend () -> Map<String, String>): Map<
 class AvisoDesejos(contexto: Context, params: WorkerParameters) : CoroutineWorker(contexto, params) {
     override suspend fun doWork(): Result {
         val ctx = applicationContext
+        val tentativa = inputData.getInt(CHAVE_TENTATIVA, 0)
+        var lojaVelha = false
         try {
             val http = OkHttpClient()
             val catalogo = Catalogo(http, ctx.cacheDir)
@@ -254,7 +259,7 @@ class AvisoDesejos(contexto: Context, params: WorkerParameters) : CoroutineWorke
                     notificar = { mostrarAviso(ctx, it, CANAL_ATUALIZACAO, "Atualização do app") },
                 )
             }
-            avisarDesejos(
+            lojaVelha = avisarDesejos(
                 riot = RiotCliente(http),
                 cofre = guardado,
                 desejos = Desejos(prefsDesejos(ctx)).lista(),
@@ -293,7 +298,12 @@ class AvisoDesejos(contexto: Context, params: WorkerParameters) : CoroutineWorke
         }
         // Só reagenda quando terminou de verdade: se o sistema interromper, o WorkManager
         // roda esta mesma tarefa de novo e ela reagenda no fim (sem duplicar).
-        agendarAvisoDesejos(ctx, depoisDeRodar = true)
+        if (lojaVelha && tentativa < MAX_TENTATIVAS) {
+            // A Riot ainda não trocou a loja: tenta de novo daqui a pouco, em vez de esperar o dia seguinte.
+            agendarRetentativaAviso(ctx, tentativa + 1)
+        } else {
+            agendarAvisoDesejos(ctx, depoisDeRodar = true)
+        }
         return Result.success()
     }
 }
@@ -350,6 +360,20 @@ fun agendarAvisoDesejos(ctx: Context, depoisDeRodar: Boolean = false) {
         .build()
     val politica = if (depoisDeRodar) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.KEEP
     WorkManager.getInstance(ctx).enqueueUniqueWork(NOME_TRABALHO, politica, pedido)
+}
+
+private const val CHAVE_TENTATIVA = "tentativa"
+
+/** Quantas vezes, de 2 em 2 minutos, o aviso volta a olhar a loja quando ela ainda não trocou. */
+private const val MAX_TENTATIVAS = 6
+
+private fun agendarRetentativaAviso(ctx: Context, tentativa: Int) {
+    val pedido = OneTimeWorkRequestBuilder<AvisoDesejos>()
+        .setInitialDelay(2, TimeUnit.MINUTES)
+        .setInputData(androidx.work.workDataOf(CHAVE_TENTATIVA to tentativa))
+        .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+        .build()
+    WorkManager.getInstance(ctx).enqueueUniqueWork(NOME_TRABALHO, ExistingWorkPolicy.APPEND_OR_REPLACE, pedido)
 }
 
 private fun mostrarAviso(ctx: Context, texto: String, canal: String = CANAL, nomeCanal: String = "Lista de desejos") {
