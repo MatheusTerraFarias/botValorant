@@ -92,19 +92,19 @@ export async function inserirContaPuuid(
   return res.status !== 409;
 }
 
-export async function contaPorChave(
-  hash: string,
-): Promise<{ id: string; nome: string; status: Conta["status"]; ativo: boolean } | null> {
-  const res = await chamar(
-    `?chave_app_hash=eq.${encodeURIComponent(hash)}&select=id,nome,status,ativo`,
+type ContaDaChave = { id: string; nome: string; status: Conta["status"]; ativo: boolean };
+
+/**
+ * A conta de uma chave do app. Cada aparelho tem a sua chave (tabela `chaves_app`, até 5 por conta),
+ * então um login novo não derruba os outros.
+ */
+export async function contaPorChave(hash: string): Promise<ContaDaChave | null> {
+  const res = await chamarSb(
+    "chaves_app",
+    `?hash=eq.${encodeURIComponent(hash)}&select=contas(id,nome,status,ativo)`,
   );
-  const linhas = (await res.json()) as {
-    id: string;
-    nome: string;
-    status: Conta["status"];
-    ativo: boolean;
-  }[];
-  return linhas[0] ?? null;
+  const linhas = (await res.json()) as { contas: ContaDaChave | null }[];
+  return linhas[0]?.contas ?? null;
 }
 
 /**
@@ -117,9 +117,11 @@ export async function atualizarSsidDaMesmaConta(
   puuid: string,
   ssid: string,
 ): Promise<{ tipo: "ok"; nome: string } | { tipo: "nenhuma" } | { tipo: "conflito" }> {
+  const dona = await contaPorChave(hash);
+  if (!dona) return { tipo: "nenhuma" };
   const p = encodeURIComponent(puuid);
   const res = await chamar(
-    `?chave_app_hash=eq.${encodeURIComponent(hash)}&or=(puuid.is.null,puuid.eq.${p})&select=nome`,
+    `${filtroId(dona.id)}&or=(puuid.is.null,puuid.eq.${p})&select=nome`,
     {
       method: "PATCH",
       body: { ssid, status: "novo", status_msg: null, puuid },
