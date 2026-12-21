@@ -168,9 +168,12 @@ def _coletar_stats(stats, sessao, conta: dict) -> None:
 
 def _processar_conta(
     conta: dict, cat: dict, cat_ac: dict | None, wpp: Wuzapi, grupo: str, forcar_acessorios: bool = False,
-    historico=None, stats=None,
+    historico=None, stats=None, pendentes: list | None = None,
 ) -> str | None:
-    """Envia UMA mensagem da conta (imagem com o nome da conta; lista em texto so se a imagem falhar); devolve a assinatura dos acessorios se incluidos."""
+    """Envia UMA mensagem da conta (imagem com o nome da conta; lista em texto so se a imagem falhar); devolve a assinatura dos acessorios se incluidos.
+
+    A coleta de estatisticas vai para [pendentes] (feita so depois que TODAS as lojas foram enviadas, para a
+    imagem de uma conta nao esperar a coleta das anteriores); sem a lista, coleta logo apos o envio."""
     nome = conta["nome"]
     try:
         sessao = riot.abrir_sessao(conta["ssid"])
@@ -182,11 +185,14 @@ def _processar_conta(
         raise
     # Persistir o ssid renovado mesmo que o envio falhe depois.
     conta["ssid"] = sessao.ssid
+    if pendentes is not None:
+        pendentes.append((conta, sessao))
     try:
         return _enviar_loja(conta, sessao.loja(), cat, cat_ac, wpp, grupo, forcar_acessorios, historico)
     finally:
-        # Depois do envio (mesma sessao, sem novo reauth); isolado.
-        _coletar_stats(stats, sessao, conta)
+        if pendentes is None:
+            # Depois do envio (mesma sessao, sem novo reauth); isolado.
+            _coletar_stats(stats, sessao, conta)
 
 
 def _enviar_loja(
@@ -272,10 +278,13 @@ def rodar(
         cat_ac = None
 
     codigo = 0
+    pendentes: list = []
     for conta in contas:
         ssid_antigo = conta.get("ssid")
         try:
-            assinatura = _processar_conta(conta, cat, cat_ac, wpp, grupo, forcar_acessorios, historico, stats)
+            assinatura = _processar_conta(
+                conta, cat, cat_ac, wpp, grupo, forcar_acessorios, historico, stats, pendentes,
+            )
         except riot.CookieExpirado:
             campos = {"status": "expirado", "status_msg": "Login expirou"}
             codigo = 1
@@ -299,4 +308,7 @@ def rodar(
         except Exception as e:
             log.error("Falha ao gravar status de %s: %s: %s", conta.get("nome"), type(e).__name__, e)
             codigo = 1
+    # As imagens ja foram todas; agora, sem pressa, as estatisticas de cada conta (nunca derrubam nada).
+    for conta, sessao in pendentes:
+        _coletar_stats(stats, sessao, conta)
     return codigo

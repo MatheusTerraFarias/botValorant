@@ -16,6 +16,21 @@ data class Novidade(
  */
 val NOVIDADES: List<Novidade> = listOf(
     Novidade(
+        codigo = 23,
+        versao = "1.10.1",
+        titulo = "Chaveiros, cards e títulos",
+        secoes = listOf(
+            "Novo" to listOf(
+                "Coleção: agora também mostra os seus chaveiros, cards e títulos, com busca. Toque num item para ver em detalhe.",
+                "Pixels: cada vídeo ganhou a miniatura, e os agentes que têm vídeo no mapa aparecem primeiro.",
+            ),
+            "Melhorias" to listOf(
+                "Dá para entrar na Riot em mais de um aparelho (até 5) sem derrubar o login dos outros.",
+                "O aviso de loja nova chega mais cedo (a partir das 21h02) e olha de novo a cada 2 minutos se a Riot ainda não trocou a loja.",
+            ),
+        ),
+    ),
+    Novidade(
         codigo = 22,
         versao = "1.10.0",
         titulo = "Miras, Pixels e visual novo",

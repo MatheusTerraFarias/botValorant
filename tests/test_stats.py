@@ -413,6 +413,23 @@ def test_rodar_coleta_apos_envio_com_a_mesma_sessao(monkeypatch):
     assert ordem[1][1] is not None
 
 
+def test_rodar_envia_todas_as_lojas_antes_de_coletar_as_estatisticas(monkeypatch):
+    preparar(monkeypatch, {"a": ([Oferta("s1", 875)], "a"), "b": ([Oferta("s2", 875)], "b")})
+    ordem = []
+    wpp = FakeWpp()
+    orig = wpp.imagem_bytes
+
+    def imagem(*a):
+        ordem.append("envio")
+        orig(*a)
+
+    wpp.imagem_bytes = imagem
+    monkeypatch.setattr(stats, "coletar", lambda s, cid, repo, data: ordem.append("coleta"))
+    repo = FakeRepo([{"nome": "A", "ssid": "a"}, {"nome": "B", "ssid": "b"}])
+    assert main.rodar(repo, wpp, GRUPO, stats=FakeRepoStats()) == 0
+    assert ordem == ["envio", "envio", "coleta", "coleta"]
+
+
 def test_falha_da_coleta_nao_impede_envio(monkeypatch, caplog):
     preparar(monkeypatch, {"a": ([Oferta("s1", 875)], "a")})
 

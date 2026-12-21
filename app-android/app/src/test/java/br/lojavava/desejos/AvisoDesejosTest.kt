@@ -236,6 +236,21 @@ class AvisosNovosTest {
     }
 
     @Test
+    fun `devolve true quando a loja ainda e a que ja foi avisada e false quando e nova`() = runTest {
+        val memoria = MemoriaFalsa()
+        val nova = avisarDesejos(
+            LojaFalsa(), CofreFalso(), emptySet(), { emptyMap() },
+            memoria = memoria, agoraSegundos = { 100_000L }, notificarLojaNova = {},
+        ) {}
+        assertEquals(false, nova)
+        val velha = avisarDesejos(
+            LojaFalsa(), CofreFalso(), emptySet(), { emptyMap() },
+            memoria = memoria, agoraSegundos = { 100_000L }, notificarLojaNova = {},
+        ) {}
+        assertEquals(true, velha)
+    }
+
+    @Test
     fun `desejo na loja vale como aviso da loja nova sem duplicar`() = runTest {
         val desejos = mutableListOf<String>()
         val novas = mutableListOf<String>()

@@ -199,6 +199,7 @@ class ColecaoViewModel(
 
     fun recarregar() {
         trabalho?.cancel()
+        porTipo.clear()
         _estado.value = EstadoColecao.Carregando
         trabalho = viewModelScope.launch { _estado.value = buscar() }
     }
@@ -207,11 +208,12 @@ class ColecaoViewModel(
         trabalho?.cancel()
         trabalho = null
         sessaoCarregada = null
+        porTipo.clear()
         _estado.value = EstadoColecao.Carregando
     }
 
     private suspend fun buscar(): EstadoColecao = try {
-        EstadoColecao.Pronta(parseColecao(lerComRetentativa()))
+        EstadoColecao.Pronta(parseColecao(lerComRetentativa(TIPO_SKIN)))
     } catch (e: CancellationException) {
         throw e
     } catch (_: CookieExpirado) {
@@ -221,11 +223,17 @@ class ColecaoViewModel(
         EstadoColecao.Erro(MSG_ERRO_COLECAO)
     }
 
-    private suspend fun lerComRetentativa(): JsonObject {
+    /** Os ids (minúsculos) que a pessoa tem de um tipo de item (chaveiro, card, título), guardados até a coleção recarregar. */
+    suspend fun lerTipo(tipo: TipoItem): Set<String> =
+        porTipo[tipo] ?: parseColecao(lerComRetentativa(tipo.id)).also { porTipo[tipo] = it }
+
+    private val porTipo = HashMap<TipoItem, Set<String>>()
+
+    private suspend fun lerComRetentativa(tipo: String): JsonObject {
         val s = sessaoAtual()
         if (s != null) {
             try {
-                return riot.get(s, caminho(s))
+                return riot.get(s, caminho(s, tipo))
             } catch (e: RiotHttp) {
                 if (e.codigo != 400 && e.codigo != 401) throw e
             }
@@ -233,8 +241,8 @@ class ColecaoViewModel(
         val ssid = lerSsid() ?: throw CookieExpirado()
         val nova = riot.abrirSessao(ssid)
         if (nova.ssid != ssid) guardarSsid(nova.ssid)
-        return riot.get(nova, caminho(nova))
+        return riot.get(nova, caminho(nova, tipo))
     }
 
-    private fun caminho(s: SessaoRiot) = "store/v1/entitlements/${s.puuid}/$TIPO_SKIN"
+    private fun caminho(s: SessaoRiot, tipo: String) = "store/v1/entitlements/${s.puuid}/$tipo"
 }

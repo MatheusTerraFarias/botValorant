@@ -48,24 +48,24 @@ class DesejosTest {
     }
 
     @Test
-    fun `proxima execucao as 23h UTC e 1h10`() {
+    fun `proxima execucao as 23h UTC e 1h02`() {
         assertEquals(
-            Duration.ofMinutes(70),
+            Duration.ofMinutes(62),
             proximaExecucao(Instant.parse("2026-12-02T23:00:00Z")),
         )
     }
 
     @Test
-    fun `proxima execucao as 00h20 UTC e 23h50`() {
+    fun `proxima execucao as 00h20 UTC e 23h42`() {
         assertEquals(
-            Duration.ofHours(23).plusMinutes(50),
+            Duration.ofHours(23).plusMinutes(42),
             proximaExecucao(Instant.parse("2026-12-03T00:20:00Z")),
         )
     }
 
     @Test
-    fun `exatamente 00h10 UTC agenda para o dia seguinte`() {
-        assertEquals(Duration.ofHours(24), proximaExecucao(Instant.parse("2026-12-03T00:10:00Z")))
+    fun `exatamente 00h02 UTC agenda para o dia seguinte`() {
+        assertEquals(Duration.ofHours(24), proximaExecucao(Instant.parse("2026-12-03T00:02:00Z")))
     }
 
     @Test

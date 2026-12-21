@@ -54,10 +54,10 @@ fun desejosNaLoja(desejos: Set<String>, loja: Loja): List<String> {
     return ids.map { it.lowercase() }.filter { it in alvo }.distinct()
 }
 
-/** A loja troca às 00:00 UTC; o aviso roda às 00:10 UTC (21h10 de Brasília). */
-private val HORA_AVISO: LocalTime = LocalTime.of(0, 10)
+/** A loja troca às 00:00 UTC; o aviso roda às 00:02 UTC (21h02 de Brasília) e tenta de novo se a loja ainda for a de ontem. */
+private val HORA_AVISO: LocalTime = LocalTime.of(0, 2)
 
-/** Quanto falta até a próxima 00:10 UTC (estritamente depois de [agoraUtc]). */
+/** Quanto falta até a próxima 00:02 UTC (estritamente depois de [agoraUtc]). */
 fun proximaExecucao(agoraUtc: Instant): Duration {
     val agora = agoraUtc.atOffset(ZoneOffset.UTC)
     var alvo = agora.toLocalDate().atTime(HORA_AVISO).atOffset(ZoneOffset.UTC)
