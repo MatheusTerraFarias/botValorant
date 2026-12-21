@@ -1,0 +1,359 @@
+# mapa|agente|lado(ataque/defesa/ambos)|id do YouTube|tipo(v=video,s=short)|titulo|canal  (mapa * = todos os mapas)
+Haven|Sova|ambos|HYppgxvsoeo|s|Haven Sova Recon Lineup for C Default|ProLineups
+Bind|Sova|ambos|ITRTFn5K31A|s|Bind Sova Recon Lineup for B Long|ProLineups
+Lotus|Sova|ambos|AqB-Kq0YP2Q|s|Lotus Sova Double Shock Darts Combo for C Default|ProLineups
+Corrode|Sova|ambos|180CbHZEG_I|s|Corrode Sova Recon Lineup for Middle|ProLineups
+Abyss|Sova|ambos|bhj3ux2ANnc|s|Abyss Sova Recon Lineup for A Site Fast|ProLineups
+Bind|Sova|ambos|Q53O-ldPgW0|s|Bind Sova Shock Dart Lineup to Destroy Chamber Trap|ProLineups
+Lotus|Sova|ambos|Ml21tNqodCY|s|Lotus Sova Shock Dart for Chamber Teleport|ProLineups
+Haven|Sova|ambos|Xd5zlj1Z0wA|s|Haven Best Sova Recon Lineup for C Site|ProLineups
+Summit|Phoenix|ambos|UKq2B1LTQFs|s|Summit Phoenix Molly & Flash Lineup|ProLineups
+Summit|Raze|ambos|o-oPDOFpnAQ|s|Summit Raze Lineups for B Site|ProLineups
+Corrode|Sova|ambos|aUEJfXwK_OQ|s|Corrode Best Sova Recon Lineup|ProLineups
+Lotus|Brimstone|ambos|u0UbxyQ4fsU|s|Lotus Brimstone Molly Lineup for C Site Default|ProLineups
+Lotus|Sova|ambos|4WSpCvu-ZGc|s|Lotus Sova Recon Lineup for B Site Drone Combo|ProLineups
+Haven|Sova|defesa|DN01Uh838oc|s|Haven Sova Recon Lineup for C Retake Site|ProLineups
+Bind|Sova|ambos|K0Dbk2aMT5w|s|Bind Sova Shock Darts for B Main|ProLineups
+Corrode|Sova|ambos|c8EI6ZuZVJI|s|Corrode Sova Recon Lineup for B Site Fast|ProLineups
+Haven|Sova|ambos|r9YbpflJt1Q|s|Haven Sova Recon Lineup for A Site Antenna|ProLineups
+Haven|Sova|ambos|XF6q_kbGqTI|s|Haven Sova Shock Dart for Fake Behind|ProLineups
+Bind|Sova|ambos|zyoe4wiWvWc|s|Bind Sova Recon Lineup for B Site Default|ProLineups
+Haven|Sova|ambos|2mRN0-qYZ_0|s|Haven Sova Shock Dart for A Main|ProLineups
+Haven|Sova|ambos|HRCk1-4V8xQ|s|Haven Sova Recon Lineup for A Site Full|ProLineups
+Haven|Brimstone|ambos|vUTbd_lbqNw|s|Haven Brimstone B Site to C Site Lurk Molly Lineup|ProLineups
+Bind|Brimstone|ambos|sZKkIB4Q-p0|s|Bind Brimstone Lineup for A Site on B|ProLineups
+Abyss|Sova|ambos|kYFWUAzlqxs|s|Abyss Best Sova Recon A Site for Drone|ProLineups
+Bind|Phoenix|ambos|nG7DL3Sl7Ls|s|Bind Phoenix Lineup for A Main|ProLineups
+Bind|Sova|ambos|GFViAwbNcQQ|s|Bind Sova Recon Lineup for A Lobby|ProLineups
+Bind|Phoenix|ambos|Qj7GVDhAoW8|s|Bind Phoenix Lineup for B Main|ProLineups
+Summit|Sova|ambos|eEX-aEFAo5I|s|Summit Sova Shock Darts Lineup for A Orb|ProLineups
+Corrode|Fade|ambos|gRiXENsCFhQ|s|Corrode Fade Lineup for B Site|ProLineups
+Corrode|Sova|ambos|X7ToTR64qWE|s|Corrode Sova Recon Lineup for B Site|ProLineups
+Bind|Brimstone|ambos|DRjDJaFXOkk|s|Bind Brimstone Lineup for B Shower|ProLineups
+Corrode|Fade|ambos|lcV2f8K1lnw|s|Corrode Fade Lineup for A Main Rush|ProLineups
+Bind|Brimstone|ambos|pv4aODlKNzI|s|Bind Brimstone Lineup for A Site in Short Box|ProLineups
+Corrode|Sova|ambos|OcDaXynt4Zo|s|Corrode Sova Recon Lineup for A Main Info|ProLineups
+Bind|Sova|ambos|lvpbg2YShI4|s|Bind Sova Recon Lineup for A Main Info|ProLineups
+Bind|Brimstone|ambos|TzYI4vdlYdI|s|Bind Brimstone Lineups for A Default Site|ProLineups
+Bind|Brimstone|ambos|rsTXmDegAiQ|s|Bind Brimstone Lineup for B Default Site|ProLineups
+Abyss|Sova|ambos|fXRsy6gK_gc|s|Abyss Sova Double Shock Darts for A Site Default|ProLineups
+Ascent|Sova|ambos|D1i7ykhu_g0|s|Ascent Sova Double Shock Darts Lineup for B Site Line|ProLineups
+Haven|Sova|ambos|mQ0LsjM_2no|s|Haven Sova Recon Lineup for Double Door|ProLineups
+Ascent|Sova|ambos|8VZDykarKT0|s|Ascent Sova Shock Dart Combo A Main|ProLineups
+Lotus|Neon|ambos|xhfj4x3_Pc8|s|Lotus Neon Lineup for C Main with Medal|ProLineups
+Ascent|Sova|ambos|0vsvotB9N2o|s|Ascent Sova Shock Dart for A Site with Medal|ProLineups
+Sunset|Sova|ambos|d8MwPNFBmhQ|s|Sunset Sova Recon Lineup for B Main with Medal|ProLineups
+Ascent|Sova|defesa|TpT6P1sSPYY|s|Ascent Sova Recon Lineup for A Site Retake with Medal|ProLineups
+Sunset|Sova|ambos|dLFUX4Ik3N0|s|Sunset Sova Recon Lineup for A Site Info|ProLineups
+Split|Sova|ambos|bALY5lloQ6I|s|Split Sova Recon Lineup for B Main Info|ProLineups
+Abyss|Brimstone|ambos|yHu9zdRFYzI|s|Abyss Brimstone Lineup for B Site Default Box|ProLineups
+Lotus|Sova|ambos|VjqcglV62ss|s|Lotus Sova Recon Lineup for B Site Info|ProLineups
+Haven|Sova|ambos|m89fvUewP4s|s|Haven Sova Recon Lineup for C Back Site Info|ProLineups
+Haven|Sova|ambos|KX7zOTlAeew|s|Haven Sova Recon Lineup for A Long Info|ProLineups
+Ascent|Sova|ambos|YzO5U4HXJx4|s|Ascent Sova Recon Lineup for A Site Generator|ProLineups
+Abyss|Sova|ambos|9obHH3-lKr4|s|Abyss Sova Recon Lineup for A Back Site|ProLineups
+Ascent|Sova|ambos|V_rA12dlWKc|s|Ascent Sova Recon Lineup for A Site Default Back|ProLineups
+Ascent|Brimstone|ambos|JtYjvEMqBQ0|s|Ascent Brimstone Molly Lineup for A Site Default|ProLineups
+Split|Sova|ambos|UQ0GSyy_tIk|s|Split Sova Recon Lineup for B Underheaven Info|ProLineups
+Summit|Cypher|ambos|88BA9q8bHr0|s|Summit Raze Paint Shells Lineup for B Site Cypher Trap Destroyed|ProLineups
+Split|Brimstone|ambos|RawXZp8TjrI|s|Split Brimstone Lineup for B Default CT|ProLineups
+Abyss|Sova|ambos|h-OkuGm52sM|s|Abyss Sova Recon for B Main Info|ProLineups
+Abyss|Sova|ambos|YJ8xWKMGFUo|s|Abyss Sova Recon Lineup for A Site Best Combo|ProLineups
+Haven|Sova|ambos|Uq5xhf54-OA|s|Haven Sova Recon Lineup for A Site Full HD|ProLineups
+Lotus|Sova|ambos|S-9-2g_W8kE|s|Lotus Sova Recon Lineup for Fake A Rush|ProLineups
+Haven|Sova|ambos|l-EDCyriKXA|s|Haven Sova Recon Lineup for B Back Site Info|ProLineups
+Haven|Sova|ambos|glI8Tc4N0_c|s|Haven Sova Shock Dart for Fake Behind Info|ProLineups
+Breeze|Sova|defesa|5C-vAP0vhHA|s|Breeze Sova Double Shock Darts for A Site Retake|ProLineups
+Summit|Brimstone|ambos|Ee-JH83UJ1U|s|Summit Brimstone Molly Lineup for B Site Default|ProLineups
+Haven|Sova|ambos|7Ma2DLXjRyU|s|Haven Sova Shock Darts for Cypher Traps A Main|ProLineups
+Sunset|Sova|ambos|AL_JUJCnPTo|s|Sunset Sova Recon Lineup for B Site Fast Info|ProLineups
+Sunset|Sova|ambos|O7Hjd9CReTU|s|Sunset Sova Recon Lineup for A Elbow Fast Info|ProLineups
+Sunset|Sova|ambos|4pVvlOn2xwc|s|Sunset Sova Recon Lineup for B Back Site|ProLineups
+Summit|Sova|ambos|8ujgRxbD238|s|Summit Sova Recon Lineup for B Site|ProLineups
+Summit|Brimstone|ambos|2lBaXvuyB0s|s|Summit Brimstone 2 Lineup one Position|ProLineups
+Summit|Sova|ambos|8ncYjMBdMtE|s|Summit Sova Recon Lineup for A Site|ProLineups
+Summit|Phoenix|ambos|vnnxrfhey9Y|s|Summit Phoenix Hot Hands and Curveball Combo Lineup for A Main|ProLineups
+Ascent|Phoenix|ambos|mA-2tyVBek0|s|Ascent Phoenix A Main Prolineup|ProLineups
+Summit|Gekko|ambos|YaJA9-tcc7Q|s|Summit Gekko Lineups for A Door|ProLineups
+Ascent|Sova|ambos|lUtaZKDtJ74|s|Ascent Sova Double Shock Darts for A Site Behind Green Box|ProLineups
+Ascent|Sova|ambos|5a4wUHFDdYE|s|Ascent Sova Double Shock Darts Combo for B Stairs|ProLineups
+Ascent|Phoenix|ambos|MGd9251stoM|s|Ascent Phoenix Lineup Combo for B Main|ProLineups
+Ascent|Sova|ambos|qfQqkK9OcSc|s|Ascent Sova Recon Lineup for Under Heaven Bug|ProLineups
+Ascent|Sova|ambos|QVdeeNjooyk|s|Ascent Sova Double Shock Dart for B Site Default|ProLineups
+Ascent|Sova|ambos|hGXBeup2ykE|s|Ascent Sova Recon Lineup for A Main|ProLineups
+Ascent|Sova|ambos|65Xvtp9odnY|s|Ascent Sova Recon Lineup for A Site|ProLineups
+Ascent|Brimstone|ambos|dtd30nphmF0|s|Ascent Brimstone Molly Lineup for Green Box Spike|ProLineups
+Fracture|Brimstone|ambos|vj6m_vf13pg|s|Fracture Perfect Brimstone Lineup for B Default Box|ProLineups
+Fracture|Brimstone|ambos|OQz9KoEeaYM|s|Fracture Brimstone Molly Lineup for B Corner|ProLineups
+Fracture|Brimstone|ambos|8gcyo-Dd3Zc|s|Fracture Brimstone Lineup for B Default Perfect Molly|ProLineups
+Haven|Sova|ambos|Sc-xIy5ivjE|s|Haven Sova Double Shock Darts Lineup for C Default|ProLineups
+Bind|Sova|ambos|Ps5OfMikq7E|s|Bind Sova Recon Lineup for B Site|ProLineups
+Fracture|Sage|ambos|8ejFKjk_j4Q|s|Fracture Sage Slow Orb & Tejo Lineup for A Lift|ProLineups
+Lotus|Neon|ambos|SyAxL3WP6Ls|s|Lotus Neon Relay Bolt Lineup for C Rush|ProLineups
+Fracture|Brimstone|ambos|eM3Vq0xDNjc|s|Fracture Brimstone Molly Lineup for A Main Box|ProLineups
+Fracture|Sova|ambos|4CYxN7QIV9g|s|Fracture Sova Recon Lineup for A Main Glass|ProLineups
+Lotus|Brimstone|ambos|jtTPMYfVzEQ|s|Lotus Brimstone Lineup for C Stairs|ProLineups
+Lotus|Brimstone|ambos|fAe6HfkmXMI|s|Lotus Brimstone Lineup for C Open Site|ProLineups
+Lotus|Sova|ambos|8DWCptOJk1I|s|Lotus Sova Recon Lineup for A Main Odin Player|ProLineups
+Breeze|Sova|ambos|BR5AnsZf884|s|Breeze Sova Recon Lineup for Fake B|ProLineups
+Bind|Sova|ambos|n9Qs2Rm6DNU|s|Bind Sova Recon Lineup for Shower Peek|ProLineups
+Haven|Sova|ambos|tVuXy_8hb8U|s|Haven Sova Recon Lineup for Middle|ProLineups
+Corrode|Sova|ambos|rJX8KDfjMRo|s|Corrode Sova Recon Lineup for A Fast Info|ProLineups
+Bind|Brimstone|ambos|m6tdWWCyi2A|s|Bind Brimstone Lineup for Showers Green Box|ProLineups
+Split|Sage|ambos|e0tDelRGE-4|s|Split Sage Slow Orb Combo for B Rush|ProLineups
+Haven|Sova|ambos|z0Vulov37QI|s|Haven Sova Recon Lineup for C Back Site Platform|ProLineups
+Breeze|Sova|ambos|dTzicPYPU4Q|s|Breeze Sova Recon Lineup for A Site Fake|ProLineups
+Breeze|Brimstone|ambos|JlLUfZGK72Y|s|Breeze Brimstone Lineup for A Site Mid Lurk|ProLineups
+Breeze|Yoru|ambos|Do_0ZuD-oDI|s|Breeze Yoru Teleport Rotation from A to B Back Site|ProLineups
+Breeze|Brimstone|ambos|ghqFHQXf1kA|s|Breeze Brimstone Lineup for B Site Undodgeable|ProLineups
+Breeze|Sova|ambos|OEG8arBlBqY|s|Breeze Sova Recon Lineup for B Back Site Reveal|ProLineups
+Breeze|Sova|ambos|BF4x6jBq0RQ|s|Breeze Sova Recon Lineup for Split A Rush|ProLineups
+Bind|Brimstone|ambos|_tmz8Z-DYgo|s|Bind Brimstone Lineup for A Default Pixel Bounce|ProLineups
+Corrode|Sova|ambos|YDTQwIsoj4E|s|Corrode Sova Recon Lineup B Site|ProLineups
+Abyss|Brimstone|ambos|C3yCcd3DeEE|s|Abyss Brimstone New Spike Spot Lineup|ProLineups
+Split|Veto|defesa|_Wh7AS4nY-0|s|Split Veto Setup Lineup - B Heaven Chokehold|ProLineups
+Sunset|Sova|ambos|FApdYieqzKc|s|Sunset Sova Recon Lineup - B Back Site|ProLineups
+Split|Veto|ambos|2SJhZwiU2do|s|Split Veto Interceptor Lineup - B Site Best Setup|ProLineups
+Split|Veto|defesa|X0gPtTcm9SY|s|Split Veto Chokehold Lineup - A Heaven Anti Rush|ProLineups
+Split|Brimstone|ambos|Itdk47buTR8|s|Split Brimstone Molly Lineup - B Open Site|ProLineups
+Split|Brimstone|ambos|sznxaarOXVc|s|Split Brimstone Molly Lineup - A Site Corner|ProLineups
+Split|Sova|ambos|lBLWRp1PGPw|s|Split Sova Recon Lineup - B Lobby|ProLineups
+Split|Sova|ambos|0r7eScW47hc|s|Split Sova Recon Lineup - A Site Info|ProLineups
+Split|Sova|ambos|Csoj6Mv0k64|s|Split Sova Recon Lineup - B Main Slow Info|ProLineups
+Split|Sage|ambos|zukGnvzSq5I|s|Split Sage Slow Lineup - B Heaven|ProLineups
+Haven|Yoru|defesa|dPUtUrkqzjI|s|Haven Yoru Blindside Lineup - C Retake Flash|ProLineups
+Pearl|Sova|ambos|-Pt__pXLJQg|s|Pearl Sova Recon Lineup - B Back Site|ProLineups
+Pearl|Brimstone|ambos|myT12AMsweY|s|Pearl Brimstone Lineup - A Site Default Perfect Bounce|ProLineups
+Pearl|Brimstone|ambos|QhB5jCz0exk|s|Pearl Brimstone Lineup - B Close Box|ProLineups
+Sunset|Sova|ambos|1OGJV6hmK1Y|s|Sunset Sova Recon Lineup - B Main Middle Info|ProLineups
+Haven|Brimstone|ambos|rbQY8m1bdiY|s|Haven Brimstone Lineup - A Site Perfect Molly Via: @lineupmaster|ProLineups
+Lotus|Brimstone|ambos|bmR2d3ylOgo|s|Lotus Brimstone Lineup -B Site Pit|ProLineups
+Sunset|Sova|ambos|JXSobzLBDzI|s|Sunset Sova Recon Lineup - A Main Rope Info Via: @lineupmaster|ProLineups
+Lotus|Brimstone|ambos|eH3P7YVgeb4|s|Lotus Brimstone Lineup - A Site Undodgeable Molly|ProLineups
+Corrode|Sova|ambos|_foXDYX2PPo|s|Corrode Sova Recon Lineup - B Site Tower|ProLineups
+Haven|Sova|ambos|MLyZpo-hjkU|s|Haven Sova Recon Lineup - B Back Site Info|ProLineups
+Haven|Sova|ambos|pH4AH-i5n7M|s|Haven Sova Recon Lineup - C Main Tree Info Via: @lineupmaster|ProLineups
+Abyss|Sova|ambos|aIy58mm7ChE|s|Abyss Sova Recon Lineup - B Site Info|ProLineups
+Ascent|Brimstone|ambos|Ffrr8t44NW0|s|Ascent Brimstone Lineup - Perfect Pixel A Default|ProLineups
+Ascent|Sova|ambos|JYosdAvP3Ng|s|Ascent Sova Recon Lineup - B Back Main Fast Info|ProLineups
+Ascent|Fade|defesa|QIx_4dFGjeY|s|Ascent Fade Haunt Lineup - A Retake Heaven|ProLineups
+Ascent|Brimstone|ambos|7MW0BEG-_XY|s|Ascent Brimstone Lineup - B Default Main|ProLineups
+Ascent|Gekko|ambos|mA8jayNhV0Y|s|Ascent Gekko Mosh Lineup - B Default Box|ProLineups
+Haven|Sova|ambos|rHEI1cNk0pM|s|Haven Sova Recon Lineup - A Site Roof|ProLineups
+Haven|Brimstone|ambos|tOHsMVFAi3E|s|Haven Brimstone Lineup - A Default Bouncing Molly|ProLineups
+Abyss|Sova|ambos|dX25IROrzcY|s|Abyss Sova Shock Darts Lineup - B Back Site Box|ProLineups
+Abyss|Brimstone|ambos|VnnY7kbT9B8|s|Abyss Brimstone Lineup - B Open|ProLineups
+Abyss|Sova|ambos|fHrkGze-WUs|s|Abyss Sova Recon Lineup - A Back Site Info|ProLineups
+Bind|Sova|ambos|q_or_gJKmeE|s|Bind Sova Recon Lineup - A Main Behind Info|ProLineups
+Sunset|Sova|ambos|8NsvhbHvtOw|s|Sunset Sova Recon Lineup - Fake A Site|ProLineups
+Haven|Brimstone|ambos|82rhttyYmxY|s|Haven Brimstone Lineup - C Open Spike Lurk in B|ProLineups
+Icebox|Sova|ambos|LDyDkbOpVew|s|Icebox Sova Recon Lineup - B Main Anti Rush Info|ProLineups
+Sunset|Sova|ambos|dRm4KfXK6_c|s|Sunset Sova Recon Lineup - A Elbow Bridge|ProLineups
+Ascent|Sova|ambos|gJrq5KshtO4|s|Ascent Sova Shock Darts Lineup - B Main Combo Credits:@c9teen|ProLineups
+Bind|Sova|ambos|FN2HLwyOWUI|s|Bind Sova Recon Lineup - A Back Site Info|ProLineups
+Corrode|Sova|ambos|GWcQBqUifG4|s|Corrode Sova Recon Lineup - B Site Fast Info|ProLineups
+Haven|Brimstone|ambos|1sZoP-Vk6fA|s|Haven Brimstone Lineup - A Sewer Default Site|ProLineups
+Haven|Sova|ambos|HpOlYtoCbOk|s|Haven Sova Recon Lineup - C Site Platform|ProLineups
+Haven|Sova|ambos|beyYMrgam18|s|Haven Sova Recon Lineup - A Site Drone Combo|ProLineups
+Haven|Sova|ambos|J6vNAmoiR-k|s|Haven Sova Recon Lineup - A Site Fast Info|ProLineups
+Ascent|Sova|ambos|tbu6lSWEKvo|s|Ascent Sova Recon Lineup - A Site Fast Info|ProLineups
+Split|Sage|ambos|1kX61vYjXIE|s|Split Sage Slow Orb Lineup - B Heaven Catwalk|ProLineups
+Lotus|Neon|ambos|T8RZJPeJTHc|s|Lotus Neon Lineup - C Main Relay Bolt Peek|ProLineups
+Ascent|Sova|ataque|mzm6bwtVWJQ|s|Ascent Sova Shock Dart Lineup - A Site Entry Cypher Tripwire Destroy|ProLineups
+Ascent|Sova|defesa|mXIwTDa_QaU|s|Ascent Sova Recon Lineup - A Site Retake|ProLineups
+Ascent|Sova|ambos|tzECUX8S6Mk|s|Ascent Sova Recon Lineup - B Boat House|ProLineups
+Ascent|Fade|ambos|Czzh8i5mjTw|s|Ascent Fade Haunt Lineup - A Main Info|ProLineups
+Sunset|Sova|ambos|9CD9mT_QzzI|s|Sunset Sova Shock Dart Lineup - Cypher Tripwire Destroy B Main|ProLineups
+Corrode|Sova|ambos|dkpvPg_wWwA|s|Corrode Sova Recon Lineup - A Main Long Info|ProLineups
+Icebox|Sova|ambos|hrSKggTivak|s|Icebox Sova Shock Darts Lineup - B Orb - Credits @lineupmaster|ProLineups
+Corrode|Sova|ambos|L21MOBC7piU|s|Corrode Sova Recon Lineup - A Main Rush Info|ProLineups
+Bind|Brimstone|ambos|H9wkkdIWQnI|s|Bind Brimstone Lineup - A Short Box Close|ProLineups
+Bind|Brimstone|ambos|AN3A_xJ17wk|s|Bind Brimstone Lineup - Shower Greenbox|ProLineups
+Bind|Brimstone|ambos|ShJYClhkZ7Q|s|Bind Brimstone Lineup - A Default Lobby|ProLineups
+Corrode|Brimstone|ambos|CghO6zD7XZs|s|Corrode Brimstone Lineup - B Site Default Lobby|ProLineups
+Bind|Brimstone|ambos|PBKzA8EY-fY|s|Bind Brimstone Lineup - A Default Closely|ProLineups
+Bind|Brimstone|ambos|tmBccpSWi60|s|Bind Brimstone Lineup - Fake A Short Molly|ProLineups
+Corrode|Sova|defesa|ksei31JgoCM|s|Corrode Sova Recon Lineup - B Elbow Retake|ProLineups
+Bind|Sova|ambos|5HkNxBZzqSU|s|Bind Sova Recon Lineup - A Main Fast Info|ProLineups
+Corrode|Sova|ambos|7Y5i7bdVuR0|s|Corrode Sova Recon Lineup - B Lobby Fast Info|ProLineups
+Corrode|Fade|ambos|G6fvUyZBpao|s|Corrode Fade Haunt Lineup - B Lobby Early Info|ProLineups
+Corrode|Sova|ambos|PF0e4QYOkuo|s|Corrode Sova Recon Lineup - B Site Fast Info|ProLineups
+Bind|Brimstone|ambos|35ywKNywupw|s|Bind Brimstone Lineup - B Default Site Undodgeable Molly|ProLineups
+Corrode|Brimstone|ambos|1Ou4TGKVjFg|s|Corrode Brimstone Lineup - B Default Main Bounce Molly|ProLineups
+Corrode|Brimstone|ambos|Ix7p06FgG_k|s|Corrode Brimstone Lineup - B Box Lobby|ProLineups
+Corrode|Sage|ambos|DoxkfM7Y8F4|s|Corrode Sage Lineup - B Heaven Anti Rotate|ProLineups
+Corrode|Brimstone|ambos|tua2JZIf3Ls|s|Corrode Brimstone Lineup - B Box Close|ProLineups
+Corrode|Viper|ambos|pt918Ft53no|s|Corrode Viper Lineup - A Default Close|ProLineups
+Corrode|Brimstone|ambos|xPeIrCjIw-0|s|Corrode Brimstone Lineup - B Default Close Left|ProLineups
+Corrode|Viper|ambos|5FfPM7nQxQw|s|Corrode Viper Lineup - B Double Box Corner|ProLineups
+Corrode|Brimstone|ambos|7jWbs3yVWgw|s|Corrode Brimstone Lineup - A Default Main|ProLineups
+Corrode|Brimstone|ambos|Qth21yu57E0|s|Corrode Brimstone Lineup - B Double Box Open|ProLineups
+Corrode|Gekko|ambos|dRZ5r6hMvf0|s|Corrode Gekko Lineup - A Site Mosh|ProLineups
+Corrode|Brimstone|ambos|-nG67ccGbw0|s|Corrode Brimstone Lineup - B Default Lobby|ProLineups
+Corrode|Brimstone|ambos|HMGnWZskP5w|s|Corrode Brimstone Lineup - B Double Box Lobby|ProLineups
+Corrode|Brimstone|ambos|5KgniIavFz4|s|Corrode Brimstone Lineup - A Default Close|ProLineups
+Corrode|Viper|ambos|xp8J7kt9uYk|s|Corrode Viper Lineup - B Default Close Right|ProLineups
+Corrode|Brimstone|ambos|4s8cgDT0If8|s|Corrode Brimstone Lineup - A Box Close|ProLineups
+Corrode|Brimstone|ambos|Emycb19bqyA|s|Corrode Brimstone Lineup - A Default Fake Position|ProLineups
+Corrode|Brimstone|ambos|B6Ccv1_4IF0|s|Corrode Brimstone Lineup - B Default Close|ProLineups
+Ascent|Sova|defesa|mUQKTADV5Gk|s|Ascent Sova Shock Darts Lineups - B Site Default Retake|ProLineups
+Lotus|Sova|ambos|HGN9SZYRwLk|s|Lotus Sova Shock Dart Lineups - Chamber Rendezvous Destroy C Water|ProLineups
+Split|Sage|ambos|zKiq_UWajPk|s|Split Sage Slow Orb Lineups - A Rafters|ProLineups
+Sunset|Brimstone|ambos|v551aG5w1Js|s|Sunset Brimstone Middle Lineups - B Site Default|ProLineups
+Sunset|Sova|ambos|fib919p6W2U|s|Sunset Sova Recon Lineups - A Elbow Info|ProLineups
+Ascent|Sage|ambos|Jb3tU2pJOU4|s|Ascent Sage Slow Orb Lineups - B Stairs|ProLineups
+Haven|Fade|ambos|-d3NHSa6r5Y|s|Haven Fade Haunt Lineups - C Long Info|ProLineups
+Sunset|Brimstone|ambos|DXncHleHcDg|s|Sunset Brimstone Lineups - A Site Green Box Corner|ProLineups
+Split|Sage|ambos|DIHrvUocJ-s|s|Split Sage Slow Orb Lineups - B Rafters|ProLineups
+Sunset|Sova|ambos|3zlYQ0GV6uw|s|Sunset Sova Shock Dart Lineups - Cypher Tripwire Destroy B Lobby|ProLineups
+Icebox|KAY/O|ambos|PCX4muGcAIk|s|Icebox Kayo Flash Lineups - A Site|ProLineups
+Pearl|Sova|ambos|PA5TjUExrHI|s|Pearl Sova Shock Dart Lineups - Cypher Tripwire Destroy A Lobby|ProLineups
+Sunset|Brimstone|ambos|cK0vbm0xzQQ|s|Sunset Brimstone Lineups - A Site Box Close Spike|ProLineups
+Ascent|Gekko|ambos|9v3GlVAXW2E|s|Ascent Gekko Mosh Lineups - A Site Generator|ProLineups
+Pearl|Sova|ambos|oGxCAsReFCg|s|Pearl Sova Shock Dart Lineups - Cypher Tripwire Destroy B Lobby|ProLineups
+Sunset|Brimstone|ambos|qjmVd5sidfg|s|Sunset Brimstone Lineups - B Default Site|ProLineups
+Sunset|Brimstone|defesa|-juAyJmt12w|s|Sunset Brimstone Lineups - A Site Retake Box|ProLineups
+Sunset|Brimstone|ambos|i2xj9V9OwaY|s|Sunset Brimstone Lineups - A Site Box Main|ProLineups
+Ascent|Gekko|ambos|4cjHkDuaFvw|s|Ascent Gekko Lineups - A Upper Heaven Mosh|ProLineups
+Split|Cypher|ambos|hJEuZiid2VU|s|Split Raze Paint Shells - Cypher Tripwire Destroy A Site|ProLineups
+Fracture|Sage|ambos|uMQgVksW8dM|s|Fracture Sage Orb Lineups - A Rope Tejo Combo|ProLineups
+Icebox|Waylay|ambos|57SySWcUff4|s|Icebox Waylay Combosu - B Site B�lgesi|ProLineups
+Ascent|KAY/O|ataque|c-eALR3-8jo|s|Ascent Kayo Flash Lineups - A Main Attack|ProLineups
+Abyss|Brimstone|ambos|oym8kpZHDQE|s|Abyss Brimstone Lineups - B Default Safe|ProLineups
+Icebox|Viper|ambos|m1DDL_OjmR4|s|Icebox Viper Lineups - A Site 3 Spike Position|ProLineups
+Fracture|Sova|ambos|QLnFSvIy4BI|s|Fracture Sova Shock Dart - Cypher Tripwire Destroy A Site|ProLineups
+Haven|Sova|ambos|jv5_hmlZdwg|s|Haven Sova Recon Lineups - C Site Fast Info|ProLineups
+Ascent|Sova|ambos|KUXg2IGxL1U|s|Ascent Sova Recon Lineups A Main Combo Hunter's Fury|ProLineups
+Ascent|Sova|ambos|HdDwJ8fFkF8|s|Ascent Sova Shock Dart Lineups - Cypher Tripwire Destroy A Site|ProLineups
+Haven|Sova|ambos|4vddyluMwKE|s|Haven Sova Shock Dart Lineups - Cypher Tripwire Destroy C Box|ProLineups
+Ascent|Sova|defesa|h4V2B9tKbkc|s|Ascent Sova Recon Lineups - A Heaven Retake|ProLineups
+Haven|Sova|ambos|eAVCFJzIV4A|s|Haven Sova Recon Lineups - A Long Info|ProLineups
+Split|Sova|ambos|YI8WrxDN954|s|Split Sova Recon Lineups - A Lobby Back Site|ProLineups
+Fracture|Brimstone|ambos|PrZM3CZRdFM|s|Fracture Brimstone Lineups - B Site Main Spike|ProLineups
+Haven|Sova|ambos|mamuKfSZ-ck|s|Haven Sova Shock Dart - Cypher Tripwire Destroy A Lobby|ProLineups
+Split|Sova|ambos|mgLW4wRNvTc|s|Split Sova Recon Lineups - B Main Back Side Slow Info|ProLineups
+Ascent|Brimstone|ambos|1-V2MLHiHQY|s|Ascent Brimstone Lineups - B Site Corner|ProLineups
+Split|Sova|ambos|QeUrO7ahhGs|s|Split Sova Recon Lineups - A Ramp Fast Info|ProLineups
+Fracture|Brimstone|ambos|hL3mPyjXQ7Y|s|Fracture Brimstone Lineups - A Open Spike|ProLineups
+Split|Sova|ambos|OnWyU2oyJd8|s|Split Sova Recon Lineups - A Site Fast Info|ProLineups
+Icebox|Sova|ambos|PCEkRn0G4Ds|s|Icebox Sova Recon Lineups - B Site Yellow Info|ProLineups
+Haven|Brimstone|ambos|vi4OcE1Ps5E|s|Haven Brimstone Lineups - C Default Site Cubby|ProLineups
+Split|Sova|ambos|eeCPAyOYXbA|s|Split Sova Recon Lineups - B Lobby Fast Info|ProLineups
+Icebox|Sova|ambos|fibV5I8scrc|s|Icebox Sova Recon Lineups - A Fake Recon|ProLineups
+Ascent|Sova|ambos|461DX3x-SLs|s|Ascent Sova Recon Lineups - Wine Fast Info|ProLineups
+Lotus|Sova|ambos|XBgB7CNXmjA|s|Lotus Sova Recon Lineups - B Fast Site Info|ProLineups
+Ascent|Brimstone|ambos|ycG6_4KsuXo|s|Ascent Brimstone Lineups - A Green Box Spike|ProLineups
+Haven|Deadlock|ambos|uWdVLfG5HuM|s|Haven Deadlock Tejo Combo - C Box|ProLineups
+Lotus|Brimstone|ambos|X4gEXx2pqdQ|s|Lotus Brimstone Lineups - C Close Main Molly|ProLineups
+Fracture|Brimstone|ambos|7R9t4QS9lyE|s|Fracture Brimstone Lineups - B Site Close Spike|ProLineups
+Fracture|Brimstone|ambos|MG8Fa53OugU|s|Fracture Brimstone Lineups - A Site Box|ProLineups
+Ascent|Brimstone|ambos|udcIrOAqNK8|s|Ascent Brimstone Lineups A Default Incendiary|ProLineups
+Haven|Sova|defesa|m0_QxZAIBZs|s|Haven Sova Recon Lineups - C Site Retake Info|ProLineups
+Haven|Sova|ambos|EcOK0KfYreg|s|Haven Sova Recon Lineups - A Side Slow Info|ProLineups
+Ascent|Sova|ambos|hwnbDPJs_I8|s|Ascent Sova Shock Darts Lineups - B Default Combo|ProLineups
+Split|Brimstone|defesa|tDVjt7LQ3AA|s|Split Brimstone Lineups - Anti Spike Retake|ProLineups
+Fracture|Brimstone|ambos|DKGqlUg-mhk|s|Fracture Brimstone Lineups - B Default Site|ProLineups
+Split|Brimstone|ambos|BQXJhDZherM|s|Split Brimstone Lineups - Main B Default Box|ProLineups
+Ascent|Sova|ambos|OLj5V_yd8UM|s|Ascent Sova Recon Lineups - A Fast Rush|ProLineups
+Bind|Sova|ambos|9zd3V02OMWY|s|Bind Sova Recon Lineups - A Site Pixel Recon|ProLineups
+Lotus|Brimstone|ambos|99O6HOptjZY|s|Lotus Brimstone Lineups - C Open Site Molly|ProLineups
+Icebox|Brimstone|ambos|n6Na9isEcO8|s|Icebox Brimstone Lineups - A Site Default|ProLineups
+Abyss|Sova|ambos|yTSYJjpACJk|s|Abyss Sova Recon Lineups - A Back Main|ProLineups
+Bind|Sova|ambos|QooEKgSTBVY|s|Bind Sova Recon Lineups - B Site Info|ProLineups
+Bind|Brimstone|ambos|Lj4QYxH9C2s|s|Bind Brimstone Lineups - A Default Fast Molly|ProLineups
+Bind|Sova|ambos|TFnld5B7SVw|s|Bind Sova Recon Lineups - A Main Info|ProLineups
+Icebox|Sova|ambos|jscSYBc5a4Q|s|Icebox Sova Recon Lineups - A Fast Info|ProLineups
+Haven|Sova|ambos|3cdBqFolwXQ|s|Haven Sova Recon Lineups - A Long Fast Info|ProLineups
+Haven|Brimstone|ambos|2MraXqlfxkY|s|Haven Brimstone Lineups - A Default Site Pixel Bounce|ProLineups
+Haven|Sova|ambos|9ACp9FyEN_4|s|Haven Sova Recon Lineups - B Back Site Info|ProLineups
+Split|Brimstone|ambos|HM4XVeTjGpo|s|Split Brimstone Lineups - A Default Close Site|ProLineups
+Bind|Brimstone|ambos|3CdJKz5Ql10|s|Bind Brimstone Lineups - B Default Site Molly|ProLineups
+Split|Brimstone|defesa|tJhpa9z0PBk|s|Split Brimstone Lineups - B Site Anti Retake Incendiary|ProLineups
+Haven|Brimstone|ambos|QsZTZry28pI|s|Haven Brimstone Lineups - A Default Long|ProLineups
+Lotus|Neon|ambos|XxHl0oGNoUo|s|Lotus Neon Relay Bolt Lineups - C Long|ProLineups
+Fracture|Brimstone|ambos|K26qKkHRyjw|s|Fracture Brimstone Lineups - B Default Box Site|ProLineups
+Split|Brimstone|ambos|mVUGmA4AVKs|s|Split Brimstone Lineups - A Open Site|ProLineups
+Abyss|Sova|ambos|eHTAd7t3ZtA|s|Abyss Sova Recon Lineups - A Site Rush|ProLineups
+Bind|Brimstone|ambos|nl7suVKt-DA|s|Bind Brimstone Lineups - Fast Showers|ProLineups
+Lotus|Hush|ambos|r9OuCE79RKI|s|Insane Hush lineups on Lotus|Tseeky - Pro Valorant Lineups
+Bind|Hush|ambos|k01n7ta6Tr0|s|Try this Hush lineup on Bind|Tseeky - Pro Valorant Lineups
+Fracture|Killjoy|ambos|gW2gOKuT3u4|s|3 Killjoy Lineups For Fracture B Site|Tseeky - Pro Valorant Lineups
+Ascent|KAY/O|ambos|6wQJdnVsFl0|s|KAYO support god flash for A main on Ascent|Tseeky - Pro Valorant Lineups
+Ascent|KAY/O|ambos|PQyI_DSHMSs|s|KAYO flash to push A main on Ascent|Tseeky - Pro Valorant Lineups
+Haven|KAY/O|ambos|HxwlSbC4U18|s|Perfect KAYO flash for A site on Haven|Tseeky - Pro Valorant Lineups
+Ascent|KAY/O|ambos|pVYPIyTrk5M|s|Try this KAYO FLASH on ASCENT|Tseeky - Pro Valorant Lineups
+Haven|KAY/O|ambos|Kf5yJglF_CE|s|You NEED to try this KAYO FLASH on Haven|Tseeky - Pro Valorant Lineups
+Haven|KAY/O|ambos|eDe8bmurJGE|s|The MOST INSANE KAYO flash on Haven|Tseeky - Pro Valorant Lineups
+Ascent|KAY/O|ambos|w_m7ehDlIoY|s|Insane KAYO mollyflash combo on Ascent|Tseeky - Pro Valorant Lineups
+Haven|KAY/O|ambos|o0T9wngg2e8|s|Crazy retake flash for KAYO on Haven|Tseeky - Pro Valorant Lineups
+Sunset|Fade|ambos|_aekOgg91SE|s|Best Fade lineup on Sunset|Tseeky - Pro Valorant Lineups
+Ascent|Sova|ambos|MMni5F7Pfl0|v|Sova Lineups Ascent 2026 - VALORANT Guide *NEW*|Tseeky - Pro Valorant Lineups
+Ascent|Sova|defesa|7IXyGyczEt8|v|5 Best Sova Lineups on Ascent for B Defense|HeyMrMiu
+Ascent|Sova|defesa|kdzAzmkiupA|v|Best Sova Lineups on Ascent (Defender Side) - Valorant Sova Guide 2025|Forgetfull
+Abyss|Sova|ataque|fmob29RR0CM|v|BEST Sova Lineups on Abyss (Attack)|maxWELL Lineup-Larry
+Abyss|Sova|ambos|s9fq4CR9fJA|v|BEST SOVA REVEAL LINEUPS FOR ABYSS [2026]|ItsDANYGEN - Best Lineups & Clips
+Abyss|Sova|ambos|cTrav7nTu2Y|v|ABYSS - 30 Sova Lineups|maxWELL Lineup-Larry
+Bind|Sova|ambos|eTxQTyMcgog|v|All 25 Sova Lineups on Bind - VALORANT|Valomate - VALORANT Lineups App
+Bind|Sova|ataque|MoQ_2piDilA|v|🏹 SOVA LINEUPS BIND ATTACKING - VALORANT TUTORIAL -- ATTACKING RECON DART GUIDE|Kyle Unleashed
+Bind|Sova|defesa|XW_RP4XLBns|v|🏹 SOVA LINEUPS BIND DEFENDING - VALORANT TUTORIAL -- DEFENDING RECON DART GUIDE|Kyle Unleashed
+Bind|Sova|ambos|r2EpK06dzLg|v|BEST SOVA REVEAL LINEUPS FOR BIND [2026]|ItsDANYGEN - Best Lineups & Clips
+Breeze|Sova|ambos|z7Zth8b0sfI|v|Best Sova Breeze Reveal Lineups (2026) - VALORANT Guide|Flex Fitzz
+Breeze|Sova|ambos|r8tGOlhNMwI|v|Sova Lineups Breeze - 6 Essential Mid Recons for Attack & Defense|ThreeDManic
+Breeze|Sova|ataque|CHlMb-Eav2E|v|Sova Lineups Breeze - 6 Essential Attack Recons|ThreeDManic
+Breeze|Sova|defesa|HuphL6AuBgE|v|Sova Lineups Breeze - 6 Essential Defense Recons|ThreeDManic
+Fracture|Sova|defesa|QY81x8eql5Y|v|BEST Sova Lineups on Fracture (Defense)|maxWELL Lineup-Larry
+Haven|Sova|ambos|WhRQ3e-gBMk|v|BEST SOVA REVEAL LINEUPS FOR HAVEN [2026]|ItsDANYGEN - Best Lineups & Clips
+Haven|Sova|ambos|AksBk2MLF3o|v|All 27 Sova Lineups on Haven - VALORANT|Valomate - VALORANT Lineups App
+Haven|Sova|ataque|DEikw81ziCo|v|Sova Lineups Haven - Attack|Valorant Domination
+Haven|Sova|defesa|iscwYlgSNXA|v|SOVA LINEUPS HAVEN 2026 - DEFENSA|Shin-Ryu
+Icebox|Sova|ambos|5gYQIobK2CI|v|BEST SOVA REVEAL LINEUPS FOR ICEBOX [2026]|ItsDANYGEN - Best Lineups & Clips
+Icebox|Sova|ambos|k8cWSiQ6gOE|v|Updated Sova Icebox Lineups - Must Know Tips and tricks Valorant|Fraty
+Lotus|Sova|ambos|iGA1BeLmEqU|v|Sova Lineups Lotus - Valorant Guide *NEW*|Tseeky - Pro Valorant Lineups
+Lotus|Sova|ambos|K8b5qR-bTek|v|NEW LOTUS - 30 Sova Lineups|maxWELL Lineup-Larry
+Lotus|Sova|ambos|E484CRFfr5Q|v|BEST SOVA REVEAL LINEUPS FOR LOTUS [2026]|ItsDANYGEN - Best Lineups & Clips
+Lotus|Sova|ataque|pxERaMZo20k|v|TOP 10 SOVA ATTACKING RECON BOLT LINEUPS FOR LOTUS|ItsDANYGEN - Best Lineups & Clips
+Pearl|Sova|ambos|IDoln6oInes|v|Updated Sova Pearl Lineups - Valorant Guide|Fraty
+Pearl|Sova|defesa|f4cJU6ifrXM|v|BEST Sova Lineups on Pearl (Defense)|maxWELL Lineup-Larry
+Pearl|Sova|ambos|roDJJCBE_eA|v|SOVA Lineups PEARL (Recons & Shock Darts) - VALORANT|HeyMrMiu
+Split|Sova|ambos|acGUa--jsQc|v|BEST SOVA REVEAL LINEUPS FOR SPLIT [2026]|ItsDANYGEN - Best Lineups & Clips
+Split|Sova|ambos|uFxNsLk7Akk|v|All 22 Sova Lineups on Split - VALORANT|Valomate - VALORANT Lineups App
+Sunset|Sova|ambos|QOjR5pcfAd8|v|All 32 Sova Lineups on Sunset - VALORANT|Valomate - VALORANT Lineups App
+Sunset|Sova|ataque|475zsb45uMw|v|BEST Sova Lineups on Sunset (Attack)|maxWELL Lineup-Larry
+Abyss|Viper|ambos|VNYjHQrBmoY|v|Viper Abyss Guide (Lineups & Setups) *NEW*|Tseeky - Pro Valorant Lineups
+Abyss|Viper|defesa|SFbhrWnL55Q|v|Abyss Viper Full Defense Setup|Alligro
+Ascent|Viper|ambos|tJI7D4MqYV8|v|Ascent Viper Guide: Walls, Lineups & Rat Ults🐍|IGS RIP
+Ascent|Viper|ambos|NzIeYBO7a2g|v|VIPER ASCENT LINEUPS POST BUFF!!! Valorant Viper Setups for Offense and Defense!|Tyler Shanks
+Ascent|Viper|ambos|LSml72zT_5A|v|VIPER LINEUPS ASCENT - VALORANT|Snapiex
+Bind|Viper|ataque|vA9nMB8iqcA|v|All Viper Attacking Lineups On BIND - Valorant|Ayush Sodha
+Bind|Viper|ambos|WxPBZOIL7jo|v|VIPER LINEUPS BIND - VALORANT|Snapiex
+Bind|Viper|ambos|VWIAyCJFBr0|v|VIPER BIND LINEUPS POST BUFF!!! Valorant Viper Setups for Offense and Defense!|Tyler Shanks
+Breeze|Viper|ambos|0dqlWmQ0kkw|v|*2026 UPDATED* The BEST Viper lineups on BREEZE!|mrcsgmd
+Breeze|Viper|ambos|KcOTjr66V40|v|*2026* Les Lineups Viper ESSENTIELLES sur BREEZE - VALORANT|Namu
+Fracture|Viper|ambos|nGLxX_9E8TA|v|ULTIMATE Viper Guide For FRACTURE - Snake Bite Lineups, Executes, One Ways & More (Viper Lineups)|Brush
+Fracture|Viper|ambos|biFi8_fVr98|v|All the Viper lineups you need on Fracture - VALORANT|Lineups Guide
+Haven|Viper|ambos|zB6p5t5-gfQ|v|NEW HAVEN VIPER GUIDE! Snake Bite Lineups, Smoke Orb One-Ways, and Setups! (Viper Lineups)|dexter
+Icebox|Viper|ambos|1lTAKdGFil0|v|NEW VIPER LINEUPS FOR ICEBOX! - VALORANT Viper Guide for Attack and Defense|Sasslyn
+Icebox|Viper|ambos|Q-5f5l20Opw|v|VIPER LINEUPS ICEBOX - VALORANT|Snapiex
+Lotus|Viper|ambos|We8Ql3nBbYY|v|ULTIMATE Viper Lineups Guide for LOTUS - Snake Bite Lineups, Executes, One Ways, Setups & More|Brush
+Lotus|Viper|ambos|n8lqhgxbpEo|v|ULTIMATE Viper Guide For LOTUS - Lineups, Executes, Setups - VALORANT|will's library
+Pearl|Viper|ambos|_szJuPybFuI|v|All the VIPER Lineups you NEED to know on Pearl - Valorant|AbsoluteAJ
+Pearl|Viper|ambos|myTz0e0vIGg|v|The Ultimate Viper Pearl Guide 2025 - VALORANT|CoachCow
+Split|Viper|ambos|LOxsRM67Avc|v|Viper Lineups Split - Valorant Guide *NEW*|Tseeky - Pro Valorant Lineups
+Split|Viper|ambos|EViK3NVEEd8|v|All the Viper Lineups you need on Split - VALORANT|Lineups Guide
+Sunset|Viper|ambos|V5212_RxPYQ|v|VIPER LINEUPS SUNSET - VALORANT|Snapiex
+Sunset|Viper|ambos|1mN9PfJzLUk|v|6 Lineups EVERY Viper Main NEED To Know On Sunset!|JVK3L3
+*|Sova|ambos|ebRUqdlMo2M|v|SOVA LINEUPS ON ALL MAPS - VALORANT|Julizzi
+*|Viper|ambos|KrlfJElQex4|v|VIPER GUIDE for (almost) EVERY MAP!|Locked
+*|Killjoy|ambos|1Q3Nj6NLRVc|v|ULTIMATE Killjoy Lineups EVERY MAP 2026 Guide Valorant! ⭐|Frost LIVE
+*|Killjoy|ambos|0PRkctfbFGU|v|BEST Killjoy Lineups On EVERY Map - Valorant|Amirant
+*|Killjoy|ambos|J67_kOwZTcE|v|*NEW* Radiant Killjoy Setups For Every Map! (Valorant Guide)|Reco
+*|Cypher|ambos|YjsZlMQDraM|v|The BEST Cypher Setups for EVERY Map|ItsFlameBTW
+*|Brimstone|ambos|_2ttA-0-ODY|v|ALL BRIMSTONE LINEUPS YOU NEED!! EVERY MAP!! (TIMESTAMPS)|Trimz
+*|Brimstone|ambos|H2H8WCBh5VQ|v|Valorant Brimstone Lineups all maps|Loopblaster
+*|Fade|ambos|5yqNa4HIq5Q|v|BEST Fade Lineups ALL MAPS 2026 Guide Valorant! 📍|Frost LIVE
+*|KAY/O|ambos|pJKjcCuR0Ok|v|KAYO LINEUPS and SETUPS Guide on ALL MAPS! (UPDATED)|nano6
+*|Skye|ambos|881uAjwxtP8|v|Skye Flash Spots on EVERY Map - Skye Attack Guide - Valorant|SpicyCurry
+*|Breach|ambos|TI7LuhnCTZ8|v|GUIDE to become BEST Breach on every map|YF04
+*|Omen|ambos|6iClB_z2iAY|v|Advanced Omen Teleport Guide (All Maps) *2026*|Berate
+*|Omen|ambos|qH7ZIczFUzo|v|8 OMEN ONE-WAYS for every map|maxWELL Lineup-Larry
+*|Omen|ambos|00wrekZtb_4|v|Valorant: Omen One Way Smoke Spots - EVERY Map, EVERY Site|SpicyCurry

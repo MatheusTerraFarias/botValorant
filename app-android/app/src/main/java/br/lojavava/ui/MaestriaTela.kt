@@ -153,7 +153,7 @@ private fun BarraMaestria(m: Maestria) {
 
 @Composable
 private fun LinhaMaestria(m: Maestria, info: AgenteInfo?, aoTocar: () -> Unit) {
-    Surface(color = Cartao, shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
+    Surface(color = Cartao, shape = FormaCartaoPequeno, modifier = Modifier.fillMaxWidth()) {
         Row(
             Modifier.fillMaxWidth().clickable(onClick = aoTocar).padding(10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -179,7 +179,7 @@ private fun LinhaPremio(n: NivelMaestria, nivel: Int, itens: Map<String, Item>, 
         n.tipo == "Currency" -> "${milhar(n.quantidade)} $tipo"
         else -> item?.nome?.takeIf { it.isNotBlank() } ?: tipo
     }
-    Surface(color = Cartao, shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
+    Surface(color = Cartao, shape = FormaCartaoPequeno, modifier = Modifier.fillMaxWidth()) {
         Row(
             Modifier.fillMaxWidth().padding(10.dp),
             verticalAlignment = Alignment.CenterVertically,

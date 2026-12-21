@@ -96,6 +96,22 @@ import br.lojavava.ui.TemaLoja
 import br.lojavava.ui.ModoTema
 import br.lojavava.ui.PreferenciaTema
 import br.lojavava.ui.SecaoAvisos
+import br.lojavava.ui.MirasTela
+import br.lojavava.miras.MirasSalvas
+import br.lojavava.miras.PixelsSalvos
+import br.lojavava.miras.lerVideosPixels
+import br.lojavava.ui.PixelsTela
+import br.lojavava.miras.lerPopulares
+import br.lojavava.miras.lerPros
+import br.lojavava.miras.prefsMiras
+import br.lojavava.ui.SecaoEfeitos
+import br.lojavava.ui.SecaoNovidades
+import br.lojavava.ui.NovidadesAoAbrir
+import br.lojavava.ui.Raridade
+import br.lojavava.ui.carregarEfeitos
+import br.lojavava.ui.definirEfeitos
+import br.lojavava.ui.efeitosLigados
+import br.lojavava.ui.raridadeDe
 import br.lojavava.ui.SecaoTema
 import br.lojavava.ui.prefsTema
 import kotlinx.coroutines.CancellationException
@@ -374,6 +390,7 @@ class Fluxo(app: Application) : AndroidViewModel(app) {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        carregarEfeitos(this)
         try {
             agendarAvisoDesejos(this)
         } catch (_: Exception) {
@@ -392,6 +409,8 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun App(fluxo: Fluxo) {
+    // Notas da versão: aparecem uma vez para quem acabou de atualizar.
+    NovidadesAoAbrir()
     // Os view models das abas vivem na Activity; criados aqui (fora do `when`) para o
     // "esquecer a conta" conseguir pará-los de qualquer tela.
     val loja: LojaViewModel = viewModel {
@@ -490,6 +509,17 @@ fun App(fluxo: Fluxo) {
                 abasSalvas.SaveableStateProvider(aba.name) {
                     when (aba) {
                         Aba.Loja -> {
+                            // Cor/brilho da raridade de cada skin da loja; falha deixa vazio (sem brilho).
+                            val raridadesLoja by produceState(emptyMap<String, Raridade>()) {
+                                value = try {
+                                    val tiers = fluxo.catalogo.tiersConteudo()
+                                    fluxo.catalogo.detalhes().mapNotNull { (id, s) -> raridadeDe(s, tiers)?.let { id.lowercase() to it } }.toMap()
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (_: Exception) {
+                                    emptyMap()
+                                }
+                            }
                             LojaTela(
                                 t.nome,
                                 loja,
@@ -506,33 +536,65 @@ fun App(fluxo: Fluxo) {
                                 cardUrl = estadoJogador.cardUrl,
                                 taxaVp = fluxo.taxaVp,
                                 aoConfiguracoes = fluxo::abrirConfiguracoes,
+                                raridades = raridadesLoja,
                             )
                         }
-                        Aba.Desejos -> {
+                        Aba.Miras -> {
+                            val ctxMiras = LocalContext.current
+                            val prosMiras = remember { lerPros(ctxMiras.assets.open("miras_pros.txt").bufferedReader().use { it.readText() }) }
+                            val popularesMiras = remember { lerPopulares(ctxMiras.assets.open("miras_populares.txt").bufferedReader().use { it.readText() }) }
+                            val guardaMiras = remember { MirasSalvas(prefsMiras(ctxMiras)) }
+                            var salvasMiras by remember { mutableStateOf(guardaMiras.lista()) }
+                            val guardaPixels = remember { PixelsSalvos(prefsMiras(ctxMiras)) }
+                            var salvosPixels by remember { mutableStateOf(guardaPixels.lista()) }
+                            val videosPixels = remember { lerVideosPixels(ctxMiras.assets.open("pixels_videos.txt").bufferedReader().use { it.readText() }) }
+                            MirasTela(
+                                prosMiras,
+                                popularesMiras,
+                                salvasMiras,
+                                aoSalvar = { nome, codigo -> salvasMiras = guardaMiras.salvar(nome, codigo) },
+                                aoRemover = { codigo -> salvasMiras = guardaMiras.remover(codigo) },
+                                pixels = {
+                                    PixelsTela(
+                                        fluxo.catalogo,
+                                        salvosPixels,
+                                        aoSalvar = { p -> salvosPixels = guardaPixels.salvar(p) },
+                                        aoRemover = { p -> salvosPixels = guardaPixels.remover(p) },
+                                        videos = videosPixels,
+                                    )
+                                },
+                            )
+                        }
+                        Aba.Colecao -> {
                             val pedirAviso = lembrarPedidoDeAviso(fluxo)
-                            DesejosTela(
-                                fluxo.listaDesejos,
-                                fluxo.catalogo,
+                            ColecaoTela(
+                                estadoColecao,
+                                estadoJogador.loadout,
                                 fluxo.catalogo,
                                 fluxo::aoAbrirSkin,
-                                aoAlternar = { id ->
-                                    val marcando = id.lowercase() !in fluxo.listaDesejos
-                                    fluxo.alternarDesejo(id)
-                                    if (marcando) pedirAviso()
+                                fluxo::reconectar,
+                                { colecao.recarregar(); jogador.recarregar() },
+                                fontePacotes = fluxo.catalogo,
+                                // A lista de desejos agora é um chip da Coleção (Armas, Linhas, Desejos).
+                                desejos = { cabecalho ->
+                                    DesejosTela(
+                                        fluxo.listaDesejos,
+                                        fluxo.catalogo,
+                                        fluxo.catalogo,
+                                        fluxo::aoAbrirSkin,
+                                        aoAlternar = { id ->
+                                            val marcando = id.lowercase() !in fluxo.listaDesejos
+                                            fluxo.alternarDesejo(id)
+                                            if (marcando) pedirAviso()
+                                        },
+                                        aoDesejarPacote = { ids -> if (fluxo.desejarPacote(ids)) pedirAviso() },
+                                        fontePrecos = fluxo.catalogo,
+                                        taxaVp = fluxo.taxaVp,
+                                        cabecalho = cabecalho,
+                                    )
                                 },
-                                aoDesejarPacote = { ids -> if (fluxo.desejarPacote(ids)) pedirAviso() },
-                                fontePrecos = fluxo.catalogo,
-                                taxaVp = fluxo.taxaVp,
                             )
                         }
-                        Aba.Colecao -> ColecaoTela(
-                            estadoColecao,
-                            estadoJogador.loadout,
-                            fluxo.catalogo,
-                            fluxo::aoAbrirSkin,
-                            fluxo::reconectar,
-                            { colecao.recarregar(); jogador.recarregar() },
-                        )
                         Aba.Galera -> {
                             // Uma vez por abertura do app (ou login novo), quando a aba é aberta.
                             LaunchedEffect(fluxo.sessaoLoja) { galera.carregar(fluxo.sessaoLoja) }
@@ -584,6 +646,17 @@ fun App(fluxo: Fluxo) {
                                     dias = null,
                                 )
                             }
+                            val estadoAtoPerfil by perfil.ato.collectAsState()
+                            // Nomes de atos, mapas e agentes para a lista de partidas por ato; falha deixa vazio.
+                            val atosPerfil by produceState(emptyMap<String, br.lojavava.loja.Ato>()) {
+                                value = try { fluxo.catalogo.atos() } catch (e: CancellationException) { throw e } catch (_: Exception) { emptyMap() }
+                            }
+                            val mapasPerfil by produceState(emptyMap<String, br.lojavava.perfil.MapaInfo>()) {
+                                value = try { fluxo.catalogo.mapas() } catch (e: CancellationException) { throw e } catch (_: Exception) { emptyMap() }
+                            }
+                            val agentesPerfil by produceState(emptyMap<String, br.lojavava.perfil.AgenteInfo>()) {
+                                value = try { fluxo.catalogo.agentes() } catch (e: CancellationException) { throw e } catch (_: Exception) { emptyMap() }
+                            }
                             PerfilTela(
                                 estadoPerfil,
                                 (estadoLoja as? EstadoLoja.Pronta)?.carteira,
@@ -606,6 +679,13 @@ fun App(fluxo: Fluxo) {
                                     )
                                 },
                                 partidasStat = partidasStat,
+                                aoEscolherModo = perfil::carregarModo,
+                                ato = estadoAtoPerfil,
+                                carregarAto = perfil::carregarAto,
+                                atos = atosPerfil,
+                                mapas = mapasPerfil,
+                                agentes = agentesPerfil,
+                                abrirPartida = perfil::partida,
                                 estatisticas = { aba, modo, aoSubtela ->
                                     EstatisticasTela(
                                         estadoEstatisticasPerfil,
@@ -653,6 +733,9 @@ fun App(fluxo: Fluxo) {
             BackHandler { fluxo.fecharConfiguracoes() }
             ConfiguracoesTela(fluxo.taxaVp, fluxo::mudarTaxa, fluxo::fecharConfiguracoes) {
                 SecaoAvisos(avisosConfig(LocalContext.current))
+                val ctxEfeitos = LocalContext.current
+                SecaoEfeitos(efeitosLigados) { definirEfeitos(ctxEfeitos, it) }
+                SecaoNovidades()
                 SecaoTema(fluxo.modoTema, fluxo::mudarTema)
             }
         }

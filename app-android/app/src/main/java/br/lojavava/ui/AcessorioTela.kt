@@ -155,7 +155,7 @@ private fun CartaoTitulo(texto: String) {
 /** Imagem centrada num cartão; [animado] usa o carregador com GIF. */
 @Composable
 private fun Quadro(url: String, altura: Dp, animado: Boolean = false) {
-    Surface(color = Cartao, shape = RoundedCornerShape(8.dp)) {
+    Surface(color = Cartao, shape = FormaCartaoPequeno) {
         Box(Modifier.fillMaxWidth().height(altura).padding(12.dp), contentAlignment = Alignment.Center) {
             if (animado) {
                 AsyncImage(

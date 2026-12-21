@@ -56,14 +56,31 @@ import br.lojavava.perfil.EstadoPerfil
 import br.lojavava.perfil.Partida
 import br.lojavava.perfil.Tier
 import br.lojavava.perfil.MODO_OUTROS
+import br.lojavava.perfil.MODO_PERSONALIZADAS
 import br.lojavava.perfil.hsMedio
 import br.lojavava.perfil.noModo
 import br.lojavava.perfil.PartidaStat
 import br.lojavava.perfil.atividadePorDia
 import br.lojavava.perfil.filtrarPorModo
 import br.lojavava.perfil.formaRecente
-import br.lojavava.perfil.resumoSemana
+import br.lojavava.perfil.resumoDesde
 import br.lojavava.perfil.serieRr
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import br.lojavava.loja.Ato
+import br.lojavava.perfil.AgenteInfo
+import br.lojavava.perfil.EstadoAto
+import br.lojavava.perfil.MapaInfo
+import br.lojavava.perfil.mesclarPartidas
+import br.lojavava.perfil.porAto
 import androidx.compose.runtime.remember
 import br.lojavava.perfil.textoRr
 import coil.compose.AsyncImage
@@ -100,14 +117,30 @@ fun PerfilTela(
     gasto: String? = null,
     /** Suas partidas (servidor + app, sem corte de dias), para a semana, a forma e o calendário. */
     partidasStat: List<PartidaStat> = emptyList(),
+    /** Chamado quando um modo (fila da Riot) é escolhido no filtro: busca as últimas partidas dele. */
+    aoEscolherModo: (String) -> Unit = {},
+    /** Todas as partidas de um ato (aba Partidas): estado da leitura, o pedido ([carregarAto]) e os nomes. */
+    ato: EstadoAto = EstadoAto(),
+    carregarAto: (uuid: String?, conhecidos: Set<String>) -> Unit = { _, _ -> },
+    atos: Map<String, Ato> = emptyMap(),
+    mapas: Map<String, MapaInfo> = emptyMap(),
+    agentes: Map<String, AgenteInfo> = emptyMap(),
+    /** Busca o placar de uma partida da lista por ato (o Perfil só tem o detalhe das mais recentes). */
+    abrirPartida: suspend (id: String, rr: Int?) -> Partida? = { _, _ -> null },
 ) {
     var partidaAberta by rememberSaveable { mutableStateOf<String?>(null) }
+    var partidaStatAberta by rememberSaveable { mutableStateOf<String?>(null) }
     var historicoAberto by rememberSaveable { mutableStateOf(false) }
     var temporadaAberta by rememberSaveable { mutableStateOf(false) }
     var maestriaAberta by rememberSaveable { mutableStateOf(false) }
     var modo by rememberSaveable { mutableStateOf<String?>(null) }
     var abaIdx by rememberSaveable { mutableStateOf(0) }
     val aba = AbaPerfil.entries[abaIdx.coerceIn(0, AbaPerfil.entries.size - 1)]
+    // Com o filtro num modo e a lista inicial pronta, pede as últimas partidas daquele modo (não refaz se já veio).
+    val partidasProntas = estado.partidas is EstadoPartidas.Prontas
+    LaunchedEffect(modo, partidasProntas) {
+        if (modo != null && modo != MODO_OUTROS && partidasProntas) aoEscolherModo(modo!!)
+    }
     var subtela by remember { mutableStateOf(false) }
     // Ficam aqui (sempre na composição, salvas): a rolagem volta igual do placar.
     val listaResumo = rememberLazyListState()
@@ -116,6 +149,13 @@ fun PerfilTela(
     if (aberta != null) {
         BackHandler { partidaAberta = null }
         PartidaTela(aberta, aoVoltar = { partidaAberta = null }, meuNick = meuNick, nicksBot = nicksBot)
+        return
+    }
+    val idStat = partidaStatAberta
+    if (idStat != null) {
+        BackHandler { partidaStatAberta = null }
+        val rr = partidasStat.firstOrNull { it.id == idStat }?.rr
+        CarregarPartida(idStat, rr, abrirPartida, meuNick, nicksBot) { partidaStatAberta = null }
         return
     }
     if (temporada != null && temporadaAberta) {
@@ -133,7 +173,10 @@ fun PerfilTela(
         historico { historicoAberto = false }
         return
     }
-    val filtradas = remember(partidasStat, modo) { filtrarPorModo(partidasStat, modo) }
+    // Tudo o que se sabe (servidor + app + o que o ato baixou da Riot), no modo do filtro.
+    val filtradas = remember(partidasStat, ato.partidas, modo) { filtrarPorModo(mesclarPartidas(partidasStat, ato.partidas), modo) }
+    val agoraMs = System.currentTimeMillis()
+    val atoAtual = remember(atos) { atos.entries.firstOrNull { (_, a) -> a.inicio != null && a.fim != null && agoraMs >= a.inicio && agoraMs < a.fim }?.toPair() }
     Column(Modifier.fillMaxSize().background(Fundo)) {
         if (!subtela) {
             Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
@@ -145,16 +188,35 @@ fun PerfilTela(
             Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { ChipsLinha(MODOS_FILTRO, modo) { modo = it } }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
+            // Troca de aba: a nova entra deslizando de lado (para a direita se for mais adiante) e a antiga some.
+            AnimatedContent(
+                targetState = aba,
+                transitionSpec = {
+                    if (!efeitosLigados) {
+                        EnterTransition.None togetherWith ExitTransition.None
+                    } else {
+                        val dir = if (targetState.ordinal > initialState.ordinal) 1 else -1
+                        (fadeIn(tween(240)) + slideInHorizontally(tween(260)) { dir * it / 8 }) togetherWith
+                            (fadeOut(tween(120)) + slideOutHorizontally(tween(200)) { -dir * it / 10 })
+                    }
+                },
+                label = "abas",
+            ) { aba ->
             when {
                 aba == AbaPerfil.Resumo -> ResumoPerfil(
                     estado, carteiraDaLoja, aoReconectar, gasto, filtradas, listaResumo,
+                    atoAtual = atoAtual, ato = ato, carregarAto = carregarAto, conhecidos = partidasStat.map { it.id }.toSet(),
                     aoTemporada = temporada?.let { { temporadaAberta = true } },
                     aoMaestria = maestria?.let { { maestriaAberta = true } },
                     aoHistorico = historico?.let { { historicoAberto = true } },
                 )
-                aba == AbaPerfil.Partidas -> PartidasPerfil(estado, aoReconectar, modo, listaPartidas) { partidaAberta = it }
+                aba == AbaPerfil.Partidas -> PartidasPerfil(
+                    estado, aoReconectar, modo, listaPartidas, { partidaAberta = it },
+                    partidasStat, ato, carregarAto, atos, mapas, agentes, { partidaStatAberta = it },
+                )
                 estatisticas != null -> estatisticas(aba, modo) { subtela = it }
                 else -> Aviso("Indisponível agora")
+            }
             }
         }
     }
@@ -171,9 +233,17 @@ private fun ResumoPerfil(
     aoTemporada: (() -> Unit)?,
     aoMaestria: (() -> Unit)?,
     aoHistorico: (() -> Unit)?,
+    atoAtual: Pair<String, Ato>?,
+    ato: EstadoAto,
+    carregarAto: (String?, Set<String>) -> Unit,
+    conhecidos: Set<String>,
 ) {
     val agora = System.currentTimeMillis()
-    val semana = remember(partidas) { resumoSemana(partidas, agora) }
+    // false = últimos 7 dias; true = o ato atual inteiro (baixa da Riot o que o servidor ainda não tem).
+    var doAto by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(doAto, atoAtual?.first, conhecidos.size) { if (doAto && atoAtual != null) carregarAto(atoAtual.first, conhecidos) }
+    val inicioAto = atoAtual?.second?.inicio
+    val periodo = remember(partidas, doAto, inicioAto) { resumoDesde(partidas, if (doAto && inicioAto != null) inicioAto else agora - 7L * 24 * 60 * 60 * 1000) }
     val forma = remember(partidas) { formaRecente(partidas) }
     val atividade = remember(partidas) { atividadePorDia(partidas) }
     val serie = remember(partidas) { serieRr(partidas) }
@@ -188,7 +258,7 @@ private fun ResumoPerfil(
         }
         if (gasto != null) {
             item(key = "gasto") {
-                Surface(color = Cartao, shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Surface(color = Cartao, shape = FormaCartaoPequeno, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
                         Text("Quanto já gastei", color = Texto, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         Text(gasto, color = TextoFraco, fontSize = 13.sp)
@@ -197,8 +267,20 @@ private fun ResumoPerfil(
             }
         }
         item(key = "elo") { CartaoElo(estado.elo, estado.tiers, aoReconectar) }
-        item(key = "titulo-semana") { Subtitulo("Esta semana") }
-        item(key = "semana") { CartaoSemana(semana) }
+        item(key = "titulo-semana") { Subtitulo(if (doAto && atoAtual != null) atoAtual.second.nome else "Resumo") }
+        if (atoAtual != null) {
+            item(key = "periodo") { ChipsLinha(listOf(false to "Esta semana", true to atoAtual.second.nome), doAto) { doAto = it } }
+        }
+        if (doAto && atoAtual != null && (ato.carregando || ato.aviso != null)) {
+            item(key = "progresso-ato") {
+                Text(
+                    ato.aviso ?: if (ato.total > 0) "Carregando partidas do ato… ${ato.feito}/${ato.total}" else "Carregando partidas do ato…",
+                    color = TextoFraco,
+                    fontSize = 12.sp,
+                )
+            }
+        }
+        item(key = "semana") { if (doAto) CartaoPeriodo(periodo) else CartaoSemana(periodo.base) }
         if (forma.isNotEmpty()) {
             item(key = "titulo-forma") { Subtitulo("Últimas ${forma.size} partidas") }
             item(key = "forma") { FormaRecente(forma) }
@@ -234,13 +316,80 @@ private fun PartidasPerfil(
     modo: String?,
     lista: androidx.compose.foundation.lazy.LazyListState,
     aoAbrir: (String) -> Unit,
+    partidasStat: List<PartidaStat>,
+    ato: EstadoAto,
+    carregarAto: (String?, Set<String>) -> Unit,
+    atos: Map<String, Ato>,
+    mapas: Map<String, MapaInfo>,
+    agentes: Map<String, AgenteInfo>,
+    aoAbrirStat: (String) -> Unit,
 ) {
+    // null = "Recentes" (as últimas 10 + o modo); um uuid = todas as partidas daquele ato, baixadas da Riot.
+    var escolhido by rememberSaveable { mutableStateOf<String?>(null) }
+    val todas = remember(partidasStat, ato.partidas) { mesclarPartidas(partidasStat, ato.partidas) }
+    val atosComPartidas = remember(todas) { porAto(todas) }
+    LaunchedEffect(escolhido, partidasStat.size) {
+        escolhido?.let { carregarAto(it, partidasStat.map { p -> p.id }.toSet()) }
+    }
+    val opcoes = remember(atosComPartidas, atos) {
+        listOf<Pair<String?, String>>(null to "Recentes") + atosComPartidas.map { it.temporada to nomeAto(it.temporada, atos) }
+    }
+    // Ato ou modo escolhido: lista todo o histórico (servidor + o que o app já leu), sem esperar a Riot;
+    // a Riot só acrescenta o que ainda não estava guardado.
+    if (escolhido != null || modo != null) {
+        val doAto = remember(todas, escolhido, modo) {
+            filtrarPorModo(todas.filter { escolhido == null || it.temporada == escolhido }, modo)
+                .sortedByDescending { it.inicio ?: 0L }
+        }
+        val faltaDaRiot = (estado.partidas as? EstadoPartidas.Prontas)?.let { p ->
+            val ids = modo?.let { p.idsPorModo[it] }
+            if (modo != null && modo != MODO_OUTROS && ids == null) 1 else ids?.count { it !in p.detalhes } ?: 0
+        } ?: 0
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            state = lista,
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            item(key = "atos") { ChipsLinha(opcoes, escolhido) { escolhido = it } }
+            item(key = "titulo-ato") {
+                Text(
+                    "${partidasTexto(doAto.size)}" + (if (escolhido != null) " neste ato" else "") + (if (modo != null) " neste modo" else ""),
+                    color = TextoFraco,
+                    fontSize = 13.sp,
+                )
+            }
+            if (faltaDaRiot > 0 && escolhido == null) {
+                item(key = "atualizando") { Text("Atualizando com a Riot…", color = TextoFraco, fontSize = 12.sp) }
+            }
+            if (escolhido != null && (ato.carregando || ato.aviso != null)) {
+                item(key = "progresso") {
+                    Text(
+                        ato.aviso ?: if (ato.total > 0) "Carregando partidas do ato… ${ato.feito}/${ato.total}" else "Carregando partidas do ato…",
+                        color = TextoFraco,
+                        fontSize = 12.sp,
+                    )
+                }
+            }
+            if (doAto.isEmpty() && !ato.carregando && faltaDaRiot == 0) {
+                item(key = "ato-vazio") { Aviso("Nenhuma partida aqui") }
+            }
+            items(doAto, key = { "ato-${it.id}" }) { p ->
+                val m = p.mapa?.let { mapas[it] }
+                LinhaPartidaStat(p, nomeMapa(p.mapa.orEmpty(), m), m?.faixa, p.agente?.let { nomeAgente(agentes[it]) } ?: "—") {
+                    aoAbrirStat(p.id)
+                }
+            }
+        }
+        return
+    }
     LazyColumn(
         Modifier.fillMaxSize(),
         state = lista,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        if (opcoes.size > 1) item(key = "atos") { ChipsLinha(opcoes, escolhido) { escolhido = it } }
         item(key = "titulo-partidas") {
             val hs = (estado.partidas as? EstadoPartidas.Prontas)?.let { hsMedio(it.detalhes.values.toList()) }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
@@ -255,7 +404,11 @@ private fun PartidasPerfil(
             is EstadoPartidas.Prontas -> if (p.ids.isEmpty()) {
                 item(key = "partidas-vazio") { Aviso("Nenhuma partida recente") }
             } else {
-                val filtradas = p.ids.filter { id -> modo == null || p.detalhes[id]?.let { noModo(it.fila, modo) } == true }
+                // Com um modo da Riot escolhido e a lista dele já buscada, mostra ela inteira (até 20); antes
+                // disso (ou em "Outros") filtra as 10 últimas.
+                val doModo = if (modo != null && modo != MODO_OUTROS) p.idsPorModo[modo] else null
+                val buscando = modo != null && modo != MODO_OUTROS && doModo == null
+                val filtradas = doModo ?: p.ids.filter { id -> modo == null || p.detalhes[id]?.let { noModo(it.fila, modo) } == true }
                 items(filtradas, key = { "partida-$it" }) { id ->
                     if (id in p.detalhes) {
                         LinhaPartida(p.detalhes[id]) { aoAbrir(id) }
@@ -263,7 +416,11 @@ private fun PartidasPerfil(
                         LinhaPartidaCarregando()
                     }
                 }
-                val pendentes = if (modo == null) 0 else p.ids.count { it !in p.detalhes }
+                val pendentes = when {
+                    modo == null -> 0
+                    doModo != null -> doModo.count { it !in p.detalhes }
+                    else -> p.ids.count { it !in p.detalhes } + if (buscando) 1 else 0
+                }
                 avisoDoModo(filtradas.size, pendentes)?.let { aviso ->
                     item(key = "partidas-modo-aviso") {
                         if (pendentes > 0) {
@@ -295,6 +452,8 @@ private val MODOS_FILTRO: List<Pair<String?, String>> = listOf(
     "swiftplay" to "Frenético",
     "spikerush" to "Disputa da Spike",
     "deathmatch" to "Mata-mata",
+    "hurm" to "Mata-mata em equipe",
+    MODO_PERSONALIZADAS to "Personalizadas",
     MODO_OUTROS to "Outros",
 )
 
@@ -311,7 +470,7 @@ private fun Subtitulo(texto: String) {
 
 @Composable
 private fun CartaoSaldo(c: Carteira?, falhou: Boolean) {
-    Surface(color = Cartao, shape = RoundedCornerShape(8.dp)) {
+    Surface(color = Cartao, shape = FormaCartaoPequeno) {
         Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
             when {
                 c != null -> Row(Modifier.fillMaxWidth()) {
@@ -336,9 +495,9 @@ private fun Moeda(nome: String, valor: String, modifier: Modifier) {
 
 @Composable
 private fun CartaoAtalho(icone: ImageVector, titulo: String, descricao: String, aoTocar: () -> Unit) {
-    Surface(color = Cartao, shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
+    Surface(color = Cartao, shape = FormaCartaoPequeno, modifier = Modifier.entrada().fillMaxWidth().faixaDestaque()) {
         Row(
-            Modifier.fillMaxWidth().clickable(onClick = aoTocar).padding(12.dp),
+            Modifier.fillMaxWidth().clickable(onClick = aoTocar).padding(start = 16.dp, top = 12.dp, end = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -354,7 +513,7 @@ private fun CartaoAtalho(icone: ImageVector, titulo: String, descricao: String, 
 
 @Composable
 private fun CartaoElo(estado: EstadoElo, tiers: Map<Int, Tier>, aoReconectar: () -> Unit) {
-    Surface(color = Cartao, shape = RoundedCornerShape(8.dp)) {
+    Surface(color = Cartao, shape = FormaCartaoPequeno) {
         Box(Modifier.fillMaxWidth().padding(12.dp)) {
             when (estado) {
                 EstadoElo.Carregando -> Carregando()
@@ -388,7 +547,7 @@ private fun EloPronto(elo: Elo, tiers: Map<Int, Tier>) {
         }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(nomeDoTier(elo.tier, tiers), color = Texto, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-            Text("${elo.rr} RR", color = Texto, fontSize = 14.sp)
+            TextoContado(elo.rr.toDouble(), { "${Math.round(it)} RR" }, Texto, fontSize = 14.sp)
             elo.maiorTier?.let {
                 Text("Maior do ato: ${nomeDoTier(it, tiers)}", color = TextoFraco, fontSize = 13.sp)
             }
@@ -401,7 +560,7 @@ private fun nomeDoTier(n: Int, tiers: Map<Int, Tier>): String =
 
 @Composable
 private fun LinhaPartida(p: Partida?, aoTocar: () -> Unit) {
-    Surface(color = Cartao, shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
+    Surface(color = Cartao, shape = FormaCartaoPequeno, modifier = Modifier.fillMaxWidth()) {
         if (p == null) {
             Text(
                 "Não deu para carregar esta partida",
@@ -482,7 +641,7 @@ private fun LinhaPartida(p: Partida?, aoTocar: () -> Unit) {
 
 @Composable
 private fun LinhaPartidaCarregando() {
-    Surface(color = Cartao, shape = RoundedCornerShape(8.dp)) {
+    Surface(color = Cartao, shape = FormaCartaoPequeno) {
         Text(
             "Carregando partida…",
             color = TextoFraco,

@@ -74,7 +74,7 @@ fun ConfiguracoesTela(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Surface(color = Cartao, shape = RoundedCornerShape(8.dp)) {
+            Surface(color = Cartao, shape = FormaCartaoPequeno) {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Reais", color = Texto, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     OutlinedTextField(
@@ -123,7 +123,7 @@ fun ConfiguracoesTela(
 /** Seção "Tema" das configurações: Sistema, Claro ou Escuro. */
 @Composable
 fun SecaoTema(modo: ModoTema, aoEscolher: (ModoTema) -> Unit) {
-    Surface(color = Cartao, shape = RoundedCornerShape(8.dp)) {
+    Surface(color = Cartao, shape = FormaCartaoPequeno) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("Tema", color = Texto, fontWeight = FontWeight.Bold, fontSize = 16.sp)
             ModoTema.entries.forEach { m ->
@@ -151,7 +151,7 @@ fun SecaoAvisos(config: AvisosConfig) {
     var mercado by rememberSaveable { mutableStateOf(config.mercado) }
     var login by rememberSaveable { mutableStateOf(config.login) }
     var atualizacao by rememberSaveable { mutableStateOf(config.atualizacao) }
-    Surface(color = Cartao, shape = RoundedCornerShape(8.dp)) {
+    Surface(color = Cartao, shape = FormaCartaoPequeno) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Avisos", color = Texto, fontWeight = FontWeight.Bold, fontSize = 16.sp)
             LinhaAviso("Loja nova do dia", lojaNova) { lojaNova = it; config.lojaNova = it }

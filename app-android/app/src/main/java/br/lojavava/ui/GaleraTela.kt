@@ -17,7 +17,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -27,6 +31,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import br.lojavava.loja.Ato
+import br.lojavava.perfil.ResumoPeriodo
+import br.lojavava.perfil.resumoDesde
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import br.lojavava.galera.OrdemGalera
 import br.lojavava.galera.destaquesDaSemana
@@ -117,18 +127,66 @@ fun GaleraTela(
     var aberto by rememberSaveable { mutableStateOf<String?>(null) }
     var comparando by rememberSaveable { mutableStateOf(false) }
     var ordem by rememberSaveable { mutableStateOf(OrdemGalera.Elo) }
+    var hallAberto by rememberSaveable { mutableStateOf(false) }
     // Fica aqui (sempre na composição, salvável): a rolagem volta igual do membro.
     val estadoLista = rememberLazyListState()
 
     val membros = (estado as? EstadoGalera.Pronto)?.membros.orEmpty()
-    val membro = aberto?.let { id -> membros.firstOrNull { it.id == id } }
-    val voce = eu(membros)
+    // Período dos números: false = a semana (o que o painel já manda); true = o ato atual, somado das partidas
+    // de cada um (o painel entrega até 120 dias de partidas por conta).
+    var periodoAto by rememberSaveable { mutableStateOf(false) }
+    val atoAtual by produceState<Pair<String, Ato>?>(null) {
+        value = try {
+            val agoraMs = System.currentTimeMillis()
+            fontePerfil.atos().entries.firstOrNull { (_, a) -> a.inicio != null && a.fim != null && agoraMs >= a.inicio && agoraMs < a.fim }?.toPair()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
+    val inicioAto = atoAtual?.second?.inicio
+    val resumosAto by produceState<Map<String, ResumoPeriodo>?>(null, periodoAto, membros, inicioAto) {
+        if (!periodoAto || inicioAto == null || membros.isEmpty()) {
+            value = null
+            return@produceState
+        }
+        value = try {
+            coroutineScope {
+                membros.map { m -> async { m.id to resumoDesde(partidasDe(m.id).orEmpty().map(::doServidor), inicioAto) } }.awaitAll()
+            }.toMap()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            emptyMap()
+        }
+    }
+    val carregandoAto = periodoAto && inicioAto != null && resumosAto == null
+    // Os mesmos membros com os números do período escolhido (a ordem do elo não muda).
+    val exibidos = remember(membros, periodoAto, resumosAto) {
+        val r = resumosAto
+        if (periodoAto && r != null) {
+            membros.map { m ->
+                val x = r[m.id]
+                if (x == null) m.copy(rrSemana = 0, partidasSemana = 0)
+                else m.copy(rrSemana = x.base.rr ?: 0, partidasSemana = x.base.partidas, kd = x.base.kd, hs = x.hs, vitorias = x.vitoriasPct)
+            }
+        } else {
+            membros
+        }
+    }
+    val membro = aberto?.let { id -> exibidos.firstOrNull { it.id == id } }
+    val voce = eu(exibidos)
     var partidaAberta by rememberSaveable(aberto) { mutableStateOf<String?>(null) }
     // first = já respondeu; second = partidas do membro aberto (null = falhou).
     val partidasDoMembro by produceState<Pair<Boolean, List<PartidaStat>?>>(false to null, aberto) {
         val id = aberto
         value = if (id == null) false to null
         else true to partidasDe(id)?.map(::doServidor)?.sortedByDescending { it.inicio ?: 0L }
+    }
+    if (hallAberto && membro == null) {
+        HallDaFamaTela(membros, cat, partidasDe) { hallAberto = false }
+        return
     }
     val idPartida = partidaAberta
     if (membro != null && idPartida != null) {
@@ -152,6 +210,7 @@ fun GaleraTela(
             aoComparar = { comparando = true },
             aoVoltar = { aberto = null },
             posicao = membros.indexOfFirst { it.id == membro.id } + 1,
+            doAto = periodoAto,
             partidas = if (partidasDoMembro.first) partidasDoMembro.second else null,
             carregouPartidas = partidasDoMembro.first,
             aoAbrirPartida = { partidaAberta = it },
@@ -186,8 +245,8 @@ fun GaleraTela(
                     modifier = Modifier.fillMaxWidth().padding(24.dp),
                 )
             } else {
-                val ordenados = remember(membros, ordem) { ordenarMembros(membros, ordem) }
-                val destaques = remember(membros) { destaquesDaSemana(membros) }
+                val ordenados = remember(exibidos, ordem) { ordenarMembros(exibidos, ordem) }
+                val destaques = remember(exibidos) { destaquesDaSemana(exibidos) }
                 val abrir = { m: Membro ->
                     comparando = false
                     aberto = m.id
@@ -198,21 +257,34 @@ fun GaleraTela(
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    item(key = "hall") { CartaoHall { hallAberto = true } }
+                    atoAtual?.let { ato ->
+                        item(key = "periodo") { ChipsLinha(listOf(false to "Esta semana", true to ato.second.nome), periodoAto) { periodoAto = it } }
+                    }
                     item(key = "ordem") {
-                        ChipsLinha(OrdemGalera.entries.map { it to it.rotulo }, ordem) { ordem = it }
+                        ChipsLinha(OrdemGalera.entries.map { it to rotuloDaOrdem(it, periodoAto) }, ordem) { ordem = it }
+                    }
+                    if (carregandoAto) {
+                        item(key = "carregando-ato") {
+                            Row(Modifier.fillMaxWidth().padding(24.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                                Text("Somando as partidas do ato…", color = TextoFraco, modifier = Modifier.padding(start = 10.dp))
+                            }
+                        }
+                        return@LazyColumn
                     }
                     // Com 3 ou mais, os 3 primeiros viram o pódio (o 1º no meio, maior); o resto segue em lista.
                     val comPodio = ordenados.size >= 3
                     if (comPodio) {
-                        item(key = "podio") { Podio(ordenados.take(3), ordem, cat, abrir) }
+                        item(key = "podio") { Podio(ordenados.take(3), ordem, periodoAto, cat, abrir) }
                     }
                     if (destaques.subiu != null || destaques.jogou != null || destaques.kd != null) {
-                        item(key = "titulo-semana") { TituloEstat("Da semana") }
+                        item(key = "titulo-semana") { TituloEstat(if (periodoAto) "Do ato" else "Da semana") }
                         item(key = "semana") { CartaoDestaques(destaques) }
                     }
                     item(key = "titulo-ranking") { TituloEstat("Ranking") }
                     itemsIndexed(if (comPodio) ordenados.drop(3) else ordenados, key = { _, m -> "membro-${m.id}" }) { i, m ->
-                        LinhaMembro((if (comPodio) 4 else 1) + i, m, cat, ordem) { abrir(m) }
+                        LinhaMembro((if (comPodio) 4 else 1) + i, m, cat, ordem, periodoAto) { abrir(m) }
                     }
                 }
             }
@@ -221,8 +293,8 @@ fun GaleraTela(
 }
 
 @Composable
-private fun LinhaMembro(posicao: Int, m: Membro, cat: CatalogoGalera, ordem: OrdemGalera, aoTocar: () -> Unit) {
-    Surface(color = Cartao, shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
+private fun LinhaMembro(posicao: Int, m: Membro, cat: CatalogoGalera, ordem: OrdemGalera, doAto: Boolean, aoTocar: () -> Unit) {
+    Surface(color = Cartao, shape = FormaCartaoPequeno, modifier = Modifier.fillMaxWidth()) {
         Row(
             Modifier.fillMaxWidth().clickable(onClick = aoTocar).padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -250,7 +322,7 @@ private fun LinhaMembro(posicao: Int, m: Membro, cat: CatalogoGalera, ordem: Ord
             }
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    textoDaOrdem(m, ordem),
+                    textoDaOrdem(m, ordem, doAto),
                     color = if (ordem == OrdemGalera.Kd || ordem == OrdemGalera.Partidas) Texto else corRrSemana(m.rrSemana),
                     fontWeight = FontWeight.Bold,
                     fontSize = 12.sp,
@@ -261,16 +333,35 @@ private fun LinhaMembro(posicao: Int, m: Membro, cat: CatalogoGalera, ordem: Ord
     }
 }
 
+/** Atalho para o Hall da fama (campeões de cada mês). */
+@Composable
+private fun CartaoHall(aoTocar: () -> Unit) {
+    Surface(color = Cartao, shape = FormaCartao, modifier = Modifier.entrada().fillMaxWidth().clip(FormaCartao).faixaDestaque().clickable(onClick = aoTocar)) {
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 12.dp, end = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon(Icons.Outlined.EmojiEvents, contentDescription = null, tint = Destaque)
+            Column(Modifier.weight(1f)) {
+                Text("HALL DA FAMA", color = Texto, fontWeight = FontWeight.Bold, fontSize = 15.sp, letterSpacing = 0.5.sp)
+                Text("Os campeões de cada mês", color = TextoFraco, fontSize = 12.sp)
+            }
+            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = TextoFraco)
+        }
+    }
+}
+
+/** Rótulo do chip de ordenação: "RR da semana" vira "RR do ato" quando o período é o ato. */
+private fun rotuloDaOrdem(o: OrdemGalera, doAto: Boolean): String =
+    if (doAto && o == OrdemGalera.RrSemana) "RR do ato" else o.rotulo
+
 /** O número que a lista mostra à direita, conforme a ordenação. */
-private fun textoDaOrdem(m: Membro, ordem: OrdemGalera): String = when (ordem) {
+private fun textoDaOrdem(m: Membro, ordem: OrdemGalera, doAto: Boolean = false): String = when (ordem) {
     OrdemGalera.Kd -> "K/D ${textoKd(m.kd)}"
     OrdemGalera.Partidas -> if (m.partidasSemana == 1) "1 partida" else "${m.partidasSemana} partidas"
-    else -> textoRrSemana(m.rrSemana)
+    else -> if (doAto) textoRrSemana(m.rrSemana).replace("na semana", "no ato") else textoRrSemana(m.rrSemana)
 }
 
 /** Os 3 primeiros: o 1º no meio e maior, 2º à esquerda e 3º à direita. */
 @Composable
-private fun Podio(tres: List<Membro>, ordem: OrdemGalera, cat: CatalogoGalera, aoAbrir: (Membro) -> Unit) {
+private fun Podio(tres: List<Membro>, ordem: OrdemGalera, doAto: Boolean, cat: CatalogoGalera, aoAbrir: (Membro) -> Unit) {
     val medalha = listOf(Color(0xFFE6B84A), Color(0xFFB9C1EE), Color(0xFFD9955F))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
         for (lugar in listOf(1, 0, 2)) {
@@ -298,7 +389,7 @@ private fun Podio(tres: List<Membro>, ordem: OrdemGalera, cat: CatalogoGalera, a
                     )
                     Text(cat.elo(m), color = TextoFraco, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        textoDaOrdem(m, ordem).removeSuffix(" na semana"),
+                        textoDaOrdem(m, ordem, doAto).removeSuffix(" na semana").removeSuffix(" no ato"),
                         color = if (ordem == OrdemGalera.Kd || ordem == OrdemGalera.Partidas) Texto else corRrSemana(m.rrSemana),
                         fontWeight = FontWeight.Bold,
                         fontSize = 12.sp,
@@ -320,7 +411,7 @@ private fun Podio(tres: List<Membro>, ordem: OrdemGalera, cat: CatalogoGalera, a
 /** "Da semana": quem mais subiu, mais jogou e tem o melhor K/D (some o que ninguém tem). */
 @Composable
 private fun CartaoDestaques(d: DestaquesSemana) {
-    Surface(color = Cartao, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+    Surface(color = Cartao, shape = FormaCartao, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Destaque1("Mais subiu", d.subiu?.let { nomeMembro(it) }, d.subiu?.let { "+${it.rrSemana} RR" }, Modifier.weight(1f))
             Destaque1("Mais jogou", d.jogou?.let { nomeMembro(it) }, d.jogou?.let { "${it.partidasSemana} partidas" }, Modifier.weight(1f))

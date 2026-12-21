@@ -1,0 +1,73 @@
+package br.lojavava.novidades
+
+import android.content.Context
+
+/** Uma versão nas notas de atualização ("patch notes"): [secoes] = título da seção e os itens dela. */
+data class Novidade(
+    val codigo: Int,
+    val versao: String,
+    val titulo: String,
+    val secoes: List<Pair<String, List<String>>>,
+)
+
+/**
+ * As notas de cada versão, da mais nova para a mais velha. Ao publicar uma versão nova, acrescente a nota dela
+ * no topo (com o mesmo `versionCode` do build.gradle): o app a mostra uma vez para quem atualizou.
+ */
+val NOVIDADES: List<Novidade> = listOf(
+    Novidade(
+        codigo = 22,
+        versao = "1.10.0",
+        titulo = "Miras, Pixels e visual novo",
+        secoes = listOf(
+            "Novo" to listOf(
+                "Aba Miras: códigos de mira dos pros do VCT (por região e time), as formas mais usadas e as suas, com prévia e botão de copiar.",
+                "Pixels: escolha o mapa, o agente e o lado (ataque ou defesa), veja mais de 350 vídeos de lineups (ProLineups e outros canais) tocando no próprio app, e guarde os seus pixels com título e link.",
+                "Perfil em abas: Resumo, Partidas, Precisão, Agentes, Mapas, Armas e Aliados, com filtro de modo.",
+                "Resumo do ato inteiro, calendário de atividade e as últimas 15 partidas.",
+                "Precisão: onde você acerta (cabeça, corpo e pernas) e o HS% por partida.",
+                "Hall da fama na Galera: os campeões de cada mês.",
+                "Coleção > Linhas: o progresso de cada linha de skins (4 de 6 skins).",
+                "Os Desejos agora ficam dentro da Coleção.",
+            ),
+            "Galera" to listOf(
+                "Pódio dos 3 primeiros, ordenação por elo, RR da semana, K/D ou partidas e o cartão \"Da semana\".",
+                "A tela do amigo ganhou abas (Resumo, Partidas e Loja de hoje).",
+            ),
+            "Visual" to listOf(
+                "Estilo de cantos cortados, menu de baixo novo e abas numeradas.",
+                "Brilho nas skins raras, contadores e barras animadas. Dá para desligar em Configurações > Efeitos.",
+                "Busca mais compacta.",
+            ),
+            "Melhorias" to listOf(
+                "Os filtros Mata-mata em equipe e Personalizadas deixaram de cair em \"Outros\".",
+                "Escolher um modo mostra muito mais partidas, com o histórico que o bot guardou.",
+                "O app pede a permissão de notificações ao abrir a loja.",
+            ),
+        ),
+    ),
+    Novidade(
+        codigo = 21,
+        versao = "1.9.0",
+        titulo = "Perfil em abas e Galera nova",
+        secoes = listOf(
+            "Novo" to listOf(
+                "Perfil em abas com Agentes, Classes, Armas e Aliados.",
+                "Galera com pódio e tela do amigo em abas.",
+            ),
+        ),
+    ),
+)
+
+/** A nota mais nova que a pessoa ainda não viu e que já existe nesta versão do app; null se não há. */
+fun novidadeNaoVista(vistaAte: Int, atual: Int): Novidade? =
+    NOVIDADES.filter { it.codigo > vistaAte && it.codigo <= atual }.maxByOrNull { it.codigo }
+
+private fun prefs(ctx: Context) = ctx.getSharedPreferences("novidades", Context.MODE_PRIVATE)
+
+/** Até qual `versionCode` as notas já foram mostradas (0 = nunca). */
+fun novidadesVistasAte(ctx: Context): Int = prefs(ctx).getInt("vista", 0)
+
+fun marcarNovidadesVistas(ctx: Context, codigo: Int) {
+    prefs(ctx).edit().putInt("vista", codigo).apply()
+}

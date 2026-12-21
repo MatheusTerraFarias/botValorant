@@ -90,7 +90,7 @@ private fun Cabeca(nome: String, card: String?, modifier: Modifier) {
 
 @Composable
 private fun LinhaComparar(l: LinhaComparacao) {
-    Surface(color = Cartao, shape = RoundedCornerShape(8.dp)) {
+    Surface(color = Cartao, shape = FormaCartaoPequeno) {
         Column(Modifier.fillMaxWidth().padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(l.rotulo, color = TextoFraco, fontSize = 12.sp)
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -1,11 +1,29 @@
 package br.lojavava.ui
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.GpsFixed
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Person
@@ -25,7 +43,7 @@ import androidx.compose.ui.unit.sp
 /** Abas da parte de baixo, na ordem em que aparecem. */
 enum class Aba(val rotulo: String, val icone: ImageVector) {
     Loja("Loja", Icons.Outlined.Storefront),
-    Desejos("Desejos", Icons.Outlined.StarBorder),
+    Miras("Miras", Icons.Outlined.GpsFixed),
     Colecao("Coleção", Icons.Outlined.GridView),
     Galera("Galera", Icons.Outlined.Groups),
     Perfil("Perfil", Icons.Outlined.Person),
@@ -36,22 +54,48 @@ enum class Aba(val rotulo: String, val icone: ImageVector) {
 fun Abas(atual: Aba, aoEscolher: (Aba) -> Unit, conteudo: @Composable (Aba) -> Unit) {
     Column(Modifier.fillMaxSize().background(Fundo)) {
         Box(Modifier.weight(1f).fillMaxWidth()) { conteudo(atual) }
-        NavigationBar(containerColor = Cartao, tonalElevation = 0.dp) {
-            Aba.entries.forEach { aba ->
-                NavigationBarItem(
-                    selected = aba == atual,
-                    onClick = { aoEscolher(aba) },
-                    icon = { Icon(aba.icone, contentDescription = null) },
-                    label = { Text(aba.rotulo, fontSize = 11.sp, maxLines = 1) },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = Destaque,
-                        selectedTextColor = Destaque,
-                        unselectedIconColor = TextoFraco,
-                        unselectedTextColor = TextoFraco,
-                        indicatorColor = Destaque.copy(alpha = 0.14f),
-                    ),
-                )
-            }
+        BarraInferior(atual, aoEscolher)
+    }
+}
+
+/**
+ * Barra de baixo: uma placa de cantos cortados (como os cartões) com ícone e nome em cada aba; a aba
+ * atual ganha uma faixa vermelha inclinada no topo, o ícone em vermelho e o nome em destaque.
+ */
+@Composable
+private fun BarraInferior(atual: Aba, aoEscolher: (Aba) -> Unit) {
+    val forma = FormaCortada(14.dp)
+    Box(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp)) {
+        Row(
+            Modifier.fillMaxWidth().height(62.dp).clip(forma).background(Cartao).border(1.dp, Borda, forma),
+        ) {
+            Aba.entries.forEach { aba -> ItemBarra(aba, aba == atual, Modifier.weight(1f).fillMaxHeight()) { aoEscolher(aba) } }
+        }
+    }
+}
+
+@Composable
+private fun ItemBarra(aba: Aba, ativa: Boolean, modifier: Modifier, aoTocar: () -> Unit) {
+    val faixa by animateFloatAsState(if (ativa) 1f else 0f, tween(if (efeitosLigados) 240 else 0), label = "faixa")
+    // Sem o retângulo cinza do toque: a troca de cor e a faixa já mostram qual aba está ativa.
+    Box(modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = aoTocar), contentAlignment = Alignment.Center) {
+        if (faixa > 0f) {
+            // Brilho suave que desce da faixa e a própria faixa inclinada no topo.
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(AcentoVal.copy(alpha = 0.16f * faixa), Color.Transparent))))
+            Box(
+                Modifier.align(Alignment.TopCenter).fillMaxWidth(0.72f * faixa).height(4.dp)
+                    .clip(FormaParalelogramo(6.dp)).background(AcentoVal),
+            )
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Icon(aba.icone, contentDescription = null, tint = if (ativa) AcentoVal else TextoFraco)
+            Text(
+                aba.rotulo,
+                fontSize = 11.sp,
+                maxLines = 1,
+                fontWeight = if (ativa) FontWeight.Bold else FontWeight.Normal,
+                color = if (ativa) Texto else TextoFraco,
+            )
         }
     }
 }

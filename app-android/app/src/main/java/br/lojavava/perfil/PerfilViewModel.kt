@@ -33,7 +33,12 @@ sealed interface EstadoPartidas {
     data object Carregando : EstadoPartidas
 
     /** [detalhes]: id ausente = carregando; valor null = não deu para ler aquela partida. */
-    data class Prontas(val ids: List<String>, val detalhes: Map<String, Partida?>) : EstadoPartidas
+    data class Prontas(
+        val ids: List<String>,
+        val detalhes: Map<String, Partida?>,
+        /** Ids das últimas partidas de cada modo (fila da Riot), buscados quando o filtro de modo é usado. */
+        val idsPorModo: Map<String, List<String>> = emptyMap(),
+    ) : EstadoPartidas
     data object LoginExpirou : EstadoPartidas
     data object Erro : EstadoPartidas
 }
@@ -106,6 +111,10 @@ class PerfilViewModel(
     private var rrLido = false
     private var ultimoRr: Int? = null
 
+    /** RR das últimas competitivas (id → RR), para as partidas lidas depois pelo filtro de modo. */
+    private var rrConhecido: Map<String, Int> = emptyMap()
+    private var trabalhoModo: Job? = null
+
     fun carregar(sessao: Int) {
         if (sessao == sessaoCarregada) return
         sessaoCarregada = sessao
@@ -114,6 +123,9 @@ class PerfilViewModel(
 
     fun recarregar() {
         trabalhos.forEach { it.cancel() }
+        trabalhoModo?.cancel()
+        trabalhoModo = null
+        rrConhecido = emptyMap()
         esquecerMaestria()
         esquecerAto()
         reabriu = false
@@ -131,6 +143,8 @@ class PerfilViewModel(
 
     fun parar() {
         trabalhos.forEach { it.cancel() }
+        trabalhoModo?.cancel()
+        trabalhoModo = null
         esquecerMaestria()
         esquecerAto()
         trabalhos = emptyList()
@@ -325,6 +339,7 @@ class PerfilViewModel(
                 },
             )
         }
+        rrConhecido = rr
         ultimoRr = rr.values.firstOrNull() // a API devolve a mais recente primeiro
         rrLido = true
         publicarWidget()
@@ -336,6 +351,51 @@ class PerfilViewModel(
             _estado.update { e ->
                 val p = e.partidas as? EstadoPartidas.Prontas ?: return@update e
                 e.copy(partidas = p.copy(detalhes = p.detalhes + (id to partida)))
+            }
+        }
+    }
+
+    /**
+     * Filtro de modo na aba Partidas: busca na Riot as últimas [PAGINA_RIOT] partidas daquela fila
+     * (`queue=`) e lê os detalhes das que ainda não vieram, uma a uma. Já buscado não refaz; trocar de
+     * modo cancela a leitura em andamento (o que chegou fica). Falha na lista deixa o filtro como estava.
+     */
+    fun carregarModo(modo: String) {
+        val inicial = _estado.value.partidas as? EstadoPartidas.Prontas ?: return
+        trabalhoModo?.cancel()
+        trabalhoModo = viewModelScope.launch {
+            var dono = ""
+            val ids = inicial.idsPorModo[modo] ?: try {
+                val json = comSessao {
+                    dono = it.puuid
+                    riot.get(it, "match-history/v1/history/${it.puuid}?startIndex=0&endIndex=$PAGINA_RIOT&queue=${if (modo == MODO_PERSONALIZADAS) "custom" else modo}")
+                }
+                parseHistorico(json)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                return@launch
+            }
+            _estado.update { e ->
+                val p = e.partidas as? EstadoPartidas.Prontas ?: return@update e
+                e.copy(partidas = p.copy(idsPorModo = p.idsPorModo + (modo to ids)))
+            }
+            val mapas = semFalha(emptyMap()) { catalogo.mapas() }
+            val agentes = semFalha(emptyMap()) { catalogo.agentes() }
+            for (id in ids) {
+                val atual = _estado.value.partidas as? EstadoPartidas.Prontas ?: return@launch
+                if (id in atual.detalhes) continue
+                val partida = semFalha(null) {
+                    comRr(
+                        parsePartida(comSessao { if (dono.isEmpty()) dono = it.puuid; detalheComNomes(it, id) }, dono, mapas, agentes),
+                        id,
+                        rrConhecido,
+                    )
+                }
+                _estado.update { e ->
+                    val p = e.partidas as? EstadoPartidas.Prontas ?: return@update e
+                    e.copy(partidas = p.copy(detalhes = p.detalhes + (id to partida)))
+                }
             }
         }
     }

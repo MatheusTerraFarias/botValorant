@@ -121,7 +121,7 @@ fun AgenteTela(
 
 @Composable
 private fun CartaoNumero(rotulo: String, valor: String, modifier: Modifier) {
-    Surface(color = Cartao, shape = RoundedCornerShape(8.dp), modifier = modifier) {
+    Surface(color = Cartao, shape = FormaCartaoPequeno, modifier = modifier) {
         Column(Modifier.fillMaxWidth().padding(vertical = 10.dp, horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(valor, color = Texto, fontWeight = FontWeight.Bold, fontSize = 18.sp, maxLines = 1)
             Text(rotulo, color = TextoFraco, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

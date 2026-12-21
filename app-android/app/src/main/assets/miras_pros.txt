@@ -1,0 +1,112 @@
+# Miras de jogadores profissionais. Formato: jogador|time|regiao|codigo|fonte
+# Fontes (f): d = Dexerto, 3 de setembro de 2024 (https://www.dexerto.com/valorant/all-vct-lock-in-pro-player-crosshair-codes-2062312/)
+#             p = PCGamesN, 22 de julho de 2026 (https://www.pcgamesn.com/valorant/crosshairs-best-codes)
+# Os codigos foram copiados como aparecem nessas paginas; jogadores trocam de mira, entao podem estar desatualizados.
+TenZ||Outros|0;s;1;P;c;5;h;0;m;1;0l;4;0o;2;0a;1;0f;0;1b;0;S;c;4;o;1|p
+Boaster||Outros|0;s;1;P;c;1;o;1;d;1;0l;0;0o;2;0a;1;0f;0;1t;0;1l;0;1o;0;1a;0;S;c;1;o;1|p
+Aspas||Outros|0;P;c;5;o;1;d;1;z;3;f;0;0b;0;1b;0|p
+Chronicle||Outros|0;P;h;0;f;0;0t;1;0l;4;0o;0;0a;1;0f;0;1b;0|p
+nAts||Outros|0;P;c;1;o;1.000;0a;1.000;0l;2;0t;1;0o;2;0f;0;1b;0|p
+Zekken||Outros|0;s;1;P;c;1;t;2;o;1;d;1;0b;0;1b;0;S;b;1;c;8;s;0.823|p
+Cryo||Outros|0;P;h;0;0l;4;0o;0;0a;1;0f;0;1b;0|p
+Alfajer||Outros|0;s;1;P;c;5;o;1;d;1;z;3;0b;0;1b;0;S;s;0.628;o;1|p
+f0rsakeN||Outros|0;s;1;P;u;000000FF;o;1;s;0;0t;3;0l;1;0v;0;0g;1;0o;0;0a;1;0f;0;1t;1;1l;4;1g;1;1o;0;1a;1;1m;0;1f;0;S;c;0;s;0.9;o;1|p
+Jinggg||Outros|0;s;1;P;c;1;o;1;0t;1;0l;2;0o;2;0a;1;0f;0;1b;0;S;c;5|p
+something||Outros|0;s;1;P;o;0.619;d;1;f;0;s;0;0t;1;0l;0;0o;2;0a;1;0f;0;1b;0;S;c;0;s;0.75|p
+Demon1||Outros|0;p;0;s;1;P;o;1;f;0;0t;1;0l;3;0o;2;0a;1;0f;0;1b;0;A;o;1;0t;1;0l;3;0o;2;0a;1;0f;0;1b;0;S;c;1;o;1|p
+Less||Outros|0;s;1;P;o;1;d;1;f;0;0l;2;0o;0;0a;1;0f;0;1b;0|p
+ZmjjKK||Outros|0;P;h;0;d;1;f;0;0l;2;0v;2;0g;1;0o;1;0f;0;1b;0|p
+Sacy|Sentinels|Americas|0;P;h;0;0t;1;0l;4;0o;1;0a;1;0f;0;1t;3;1o;2;1a;1;1m;0;1f;0|d
+Zellsis|Sentinels|Americas|0;p;0;s;1;P;c;5;u;420690FF;o;1;f;0;0t;1;0l;2;0v;3;0o;2;0a;1;0f;0;1b;0;A;o;1;d;1;0l;0;0o;2;0a;1;1b;0|d
+Johnqt|Sentinels|Americas|0;p;0;s;1;P;c;2;u;000000FF;h;0;f;0;0l;5;0o;2;0a;1;0f;0;1b;0;A;o;1;d;1;0b;0;1b;0|d
+Shroud|Sentinels|Americas|0;P;c;4;h;0;f;0;0l;5;0o;0;0a;1;0f;0;1b;0|d
+zombs|Sentinels|Americas|0;P;h;0;0l;4;0o;0;0a;1;0f;0;1b;0|d
+Sinatraa|Sentinels|Americas|0;P;c;5;o;1;f;0;0t;1;0l;3;0a;1;0f;0;1b;0|d
+Curry|Sentinels|Americas|0;P;c;8;u;000000FF;h;0;b;1;f;0;0l;3;0o;1;0a;1;0f;0;1b;0|d
+Marved|NRG Esports|Americas|0;P;c;1;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0|d
+FNS|NRG Esports|Americas|0;P;c;1;o;1;0l;3;0o;5;0a;1;0f;0;1b;0|d
+crashies|NRG Esports|Americas|0;s;1;P;c;1;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0|d
+Victor|NRG Esports|Americas|0;P;c;1;h;0;f;0;0l;4;0a;1;0f;0;1b;0|d
+Ethan|NRG Esports|Americas|0;P;h;0;0l;4;0o;0;0a;1;0f;0;1b;0|d
+ethos|NRG Esports|Americas|0;P;c;5;h;0;0t;6;0l;1;0a;1;0f;0;1b;0|d
+jzz|MIBR|Americas|0;P;h;0;0l;4;0o;0;0a;1;0f;0;1b;0|d
+frz|MIBR|Americas|0;P;h;0;0l;3;0o;2;0a;1;0f;0;1b;0|d
+artzin|MIBR|Americas|0;s;1;P;c;8;u;000000FF;h;0;b;1;0l;4;0v;4;0o;0;0a;1;0f;0;1b;0;S;c;5;o;1|d
+mazin|MIBR|Americas|0;P;h;0;f;0;0l;4;0o;0;0a;1;0f;0;1b;0|d
+RgLM|MIBR|Americas|0;P;h;0;f;0;0l;4;0o;0;0a;1;0f;0;1b;0|d
+qck|LOUD|Americas|0;p;0;s;1;P;h;0;0l;5;0o;2;0a;1;0f;0;1b;0;A;o;1;d;1;f;0;s;0;0b;0;1b;0;S;s;1.263;o;1|d
+pANcada|LOUD|Americas|0;P;c;1;h;0;s;0;0l;3;0o;2;0a;1;0f;0;1b;0|d
+saadhak|LOUD|Americas|0;P;c;1;o;1;f;0;0l;4;0o;2;0a;1;0f;0;1b;0|d
+cauanzin|LOUD|Americas|0;P;h;0;0l;3;0o;2;0a;1;0f;0;1b;0|d
+tuyz|LOUD|Americas|0;s;1;P;u;000000FF;h;0;f;0;m;1;0l;3;0v;3;0o;2;0a;1;0f;0;1b;0|d
+tex|Leviatán|Americas|0;s;1;P;h;0;d;1;z;1;m;1;0t;1;0l;3;0v;2;0g;1;0o;2;0a;1;0e;0.319;1t;0;1l;0;1o;0;1a;0;1m;0;1e;3;S;s;0.677;o;1|d
+C0M|Leviatán|Americas|0;P;o;1;f;0;s;0;0t;1;0l;3;0o;2;0a;1;0f;0;1b;0|d
+Mazino|Leviatán|Americas|0;s;1;P;c;1;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0;S;c;1;s;0.628|d
+Klaus|KRÜ Esports|Americas|0;P;c;1;h;0;s;0;0l;3;0o;2;0a;1;0f;0;1b;0|d
+heat|KRÜ Esports|Americas|0;s;1;P;c;8;u;000000FF;h;0;b;1;f;0;0l;4;0o;0;0a;1;0f;0;1b;0|d
+keznitdeuS|KRÜ Esports|Americas|0;P;h;0;f;0;0l;4;0o;0;0a;1;0f;0;1b;0|d
+Shyy|KRÜ Esports|Americas|0;P;c;8;u;000000FF;h;0;b;1;0b;0;1l;4;1v;4;1o;0;1a;1;1m;0;1f;0|d
+Melser|KRÜ Esports|Americas|0;P;c;1;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0|d
+Khalil|FURIA Esports|Americas|0;P;h;0;f;0;0l;4;0o;0;0a;1;0f;0;1b;0|d
+havoc|FURIA Esports|Americas|0;p;0;s;1;P;u;000000FF;h;0;f;0;0l;4;0v;3;0o;0;0a;1;0f;0;1b;0;A;o;0;d;1;z;1;0l;2;0o;0;0a;1;0f;0;1b;0;S;c;0;s;1.288|d
+mwzera|FURIA Esports|Americas|0;p;0;P;c;5;o;1;d;1;f;0;0l;0;0o;2;0a;0;0f;0;1b;0|d
+jawgemo|Evil Geniuses|Americas|0;s;1;P;c;5;h;0;f;0;0t;10;0l;2;0v;0;0g;1;0o;20;0a;1;0f;0;1l;10;1v;0;1g;1;1o;16;1a;1;1m;0;1f;0;S;c;0;s;4;o;1|d
+Derrek|Evil Geniuses|Americas|0;s;1;P;u;000000FF;o;1;d;1;f;0;m;1;0l;2;0v;1;0g;1;0o;0;0a;1;0f;0;1b;0;S;s;0.652;o;1|d
+NaturE|Evil Geniuses|Americas|0;s;1;P;o;0;0o;0;0a;1;0f;0;1t;6;1o;0;1m;0;1f;0|d
+Shanks|Evil Geniuses|Americas|0;p;0;c;1;s;1;P;c;5;u;00DD00FF;h;0;f;0;m;1;0l;4;0v;3;0o;1;0a;0.317;0f;0;1l;3;1o;1;1a;0.616;1m;0;1f;0;A;c;4;o;0.515;m;1;0t;1;0l;3;0v;3;0o;1;0a;1;0f;0;1b;0;S;c;1;o;1|d
+OXY|Cloud9|Americas|0;c;1;s;1;P;u;00FF66FF;h;0;f;0;m;1;0v;5;0o;2;0a;1;0f;0;1b;0;S;b;1;c;8;t;87DEE2FF;s;0.701;o;1|d
+Xeppaa|Cloud9|Americas|0;p;0;s;1;P;c;5;u;420690FF;o;1;f;0;0t;1;0l;2;0v;3;0o;2;0a;1;0f;0;1b;0;A;o;1;d;1;0l;0;0o;2;0a;1;1b;0|d
+vanity|Cloud9|Americas|0;p;0;s;1;P;c;8;u;000000FF;h;0;b;1;f;0;m;1;0l;3;0v;5;0o;2;0a;1;0f;0;1t;0;1l;0;1o;0;1a;0;1m;0;1f;0;A;o;1;d;1;0b;0;1t;0;1l;0;1o;0;1a;0;S;c;4;s;0.6;o;1|d
+runi|Cloud9|Americas|0;s;1;P;h;0;f;0;0t;1;0l;4;0v;4;0o;0;0a;1;0f;0;1b;0;S;d;0|d
+Asuna|100 Thieves|Americas|0;p;0;s;1;P;o;1;f;0;0t;1;0l;2;0v;20;0a;1;0f;0;1l;0;A;o;1;d;1;z;1;0l;0;0f;0;1l;0;S;c;0;s;0.75;o;1|d
+eeiu|100 Thieves|Americas|0;P;c;8;b;1;t;1;o;0.5;z;2;a;1;0t;1;0l;2;0v;2;0o;2;0a;1;0s;1;0e;1;1t;2;1l;2;1v;2;1o;10;1a;0.35;1s;1;1e;1;u;FFFFFF;d;0;h;1;0g;0;1g;0;0f;1;1f;1;0m;0;1m;1;0b;1;1b;0;m;1|d
+Boostio|100 Thieves|Americas|0;P;h;0;0t;1;0l;2;0a;1;0f;0;1l;5;1o;2;1a;1;1m;0;1f;0|d
+bang|100 Thieves|Americas|0;P;h;0;0l;4;0o;0;0a;1;0f;0;1t;0;1l;0;1o;0;1a;0|d
+Cryocells|100 Thieves|Americas|0;s;1;P;h;0;0l;4;0o;2;0a;1;0f;0;1b;0|d
+leaf|G2 Esports|Americas|0;P;c;8;u;FF99FFFF;h;0;b;1;0l;4;0o;1;0a;1;0f;0;1t;0;1l;0;1o;0;1a;0;1m;0;1f;0|d
+Shahzam|G2 Esports|Americas|0;P;c;1;o;1;f;0;0l;5;0a;0.5;0f;0;1b;0|d
+JonahP|G2 Esports|Americas|0;s;1;P;c;4;h;0;f;0;0l;4;0o;0;0a;1;0f;0;1b;0|d
+trent|G2 Esports|Americas|0;P;o;1;0t;1;0o;1;0a;1;0f;0;1l;0;1a;0;1m;0;1f;0|d
+icy|G2 Esports|Americas|0;c;1;s;1;P;c;8;u;FF99FFFF;o;1;d;1;b;1;0b;0;1b;0;S;b;1;c;8;t;FFFFFFFF;s;0.762|d
+Leo|Fnatic|EMEA|0;P;c;4;o;1;0t;1;0l;1;0o;2;0a;1;0f;0;1b;0|d
+Derke|Fnatic|EMEA|0;s;1;P;o;1;d;1;f;0;s;0;0t;0;0l;1;0o;0;0a;1;0f;0;1t;0;1l;1;1o;0;1a;1;1m;0;1f;0;S;o;1|d
+hoody|Giants|EMEA|0;s;1;P;u;000000FF;o;1;d;1;0b;0;1b;0;S;s;0.628;o;1|d
+Redgar|Giants|EMEA|0;P;c;1;h;0;0t;1;0l;4;0o;0;0a;1;0f;0;1b;0|d
+Cloud|Giants|EMEA|0;P;c;8;u;0000FFFF;h;0;b;1;0l;4;0o;0;0a;1;0f;0;1b;0|d
+purp0|Giants|EMEA|0;s;1;P;c;1;u;000000FF;o;1;d;1;z;1;f;0;0b;0;1b;0;S;c;6;t;000000FF;s;0.757;o;1|d
+Fit1nho|Giants|EMEA|0;c;1;s;1;P;c;5;u;00126DFF;h;0;f;0;0l;4;0v;4;0o;2;0a;1;0f;0;1b;0;S;c;5;s;0.848;o;1|d
+Jamppi|Team Liquid|EMEA|0;s;1;P;o;1;d;1;f;0;0b;0;1b;0|d
+Mistic|Team Liquid|EMEA|0;s;1;P;o;1;f;0;0t;1;0l;2;0o;2;0a;1;0f;0;1b;0|d
+Soulcas|Team Liquid|EMEA|0;s;1;P;o;1;d;1;z;3;f;0;0b;0;1b;0;S;s;0.762|d
+Enzo|Team Liquid|EMEA|0;p;0;s;1;P;c;1;u;60A2ABFF;h;0;f;0;0t;1;0l;3;0v;1;0o;0;0a;1;0f;0;1b;0;A;c;8;u;60A2ABFF;o;1;d;1;b;1;0b;0;1b;0;S;s;0.8;o;1|d
+Keiko|Team Liquid|EMEA|0;s;1;P;o;1;d;1;z;1;0b;0;1b;0;S;c;0;s;0.922;o;1|d
+Averagejonas|Team Liquid|EMEA|0;P;c;8;u;00D9FFFF;o;0;d;1;b;1;m;1;0t;6;0l;1;0o;1;0a;1;0e;0.25;1b;0|d
+Magnum|Karmine Corp|EMEA|0;s;1;P;c;5;u;000000FF;h;0;f;0;s;0;0t;1;0l;2;0v;3;0o;0;0a;1;0m;1;0f;0;0s;0;1b;0;S;s;0;o;0|d
+marteen|Karmine Corp|EMEA|0;p;0;s;1;P;h;0;0l;3;0o;0;0a;1;0f;0;1b;0;A;h;0;0t;5;0l;1;0o;2;0a;1;0f;0;1b;0;S;c;3;s;0.9;o;1|d
+Shin|Karmine Corp|EMEA|0;P;c;7;o;1;f;0;s;0;0t;1;0l;4;0o;0;0a;1;0f;0;1b;0|d
+N4RRATE|Karmine Corp|EMEA|0;s;1;P;c;5;o;0.2;d;1;z;1;f;0;0t;3;0l;3;0v;3;0o;4;0a;1;0f;0;1t;1;1l;3;1o;1;1a;1;1m;0;1f;0;S;c;0;s;0.3;o;1|d
+tomaszy|Karmine Corp|EMEA|0;s;1;P;c;8;u;000000FF;o;1;b;1;0t;1;0l;3;0o;0;0a;1;0f;0;1b;0;S;c;4;o;1|d
+Sheydos|KOI|EMEA|0;P;c;7;o;1;f;0;0t;1;0l;2;0o;2;0a;1;0f;0;1b;0|d
+ShadoW|KOI|EMEA|0;P;c;8;u;003D26FF;o;1;d;1;b;1;0b;0;1t;10;1a;0.734;1m;0;1f;0|d
+kamo|KOI|EMEA|0;p;0;s;1;P;h;0;d;1;z;1;f;0;0t;1;0l;3;0o;2;0a;1;0f;0;1t;3;1l;1;1o;3;1a;1;1m;0;1f;0;A;o;1;d;1;0b;0;1b;0;S;c;0;s;0.606;o;1|d
+starxo|KOI|EMEA|0;c;1;s;1;P;c;5;u;999999FF;o;1;d;1;f;0;0b;0;1t;0;1l;0;1o;0;1a;0;1m;0;1f;0|d
+ardiis|NAVI|EMEA|0;s;1;P;h;0;0l;3;0o;0;0a;1;0f;0;1b;0|d
+ANGE1|NAVI|EMEA|0;P;h;0;d;1;f;0;0l;3;0o;1;0a;1;0f;0;1b;0|d
+Shao|NAVI|EMEA|0;P;c;7;h;0;f;0;m;1;0l;4;0o;0;0a;1;0f;0;1b;0|d
+Zyppan|NAVI|EMEA|0;s;1;P;h;0;0l;4;0o;0;0a;1;0f;0;1t;1;1l;0;1o;0;1m;0;1f;0|d
+Suygetsu|NAVI|EMEA|0;P;h;0;f;0;s;0;0t;5;0l;20;0o;7;0a;1;0f;0;1b;0|d
+pAura|BBL Esports|EMEA|0;P;c;1;o;1;f;0;0t;1;0l;2;0o;2;0a;1;0f;0;1t;0;1l;0;1o;9;1a;0;1m;0|d
+Brave|BBL Esports|EMEA|0;p;0;s;1;P;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0;A;o;1;d;1;f;0;s;0;0b;0;1b;0;S;s;0.542;o;0.768|d
+QutionerX|BBL Esports|EMEA|0;s;1;P;o;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0;S;d;0|d
+RieNs|Team Heretics|EMEA|0;c;1;s;1;P;u;000000FF;o;1;d;1;0b;0;1b;0;S;d;0|d
+MiniBoo|Team Heretics|EMEA|0;p;0;s;1;P;c;7;u;0023FEFF;o;1;f;0;0t;1;0l;2;0o;2;0a;1;0f;0;1b;0;A;u;0023FEFF;o;1;d;1;z;3;0b;0;1b;0;S;c;1;t;000000FF;o;1|d
+Wo0t|Team Heretics|EMEA|0;P;c;7;o;1;d;1;0l;0;0o;2;0a;1;0f;0;1b;0|d
+benjyfishy|Team Heretics|EMEA|0;P;c;7;h;0;0l;4;0o;0;0a;1;0f;0;1t;0;1l;0;1o;0;1a;0;1m;0;1f;0|d
+Boo|Team Heretics|EMEA|0;p;0;s;1;P;u;000000FF;h;0;f;0;0l;4;0v;4;0g;1;0o;0;0a;1;0f;0;1b;0;A;o;1;d;1;0b;0;1b;0;S;c;1|d
+paTiTek|Team Heretics|EMEA|0;P;c;1;u;000000FF;o;0;f;0;0t;1;0l;4;0v;0;0f;0;1t;0;1l;0;1o;0;1a;0;1m;0;1f;0|d
+mixwell|Team Heretics|EMEA|0;P;h;0;f;0;0l;4;0a;1;0f;0;1b;0|d
+cNed|FUT Esports|EMEA|0;P;c;1;u;000000FF;o;1;d;1;0b;0;1b;0|d
+qRaxs|FUT Esports|EMEA|0;P;c;1;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0|d
+yetujey|FUT Esports|EMEA|0;P;o;1;d;1;0l;2;0o;0;0a;1;0f;0;1b;0|d
+MrFaliN|FUT Esports|EMEA|0;p;0;P;c;5;u;A020F0FF;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0|d
+ATA KAPTAN|FUT Esports|EMEA|0;s;1;P;o;1;f;0;0l;4;0o;2;0a;1;0f;0;1b;0;S;c;5;s;1.142;o;0.829|d

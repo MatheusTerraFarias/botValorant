@@ -252,7 +252,7 @@ private fun CartaoPrecisao(p: br.lojavava.perfil.Precisao) {
     val cabeca = Destaque
     val corpo = TextoFraco
     val perna = Perigo
-    Surface(color = Cartao, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+    Surface(color = Cartao, shape = FormaCartao, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Canvas(Modifier.size(width = 48.dp, height = 88.dp)) {
                 val w = size.width
@@ -284,9 +284,7 @@ private fun LinhaZona(nome: String, tiros: Int, pct: Double?, cor: Color) {
             )
             Text("  $tiros tiros", color = TextoFraco, fontSize = 12.sp)
         }
-        Box(Modifier.padding(top = 4.dp).fillMaxWidth().height(6.dp).clip(CircleShape).background(CartaoAlto)) {
-            Box(Modifier.fillMaxWidth(((pct ?: 0.0) / 100.0).toFloat().coerceIn(0f, 1f)).height(6.dp).background(cor))
-        }
+        BarraInclinada(((pct ?: 0.0) / 100.0).toFloat().coerceIn(0f, 1f), cor, Modifier.padding(top = 4.dp), 6.dp)
     }
 }
 
@@ -294,7 +292,7 @@ private fun LinhaZona(nome: String, tiros: Int, pct: Double?, cor: Color) {
 private fun GraficoHs(valores: List<Int>) {
     val linha = Destaque
     val medio = valores.average()
-    Surface(color = Cartao, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+    Surface(color = Cartao, shape = FormaCartao, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.fillMaxWidth()) {
                 Text("média ${medio.toInt()}%", color = Texto, fontSize = 12.sp, modifier = Modifier.weight(1f))
@@ -361,6 +359,7 @@ private fun AbaAgentes(
             } else {
                 items(classes, key = { "classe-${it.classe}" }) { c ->
                     CartaoDesempenho(
+                        ordem = classes.indexOf(c),
                         titulo = c.classe,
                         subtitulo = "${c.vitoriasN}V – ${c.derrotasN}D · ${partidasTexto(c.partidas)}",
                         pct = c.vitorias,
@@ -381,6 +380,7 @@ private fun AbaAgentes(
                 items(ordenados, key = { "agente-${it.agente}" }) { s ->
                     val info = catalogo[s.agente]
                     CartaoDesempenho(
+                        ordem = ordenados.indexOf(s),
                         titulo = nomeAgente(info),
                         subtitulo = listOfNotNull(info?.classe, s.horas?.let { textoHoras(it) }, partidasTexto(s.partidas)).joinToString(" · "),
                         pct = s.vitorias,
@@ -397,7 +397,7 @@ private fun AbaAgentes(
                         ),
                         aoTocar = { aoAbrirAgente(s.agente) },
                         icone = {
-                            Box(Modifier.size(40.dp).clip(CircleShape).background(CartaoAlto)) {
+                            Box(Modifier.size(40.dp).clip(FormaHexagono).background(CartaoAlto)) {
                                 info?.icone?.let {
                                     AsyncImage(model = it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                                 }
@@ -453,6 +453,7 @@ private fun AbaArmas(armas: List<StatArma>, catalogo: Map<String, ArmaCatalogo>,
             items(lista, key = { "arma-${it.arma}" }) { a ->
                 val info = catalogo[a.arma]
                 CartaoDesempenho(
+                    ordem = lista.indexOf(a),
                     titulo = info?.nome?.takeIf { it.isNotBlank() } ?: "Arma especial",
                     subtitulo = info?.categoria ?: "",
                     pct = a.vitorias,
@@ -485,7 +486,7 @@ private fun PodioArma(posicao: Int, a: StatArma, info: ArmaCatalogo?, modifier: 
         2 -> Color(0xFFB9C1EE)
         else -> Color(0xFFD9955F)
     }
-    Surface(color = Cartao, shape = RoundedCornerShape(14.dp), modifier = modifier) {
+    Surface(color = Cartao, shape = FormaCartao, modifier = modifier) {
         Box(Modifier.fillMaxWidth().padding(8.dp)) {
             Text(
                 "#$posicao",
@@ -525,6 +526,7 @@ private fun AbaAliados(galera: List<StatCompanheiro>, cards: Map<String, String>
         } else {
             items(galera, key = { "galera-${it.membro.id}" }) { s ->
                 CartaoDesempenho(
+                    ordem = galera.indexOf(s),
                     titulo = nomeMembro(s.membro),
                     subtitulo = partidasTexto(s.partidas) + " juntos",
                     pct = s.vitorias,
@@ -621,7 +623,7 @@ internal fun partidasTexto(n: Int) = if (n == 1) "1 partida" else "$n partidas"
 
 @Composable
 internal fun LinhaMapa(s: StatMapa, info: MapaInfo?, aoTocar: () -> Unit) {
-    Surface(color = Cartao, shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(onClick = aoTocar)) {
+    Surface(color = Cartao, shape = FormaCartaoPequeno, modifier = Modifier.fillMaxWidth().clip(FormaCartaoPequeno).clickable(onClick = aoTocar)) {
         Box(Modifier.fillMaxWidth()) {
             // Faixa do mapa ao fundo, escurecida para o texto ler bem.
             info?.faixa?.let {

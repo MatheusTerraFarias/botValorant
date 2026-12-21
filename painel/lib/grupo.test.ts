@@ -236,9 +236,9 @@ describe("partidasDoMembro", () => {
     expect(u2).toContain("/partida_conta?conta_id=eq.c2");
     expect(u2).toContain(`inicio=gte.${encodeURIComponent("2026-11-03T18:00:00.000Z")}`);
     expect(u2).toContain(",rr,dano,duracao_ms,temporada,extra&");
-    expect(u2).toContain("order=inicio.desc,match_id.asc&limit=200&offset=0");
+    expect(u2).toContain("order=inicio.desc,match_id.asc&limit=1000&offset=0");
   });
-  it("pagina e para em 200 partidas", async () => {
+  it("pagina e para no máximo de partidas", async () => {
     const todas = Array.from({ length: 7 }, (_, i) => partida({ match_id: String(i) }));
     fetchMock.mockImplementation(async (url: string) => {
       const offset = Number(/offset=(\d+)/.exec(url)![1]);

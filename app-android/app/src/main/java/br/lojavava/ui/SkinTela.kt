@@ -135,7 +135,7 @@ fun SkinTela(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item {
-                Surface(color = Cartao, shape = RoundedCornerShape(8.dp)) {
+                Surface(color = Cartao, shape = FormaCartaoPequeno) {
                     Box(
                         Modifier.fillMaxWidth().height(200.dp).padding(8.dp),
                         contentAlignment = Alignment.Center,
