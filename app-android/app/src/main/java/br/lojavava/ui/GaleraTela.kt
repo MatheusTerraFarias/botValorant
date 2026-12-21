@@ -185,36 +185,40 @@ fun GaleraTela(
         else true to partidasDe(id)?.map(::doServidor)?.sortedByDescending { it.inicio ?: 0L }
     }
     if (hallAberto && membro == null) {
-        HallDaFamaTela(membros, cat, partidasDe) { hallAberto = false }
+        Box(Modifier.fillMaxSize().entradaLateral("hall")) { HallDaFamaTela(membros, cat, partidasDe) { hallAberto = false } }
         return
     }
     val idPartida = partidaAberta
     if (membro != null && idPartida != null) {
         BackHandler { partidaAberta = null }
         val rr = partidasDoMembro.second?.firstOrNull { it.id == idPartida.lowercase() }?.rr
-        CarregarPartida(idPartida, rr, { i, r -> abrirPartida(i, r, membro.puuid.orEmpty()) }, null, nicksDe(membros)) { partidaAberta = null }
+        Box(Modifier.fillMaxSize().entradaLateral("partida")) {
+            CarregarPartida(idPartida, rr, { i, r -> abrirPartida(i, r, membro.puuid.orEmpty()) }, null, nicksDe(membros)) { partidaAberta = null }
+        }
         return
     }
     if (membro != null && comparando && voce != null) {
         BackHandler { comparando = false }
-        CompararTela(voce, membro, cat, aoVoltar = { comparando = false })
+        Box(Modifier.fillMaxSize().entradaLateral("comparar")) { CompararTela(voce, membro, cat, aoVoltar = { comparando = false }) }
         return
     }
     if (membro != null) {
         BackHandler { aberto = null }
-        MembroTela(
-            membro,
-            cat,
-            podeComparar = voce != null && !membro.voce,
-            aoAbrirSkin = aoAbrirSkin,
-            aoComparar = { comparando = true },
-            aoVoltar = { aberto = null },
-            posicao = membros.indexOfFirst { it.id == membro.id } + 1,
-            doAto = periodoAto,
-            partidas = if (partidasDoMembro.first) partidasDoMembro.second else null,
-            carregouPartidas = partidasDoMembro.first,
-            aoAbrirPartida = { partidaAberta = it },
-        )
+        Box(Modifier.fillMaxSize().entradaLateral("membro-" + membro.id)) {
+            MembroTela(
+                membro,
+                cat,
+                podeComparar = voce != null && !membro.voce,
+                aoAbrirSkin = aoAbrirSkin,
+                aoComparar = { comparando = true },
+                aoVoltar = { aberto = null },
+                posicao = membros.indexOfFirst { it.id == membro.id } + 1,
+                doAto = periodoAto,
+                partidas = if (partidasDoMembro.first) partidasDoMembro.second else null,
+                carregouPartidas = partidasDoMembro.first,
+                aoAbrirPartida = { partidaAberta = it },
+            )
+        }
         return
     }
 

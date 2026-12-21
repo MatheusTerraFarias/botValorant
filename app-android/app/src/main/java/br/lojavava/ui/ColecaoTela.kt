@@ -30,6 +30,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -125,13 +126,18 @@ fun ColecaoTela(
             listOf(1 to "Linhas") + (if (desejos != null) listOf(2 to "Desejos") else emptyList())
         Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { ChipsLinha(opcoes, modoCol) { modoCol = it } }
     }
+    // Para que lado a troca de chip desliza: segue a ordem dos chips (Armas, Chaveiros, Cards, Títulos, Linhas, Desejos).
+    val ordemChips = listOf(0, 3, 4, 5, 1, 2)
+    val modoAnterior = remember { intArrayOf(modoCol) }
+    val dirModo = if (ordemChips.indexOf(modoCol) >= ordemChips.indexOf(modoAnterior[0])) 1 else -1
+    SideEffect { modoAnterior[0] = modoCol }
     var termo by rememberSaveable { mutableStateOf("") }
     var armaAberta by rememberSaveable { mutableStateOf<String?>(null) }
     // Fica aqui (sempre na composição, salvável): a rolagem da grade volta igual da arma/skin.
     val estadoGrade = rememberLazyGridState()
 
     if (modoCol == 2 && desejos != null) {
-        desejos(chipsModo)
+        Box(Modifier.fillMaxSize().entradaLateral(modoCol, dirModo)) { desejos(chipsModo) }
         return
     }
     val d = dados
@@ -145,7 +151,9 @@ fun ColecaoTela(
     val aberta = armaAberta?.let { id -> categorias?.flatMap { it.second }?.firstOrNull { it.armaId == id } }
     if (aberta != null && loadout != EstadoLoadout.LoginExpirou) {
         BackHandler { armaAberta = null }
-        ArmaTela(aberta, loadout is EstadoLoadout.Pronto, d?.tiers.orEmpty(), aoAbrirSkin, aoVoltar = { armaAberta = null })
+        Box(Modifier.fillMaxSize().entradaLateral(aberta.armaId)) {
+            ArmaTela(aberta, loadout is EstadoLoadout.Pronto, d?.tiers.orEmpty(), aoAbrirSkin, aoVoltar = { armaAberta = null })
+        }
         return
     }
 
@@ -182,7 +190,7 @@ fun ColecaoTela(
         if (modoCol in 3..5 && carregarTipo != null && aoAbrirAcessorio != null) {
             // Chaveiros, cards e títulos não esperam o catálogo de skins.
             ItensColecaoTela(
-                TipoItem.entries[modoCol - 3], chipsModo, carregarTipo,
+                TipoItem.entries[modoCol - 3], chipsModo, carregarTipo, dirModo,
                 carregarCatalogo = { catalogo.acessorios() }, aoAbrir = aoAbrirAcessorio,
             )
             return@Column
@@ -205,46 +213,48 @@ fun ColecaoTela(
             if (modoCol == 1 && fontePacotes != null) {
                 val ids = (estado as? EstadoColecao.Pronta)?.ids.orEmpty()
                 val linhas = remember(pacotes, ids) { pacotes?.let { progressoPorLinha(it, ids) } }
-                LinhasColecao(linhas, aoAbrirSkin)
+                Box(Modifier.fillMaxSize().entradaLateral(modoCol, dirModo)) { LinhasColecao(linhas, aoAbrirSkin) }
                 return@Column
             }
         }
-        CampoBusca(termo, { termo = it }, "Buscar na coleção")
-        if (categorias != null && termo.isBlank()) {
-            GradeArmas(categorias, estadoGrade) { armaAberta = it.armaId }
-            return@Column
-        }
-        val filtrados = remember(grupos, termo) { filtrarColecao(grupos, termo) }
-        LazyColumn(
-            Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (d.falhou) {
-                item { Text("Não deu para carregar o catálogo de skins.", color = TextoFraco, fontSize = 13.sp) }
+        Column(Modifier.fillMaxSize().entradaLateral(modoCol, dirModo)) {
+            CampoBusca(termo, { termo = it }, "Buscar na coleção")
+            if (categorias != null && termo.isBlank()) {
+                GradeArmas(categorias, estadoGrade) { armaAberta = it.armaId }
+                return@Column
             }
-            if (filtrados.isEmpty()) {
-                item {
-                    Text(
-                        "Nenhuma skin com esse nome.",
-                        color = TextoFraco,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
-                    )
+            val filtrados = remember(grupos, termo) { filtrarColecao(grupos, termo) }
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (d.falhou) {
+                    item { Text("Não deu para carregar o catálogo de skins.", color = TextoFraco, fontSize = 13.sp) }
                 }
-            }
-            filtrados.forEach { (arma, skins) ->
-                item(key = "arma-$arma") {
-                    Text(
-                        "$arma (${skins.size})",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = Texto,
-                        modifier = Modifier.padding(top = 8.dp),
-                    )
+                if (filtrados.isEmpty()) {
+                    item {
+                        Text(
+                            "Nenhuma skin com esse nome.",
+                            color = TextoFraco,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
+                        )
+                    }
                 }
-                items(skins, key = { "skin-${it.nivel1}" }) { s ->
-                    LinhaColecao(s) { aoAbrirSkin(s.nivel1) }
+                filtrados.forEach { (arma, skins) ->
+                    item(key = "arma-$arma") {
+                        Text(
+                            "$arma (${skins.size})",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = Texto,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                    }
+                    items(skins, key = { "skin-${it.nivel1}" }) { s ->
+                        LinhaColecao(s) { aoAbrirSkin(s.nivel1) }
+                    }
                 }
             }
         }

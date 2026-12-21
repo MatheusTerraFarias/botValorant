@@ -11,7 +11,7 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:label="HavenHub"
         android:supportsRtl="true"
-        android:theme="@android:style/Theme.Material.NoActionBar">
+        android:theme="@style/Tema.HavenHub">
         <activity
             android:name=".MainActivity"
             android:exported="true">

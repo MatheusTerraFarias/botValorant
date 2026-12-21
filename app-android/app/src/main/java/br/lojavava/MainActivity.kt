@@ -106,7 +106,10 @@ import br.lojavava.miras.lerPros
 import br.lojavava.miras.prefsMiras
 import br.lojavava.ui.SecaoEfeitos
 import br.lojavava.ui.SecaoNovidades
+import br.lojavava.ui.AberturaAoAbrir
 import br.lojavava.ui.NovidadesAoAbrir
+import br.lojavava.ui.deveAbrirComAnimacao
+import br.lojavava.ui.entradaLateral
 import br.lojavava.ui.Raridade
 import br.lojavava.ui.carregarEfeitos
 import br.lojavava.ui.definirEfeitos
@@ -410,7 +413,11 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun App(fluxo: Fluxo) {
     // Notas da versão: aparecem uma vez para quem acabou de atualizar.
-    NovidadesAoAbrir()
+    // Abertura animada (uma vez por dia, só com os efeitos ligados); a nota de novidades espera ela acabar.
+    val ctxAbertura = LocalContext.current
+    var abertura by remember { mutableStateOf(deveAbrirComAnimacao(ctxAbertura)) }
+    if (abertura) AberturaAoAbrir { abertura = false }
+    NovidadesAoAbrir(liberado = !abertura)
     // Os view models das abas vivem na Activity; criados aqui (fora do `when`) para o
     // "esquecer a conta" conseguir pará-los de qualquer tela.
     val loja: LojaViewModel = viewModel {
@@ -721,6 +728,7 @@ fun App(fluxo: Fluxo) {
         }
         is Tela.Skin -> {
             BackHandler { fluxo.fecharSkin() }
+            Box(Modifier.fillMaxSize().entradaLateral(t.nivel1)) {
             SkinTela(
                 t.nivel1,
                 fluxo.catalogo,
@@ -730,9 +738,11 @@ fun App(fluxo: Fluxo) {
                 fontePrecos = fluxo.catalogo,
                 taxaVp = fluxo.taxaVp,
             )
+            }
         }
         is Tela.Configuracoes -> {
             BackHandler { fluxo.fecharConfiguracoes() }
+            Box(Modifier.fillMaxSize().entradaLateral("config")) {
             ConfiguracoesTela(fluxo.taxaVp, fluxo::mudarTaxa, fluxo::fecharConfiguracoes) {
                 SecaoAvisos(avisosConfig(LocalContext.current))
                 val ctxEfeitos = LocalContext.current
@@ -740,10 +750,11 @@ fun App(fluxo: Fluxo) {
                 SecaoNovidades()
                 SecaoTema(fluxo.modoTema, fluxo::mudarTema)
             }
+            }
         }
         is Tela.Acessorio -> {
             BackHandler { fluxo.fecharAcessorio() }
-            AcessorioTela(t.id, t.tipo, t.preco, fluxo.catalogo, fluxo::fecharAcessorio)
+            Box(Modifier.fillMaxSize().entradaLateral(t.id)) { AcessorioTela(t.id, t.tipo, t.preco, fluxo.catalogo, fluxo::fecharAcessorio) }
         }
     }
 }

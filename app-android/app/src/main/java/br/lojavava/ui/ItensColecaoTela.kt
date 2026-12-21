@@ -58,6 +58,7 @@ fun ItensColecaoTela(
     tipo: TipoItem,
     cabecalho: @Composable () -> Unit,
     carregarIds: suspend (TipoItem) -> Set<String>,
+    dir: Int,
     carregarCatalogo: suspend () -> Map<String, Item>,
     aoAbrir: (id: String, tipoId: String) -> Unit,
 ) {
@@ -74,6 +75,7 @@ fun ItensColecaoTela(
     var termo by rememberSaveable(tipo) { mutableStateOf("") }
     Column(Modifier.fillMaxSize().background(Fundo)) {
         cabecalho()
+        Box(Modifier.fillMaxSize().entradaLateral(tipo, dir)) {
         when (val e = estado) {
             EstadoItens.Carregando -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             EstadoItens.Falhou -> Text(
@@ -103,6 +105,7 @@ fun ItensColecaoTela(
                     TipoItem.Titulo -> ListaTitulos(lista) { aoAbrir(it, tipo.id) }
                 }
             }
+        }
         }
     }
 }

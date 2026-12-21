@@ -161,10 +161,11 @@ fun MirasTela(
         )
         Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { ChipsLinha(listOf(0 to "Miras", 1 to "Pixels"), topo) { topo = it } }
         if (topo == 1) {
-            pixels()
+            Box(Modifier.fillMaxSize().entradaLateral("pixels", 1)) { pixels() }
             return@Column
         }
         Box(Modifier.padding(horizontal = 16.dp, vertical = 2.dp)) { ChipsLinha(SECOES_MIRA, secao) { secao = it } }
+        Box(Modifier.fillMaxSize().entradaLateral(secao, 1)) {
         when (secao) {
             0 -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 item(key = "regioes") {
@@ -229,6 +230,7 @@ fun MirasTela(
                 }
             }
         }
+}
     }
     if (dialogo) {
         DialogoNovaMira(onSalvar = { nome, codigo -> aoSalvar(nome, codigo); dialogo = false }, onFechar = { dialogo = false })

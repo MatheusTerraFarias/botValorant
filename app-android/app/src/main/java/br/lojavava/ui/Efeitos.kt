@@ -1,6 +1,7 @@
 package br.lojavava.ui
 
 import android.content.Context
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -222,6 +223,21 @@ fun Modifier.entrada(ordem: Int = 0): Modifier {
     return this.graphicsLayer {
         alpha = t
         translationY = (1f - t) * 24.dp.toPx()
+    }
+}
+
+/**
+ * Entrada de uma tela, ou de um conteúdo que troca: desliza de lado ([dir] = 1 vem da direita, -1 da esquerda) e
+ * aparece. Anima de novo sempre que [chave] muda; só a entrada (quem sai some na hora). Sem efeitos, não faz nada.
+ */
+@Composable
+fun Modifier.entradaLateral(chave: Any? = Unit, dir: Int = 1): Modifier {
+    val ligados = efeitosLigados
+    val p = remember(chave) { Animatable(if (ligados) 0f else 1f) }
+    LaunchedEffect(chave) { if (ligados) p.animateTo(1f, tween(300, easing = FastOutSlowInEasing)) }
+    return this.graphicsLayer {
+        alpha = p.value
+        translationX = dir * (1f - p.value) * size.width / 10f
     }
 }
 

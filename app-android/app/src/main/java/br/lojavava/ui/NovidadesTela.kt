@@ -38,10 +38,10 @@ import br.lojavava.novidades.novidadesVistasAte
 
 /** Mostra uma vez as novidades da versão para quem acabou de atualizar. Colocar no topo do app. */
 @Composable
-fun NovidadesAoAbrir() {
+fun NovidadesAoAbrir(liberado: Boolean = true) {
     val ctx = LocalContext.current
     var nota by remember { mutableStateOf(novidadeNaoVista(novidadesVistasAte(ctx), BuildConfig.VERSION_CODE)) }
-    nota?.let { n ->
+    nota?.takeIf { liberado }?.let { n ->
         NovidadesDialogo(n) {
             marcarNovidadesVistas(ctx, BuildConfig.VERSION_CODE)
             nota = null

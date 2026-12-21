@@ -49,6 +49,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -126,6 +127,11 @@ fun PixelsTela(
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         return
     }
+    // Entra deslizando para frente ao aprofundar (mapa > agente > lado) e para trás ao voltar.
+    val profundidade = listOfNotNull(mapa, agente, ladoNome).size
+    val profAnterior = remember { intArrayOf(profundidade) }
+    val dirPassos = if (profundidade >= profAnterior[0]) 1 else -1
+    SideEffect { profAnterior[0] = profundidade }
     val infoMapa = mapa?.let { c.mapas[it] }
     val infoAgente = agente?.let { c.agentes[it] }
     Column(Modifier.fillMaxSize()) {
@@ -139,6 +145,7 @@ fun PixelsTela(
                 }
             },
         )
+        Box(Modifier.fillMaxSize().entradaLateral("$mapa/$agente/$ladoNome", dirPassos)) {
         when {
             mapa == null || infoMapa == null -> EscolherMapa(mapasDeAtaqueEDefesa(c.mapas)) { mapa = it }
             agente == null || infoAgente == null -> EscolherAgente(c.agentes, agentesComVideo(videos, infoMapa.nome)) { agente = it }
@@ -150,6 +157,7 @@ fun PixelsTela(
                 videos = videosDe(videos, infoMapa.nome, infoAgente.nome, lado),
             )
         }
+}
     }
 }
 
