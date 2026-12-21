@@ -240,6 +240,7 @@ def _enviar_loja(
         wpp.texto(grupo, legenda)
     else:
         wpp.imagem_bytes(grupo, foto, nome)  # so o nome; a lista em texto so vai se a imagem falhar
+        log.info("Loja de %s enviada", nome)
     time.sleep(PAUSA_ENTRE_ENVIOS)
     return assinatura
 
@@ -277,6 +278,8 @@ def rodar(
         log.warning("Sem catálogo de acessórios, pulando a loja de acessórios: %s: %s", type(e).__name__, e)
         cat_ac = None
 
+    inicio = time.monotonic()
+    log.info("Rodada iniciada: %d conta(s)", len(contas))
     codigo = 0
     pendentes: list = []
     for conta in contas:
@@ -308,7 +311,9 @@ def rodar(
         except Exception as e:
             log.error("Falha ao gravar status de %s: %s: %s", conta.get("nome"), type(e).__name__, e)
             codigo = 1
+    log.info("Lojas enviadas em %.0fs", time.monotonic() - inicio)
     # As imagens ja foram todas; agora, sem pressa, as estatisticas de cada conta (nunca derrubam nada).
     for conta, sessao in pendentes:
         _coletar_stats(stats, sessao, conta)
+    log.info("Rodada concluida em %.0fs (com a coleta de estatisticas)", time.monotonic() - inicio)
     return codigo

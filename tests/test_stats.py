@@ -430,6 +430,19 @@ def test_rodar_envia_todas_as_lojas_antes_de_coletar_as_estatisticas(monkeypatch
     assert ordem == ["envio", "envio", "coleta", "coleta"]
 
 
+def test_rodar_registra_no_log_inicio_envios_e_fim(monkeypatch, caplog):
+    preparar(monkeypatch, {"a": ([Oferta("s1", 875)], "a")})
+    monkeypatch.setattr(stats, "coletar", lambda *a: None)
+    with caplog.at_level(logging.INFO):
+        assert main.rodar(FakeRepo([{"nome": "A", "ssid": "a"}]), FakeWpp(), GRUPO, stats=FakeRepoStats()) == 0
+    msgs = [r.getMessage() for r in caplog.records]
+    assert "Rodada iniciada: 1 conta(s)" in msgs
+    assert "Loja de A enviada" in msgs
+    assert any(m.startswith("Lojas enviadas em ") for m in msgs)
+    assert any(m.startswith("Rodada concluida em ") for m in msgs)
+    assert msgs.index("Loja de A enviada") < next(i for i, m in enumerate(msgs) if m.startswith("Rodada concluida"))
+
+
 def test_falha_da_coleta_nao_impede_envio(monkeypatch, caplog):
     preparar(monkeypatch, {"a": ([Oferta("s1", 875)], "a")})
 
