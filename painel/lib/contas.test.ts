@@ -58,14 +58,16 @@ describe("contas", () => {
   });
 });
 
+const DONA = { id: "c1", nome: "Ana", status: "ok", ativo: true };
+
 describe("contas do app", () => {
   it("contaPorChave filtra pelo hash e devolve null sem linhas", async () => {
     expect(await contaPorChave("h123")).toBeNull();
-    expect(fetchMock.mock.calls[0][0]).toContain("chave_app_hash=eq.h123");
+    expect(fetchMock.mock.calls[0][0]).toContain("/chaves_app?hash=eq.h123");
   });
   it("contaPorChave devolve a linha", async () => {
     const l = { id: "1", nome: "Ana", status: "ok", ativo: true };
-    fetchMock.mockResolvedValue(new Response(JSON.stringify([l]), { status: 200 }));
+    fetchMock.mockResolvedValue(new Response(JSON.stringify([{ contas: l }]), { status: 200 }));
     expect(await contaPorChave("h123")).toEqual(l);
   });
   it("assumirConta devolve false com [] e true com linha", async () => {
@@ -83,17 +85,27 @@ describe("contas do app", () => {
   });
   it("atualizarSsidDaMesmaConta filtra por chave e puuid (vazio ou igual) e grava o puuid", async () => {
     expect(await atualizarSsidDaMesmaConta("h", "p-1", "s")).toEqual({ tipo: "nenhuma" });
-    const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toContain("chave_app_hash=eq.h");
+    fetchMock.mockReset();
+    fetchMock
+      .mockResolvedValueOnce(new Response(JSON.stringify([{ contas: DONA }]), { status: 200 }))
+      .mockResolvedValue(new Response("[]", { status: 200 }));
+    expect(await atualizarSsidDaMesmaConta("h", "p-1", "s")).toEqual({ tipo: "nenhuma" });
+    const [url, init] = fetchMock.mock.calls[1];
+    expect(url).toContain("id=eq.c1");
     expect(url).toContain("or=(puuid.is.null,puuid.eq.p-1)");
     expect(init.method).toBe("PATCH");
     expect(init.headers.Prefer).toBe("return=representation");
     expect(JSON.parse(init.body)).toEqual({ ssid: "s", status: "novo", status_msg: null, puuid: "p-1" });
-    fetchMock.mockResolvedValue(new Response('[{"nome":"Ana"}]', { status: 200 }));
+    fetchMock.mockReset();
+    fetchMock
+      .mockResolvedValueOnce(new Response(JSON.stringify([{ contas: DONA }]), { status: 200 }))
+      .mockResolvedValue(new Response('[{"nome":"Ana"}]', { status: 200 }));
     expect(await atualizarSsidDaMesmaConta("h", "p-1", "s")).toEqual({ tipo: "ok", nome: "Ana" });
   });
   it("atualizarSsidDaMesmaConta: puuid já em outra linha (409) é conflito", async () => {
-    fetchMock.mockResolvedValue(new Response('{"code":"23505"}', { status: 409 }));
+    fetchMock
+      .mockResolvedValueOnce(new Response(JSON.stringify([{ contas: DONA }]), { status: 200 }))
+      .mockResolvedValue(new Response('{"code":"23505"}', { status: 409 }));
     expect(await atualizarSsidDaMesmaConta("h", "p-1", "s")).toEqual({ tipo: "conflito" });
   });
   it("inserirContaApp devolve o id", async () => {

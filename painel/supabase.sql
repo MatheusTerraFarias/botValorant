@@ -102,3 +102,37 @@ alter table public.partida_conta
   add column if not exists temporada text,
   add column if not exists extra jsonb;
 notify pgrst, 'reload schema';
+
+-- Uma chave do app por aparelho: um login novo soma uma chave em vez de trocar a única (até 5 por conta).
+create table if not exists public.chaves_app (
+  hash text primary key,
+  conta_id uuid not null references public.contas(id) on delete cascade,
+  criada_em timestamptz not null default now()
+);
+create index if not exists chaves_app_conta_idx on public.chaves_app (conta_id, criada_em desc);
+alter table public.chaves_app enable row level security;
+grant select, insert, update, delete on public.chaves_app to service_role;
+insert into public.chaves_app (hash, conta_id)
+select chave_app_hash, id from public.contas where chave_app_hash is not null
+on conflict (hash) do nothing;
+create or replace function public.registrar_chave_app() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if new.chave_app_hash is null then
+    return new;
+  end if;
+  insert into public.chaves_app (hash, conta_id) values (new.chave_app_hash, new.id)
+  on conflict (hash) do nothing;
+  delete from public.chaves_app
+  where conta_id = new.id
+    and hash not in (
+      select hash from public.chaves_app where conta_id = new.id order by criada_em desc limit 5
+    );
+  return new;
+end;
+$$;
+drop trigger if exists contas_registrar_chave_app on public.contas;
+create trigger contas_registrar_chave_app
+after insert or update of chave_app_hash on public.contas
+for each row execute function public.registrar_chave_app();
+notify pgrst, 'reload schema';

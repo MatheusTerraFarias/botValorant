@@ -135,36 +135,41 @@ describe("entrar", () => {
   });
 });
 
+const DONA = { id: "c1", nome: "Ana", status: "ok", ativo: true };
+
 describe("atualizar (reconectar)", () => {
   const chave = "k".repeat(43);
   const hash = hashChave(chave);
 
   it("mesma conta Riot (ou puuid vazio) troca o ssid e grava o puuid num PATCH só", async () => {
-    montar(riotOk("Zeus", "puuid-1"), () => json([{ nome: "Ana" }]));
+    montar(riotOk("Zeus", "puuid-1"), (c) =>
+      c.url.includes("/chaves_app") ? json([{ contas: DONA }]) : json([{ nome: "Ana" }]),
+    );
     expect(await atualizar({ chave, ssid: SSID })).toEqual({ status: 200, corpo: { nome: "Ana" } });
-    expect(chamadas).toHaveLength(1);
-    const patch = chamadas[0];
+    expect(chamadas.map((c) => c.method)).toEqual(["GET", "PATCH"]);
+    expect(chamadas[0].url).toContain(`/chaves_app?hash=eq.${hash}`);
+    const patch = chamadas[1];
     expect(patch.method).toBe("PATCH");
-    expect(patch.url).toContain(`chave_app_hash=eq.${hash}`);
+    expect(patch.url).toContain("id=eq.c1");
     expect(decodeURIComponent(patch.url)).toContain("or=(puuid.is.null,puuid.eq.puuid-1)");
     expect(patch.body).toEqual({ ssid: SSID, status: "novo", status_msg: null, puuid: "puuid-1" });
     expect(patch.body).not.toHaveProperty("ativo");
   });
   it("outra conta Riot dá 403 com o nome da conta da chave, sem mexer na linha", async () => {
     montar(riotOk("Outro", "puuid-2"), (c) =>
-      c.method === "PATCH" ? json([]) : json([{ id: "c1", nome: "Ana", status: "ok", ativo: true }]),
+      c.method === "PATCH" ? json([]) : json([{ contas: DONA }]),
     );
     expect(await atualizar({ chave, ssid: SSID })).toEqual({
       status: 403,
       corpo: { erro: "outra conta Riot", nome: "Ana" },
     });
-    expect(chamadas.map((c) => c.method)).toEqual(["PATCH", "GET"]);
+    expect(chamadas.map((c) => c.method)).toEqual(["GET", "PATCH", "GET"]);
   });
   it("puuid já ligado a outra linha (409) também é outra conta", async () => {
     montar(riotOk("Outro", "puuid-2"), (c) =>
       c.method === "PATCH"
         ? json({ code: "23505" }, 409)
-        : json([{ id: "c1", nome: "Ana", status: "ok", ativo: true }]),
+        : json([{ contas: DONA }]),
     );
     expect((await atualizar({ chave, ssid: SSID })).status).toBe(403);
   });
