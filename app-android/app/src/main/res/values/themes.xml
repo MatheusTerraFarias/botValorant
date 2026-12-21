@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Janela escura (a cor da logo) enquanto o app abre: combina com a abertura animada. -->
+    <style name="Tema.HavenHub" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@drawable/ic_launcher_background</item>
+    </style>
+</resources>

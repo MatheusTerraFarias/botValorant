@@ -148,29 +148,29 @@ fun PerfilTela(
     val aberta = partidaAberta?.let { id -> (estado.partidas as? EstadoPartidas.Prontas)?.detalhes?.get(id) }
     if (aberta != null) {
         BackHandler { partidaAberta = null }
-        PartidaTela(aberta, aoVoltar = { partidaAberta = null }, meuNick = meuNick, nicksBot = nicksBot)
+        Box(Modifier.fillMaxSize().entradaLateral("partida")) { PartidaTela(aberta, aoVoltar = { partidaAberta = null }, meuNick = meuNick, nicksBot = nicksBot) }
         return
     }
     val idStat = partidaStatAberta
     if (idStat != null) {
         BackHandler { partidaStatAberta = null }
         val rr = partidasStat.firstOrNull { it.id == idStat }?.rr
-        CarregarPartida(idStat, rr, abrirPartida, meuNick, nicksBot) { partidaStatAberta = null }
+        Box(Modifier.fillMaxSize().entradaLateral("partida-stat")) { CarregarPartida(idStat, rr, abrirPartida, meuNick, nicksBot) { partidaStatAberta = null } }
         return
     }
     if (temporada != null && temporadaAberta) {
         BackHandler { temporadaAberta = false }
-        temporada { temporadaAberta = false }
+        Box(Modifier.fillMaxSize().entradaLateral("temporada")) { temporada { temporadaAberta = false } }
         return
     }
     if (maestria != null && maestriaAberta) {
         BackHandler { maestriaAberta = false }
-        maestria { maestriaAberta = false }
+        Box(Modifier.fillMaxSize().entradaLateral("maestria")) { maestria { maestriaAberta = false } }
         return
     }
     if (historico != null && historicoAberto) {
         BackHandler { historicoAberto = false }
-        historico { historicoAberto = false }
+        Box(Modifier.fillMaxSize().entradaLateral("historico")) { historico { historicoAberto = false } }
         return
     }
     // Tudo o que se sabe (servidor + app + o que o ato baixou da Riot), no modo do filtro.

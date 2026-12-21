@@ -35,6 +35,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
@@ -53,7 +54,11 @@ enum class Aba(val rotulo: String, val icone: ImageVector) {
 @Composable
 fun Abas(atual: Aba, aoEscolher: (Aba) -> Unit, conteudo: @Composable (Aba) -> Unit) {
     Column(Modifier.fillMaxSize().background(Fundo)) {
-        Box(Modifier.weight(1f).fillMaxWidth()) { conteudo(atual) }
+        // A aba nova entra deslizando para o lado de onde ela fica na barra.
+        val ultima = remember { intArrayOf(atual.ordinal) }
+        val dir = if (atual.ordinal >= ultima[0]) 1 else -1
+        SideEffect { ultima[0] = atual.ordinal }
+        Box(Modifier.weight(1f).fillMaxWidth().entradaLateral(atual, dir)) { conteudo(atual) }
         BarraInferior(atual, aoEscolher)
     }
 }

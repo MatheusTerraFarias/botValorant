@@ -16,6 +16,20 @@ data class Novidade(
  */
 val NOVIDADES: List<Novidade> = listOf(
     Novidade(
+        codigo = 24,
+        versao = "1.10.2",
+        titulo = "Abertura animada e transições",
+        secoes = listOf(
+            "Novo" to listOf(
+                "Abertura animada: a logo é desenhada quando você abre o app pela primeira vez no dia (toque para pular).",
+                "As telas agora deslizam ao trocar: abas de baixo, chips da Coleção, Miras e Pixels, e ao abrir uma arma, skin, partida ou a tela do amigo.",
+            ),
+            "Melhorias" to listOf(
+                "Tudo isso respeita Configurações > Efeitos: com ele desligado, nada é animado.",
+            ),
+        ),
+    ),
+    Novidade(
         codigo = 23,
         versao = "1.10.1",
         titulo = "Chaveiros, cards e títulos",
