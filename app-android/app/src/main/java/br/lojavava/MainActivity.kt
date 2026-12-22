@@ -115,6 +115,7 @@ import br.lojavava.ui.AberturaAoAbrir
 import br.lojavava.painel.MuitosPedidos
 import br.lojavava.painel.SemPermissao
 import br.lojavava.push.registrarDispositivo
+import br.lojavava.ui.AguardandoAprovacao
 import br.lojavava.ui.SecaoAvisarGrupo
 import br.lojavava.ui.SecaoEntrarNoSite
 import br.lojavava.ui.SecaoDiagnostico
@@ -269,18 +270,24 @@ class Fluxo(app: Application) : AndroidViewModel(app) {
     var podeNotificar by mutableStateOf(false)
         private set
 
+    /** A conta está ativa no grupo; conta nova (ou pausada) espera a aprovação e não vê a Galera. */
+    var contaAtiva by mutableStateOf(true)
+        private set
+
     /** Depois do login: registra este celular no painel (para receber os avisos empurrados) e vê se a conta pode avisar. */
     fun prepararAvisos() {
         val chave = guardado.chave ?: return
         viewModelScope.launch {
             registrarDispositivo(getApplication(), painel, chave)
-            podeNotificar = try {
-                painel.estado(chave)?.podeNotificar == true
+            val estado = try {
+                painel.estado(chave)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                false
+                null
             }
+            podeNotificar = estado?.podeNotificar == true
+            if (estado != null) contaAtiva = estado.ativo
         }
     }
 
@@ -371,6 +378,7 @@ class Fluxo(app: Application) : AndroidViewModel(app) {
     private fun esquecerConta(motivo: String) {
         diagnostico.registrar("login apagado: $motivo")
         podeNotificar = false
+        contaAtiva = true
         pararAbas()
         guardado.limpar()
         cacheLoja.limpar()
@@ -756,7 +764,7 @@ fun App(fluxo: Fluxo) {
                                 },
                             )
                         }
-                        Aba.Galera -> {
+                        Aba.Galera -> Box(Modifier.fillMaxSize()) {
                             // Uma vez por abertura do app (ou login novo), quando a aba é aberta.
                             LaunchedEffect(fluxo.sessaoLoja) { galera.carregar(fluxo.sessaoLoja) }
                             val estadoGalera by galera.estado.collectAsState()
@@ -770,6 +778,7 @@ fun App(fluxo: Fluxo) {
                                 galera::partidasDe,
                                 { id, rr, puuid -> perfil.partida(id, rr, puuid) },
                             )
+                            if (!fluxo.contaAtiva) AguardandoAprovacao()
                         }
                         Aba.Perfil -> {
                             // Só ao abrir a aba: são ~12 chamadas à Riot; uma vez por login.

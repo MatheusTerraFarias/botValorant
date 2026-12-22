@@ -76,7 +76,10 @@ export async function assumirContaPorPuuid(
   return linhas[0]?.nome ?? null;
 }
 
-/** Cria a conta do puuid. false se outro pedido criou antes (409 do unique). */
+/**
+ * Cria a conta do puuid. false se outro pedido criou antes (409 do unique). A conta nasce **inativa**: só entra no
+ * grupo (ranking, loja no WhatsApp, dados dos outros) depois que alguém a ativa no painel.
+ */
 export async function inserirContaPuuid(
   nome: string,
   puuid: string,
@@ -85,7 +88,7 @@ export async function inserirContaPuuid(
 ): Promise<boolean> {
   const res = await chamar("", {
     method: "POST",
-    body: { nome, puuid, ssid, status: "novo", ativo: true, chave_app_hash: hash },
+    body: { nome, puuid, ssid, status: "novo", ativo: false, chave_app_hash: hash },
     minimal: true,
     aceitar: [409],
   });

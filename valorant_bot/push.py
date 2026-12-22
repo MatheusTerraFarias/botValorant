@@ -75,7 +75,12 @@ class RepoDispositivos:
         self._s.headers.update({"apikey": key, "Authorization": f"Bearer {key}"})
 
     def tokens(self) -> list[str]:
-        r = self._s.get(self._base, params={"select": "token"}, timeout=TIMEOUT)
+        """Tokens dos celulares de contas ativas (conta nova, pausada ou aguardando aprovação não recebe)."""
+        r = self._s.get(
+            self._base,
+            params={"select": "token,contas!inner(ativo)", "contas.ativo": "eq.true"},
+            timeout=TIMEOUT,
+        )
         r.raise_for_status()
         return [linha["token"] for linha in r.json()]
 
