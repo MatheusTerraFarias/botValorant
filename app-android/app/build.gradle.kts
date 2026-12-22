@@ -34,8 +34,8 @@ android {
         applicationId = "br.lojavava"
         minSdk = 26
         targetSdk = 36
-        versionCode = 24
-        versionName = "1.10.2"
+        versionCode = 25
+        versionName = "1.10.3"
         buildConfigField("String", "PAINEL_URL", "\"https://painel-valorant.vercel.app\"")
         buildConfigField("String", "ATUALIZACAO_URL", "\"$atualizacaoUrl\"")
     }

@@ -3,8 +3,10 @@ package br.lojavava
 import android.Manifest
 import android.app.Application
 import android.content.pm.PackageManager
+import android.content.Context
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -106,9 +108,13 @@ import br.lojavava.miras.lerPros
 import br.lojavava.miras.prefsMiras
 import br.lojavava.ui.SecaoEfeitos
 import br.lojavava.ui.SecaoNovidades
+import br.lojavava.dados.CacheDaLojaPrefs
+import br.lojavava.dados.Diagnostico
 import br.lojavava.ui.AberturaAoAbrir
+import br.lojavava.ui.SecaoDiagnostico
 import br.lojavava.ui.NovidadesAoAbrir
-import br.lojavava.ui.deveAbrirComAnimacao
+import br.lojavava.ui.aberturaPedida
+import br.lojavava.ui.pedirAbertura
 import br.lojavava.ui.entradaLateral
 import br.lojavava.ui.Raridade
 import br.lojavava.ui.carregarEfeitos
@@ -118,6 +124,8 @@ import br.lojavava.ui.raridadeDe
 import br.lojavava.ui.SecaoTema
 import br.lojavava.ui.prefsTema
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 
@@ -165,6 +173,8 @@ fun telaDeErroNoLogin(e: Exception, novoLogin: Boolean): Tela = Tela.Login(
  */
 class Fluxo(app: Application) : AndroidViewModel(app) {
     val guardado = Guardado(app)
+    val cacheLoja = CacheDaLojaPrefs(app.getSharedPreferences("cache_loja", Context.MODE_PRIVATE))
+    val diagnostico = Diagnostico(app.getSharedPreferences("diagnostico", Context.MODE_PRIVATE))
     val http = OkHttpClient()
     val riot = RiotCliente(http)
     val painel = PainelCliente(http)
@@ -248,15 +258,50 @@ class Fluxo(app: Application) : AndroidViewModel(app) {
      */
     var pararAbas: () -> Unit = {}
 
-    /** O painel não reconhece mais a chave (404): apaga tudo e volta ao login. */
+    private var conferindo404 = false
+
+    /**
+     * O painel respondeu 404 para a chave. Um 404 passageiro não pode custar o login: confere de novo depois de um
+     * instante e só apaga se continuar 404. Se a conferência der certo, recarrega as abas e nada se perde.
+     */
     fun contaRemovida() {
-        esquecerConta()
-        tela = Tela.Login(MSG_CONTA_REMOVIDA)
+        val chave = guardado.chave
+        if (chave == null) {
+            esquecerConta("sem chave guardada")
+            tela = Tela.Login(MSG_CONTA_REMOVIDA)
+            return
+        }
+        if (conferindo404) return
+        conferindo404 = true
+        viewModelScope.launch {
+            try {
+                delay(2_000)
+                val continua = try {
+                    painel.estado(chave)
+                    false
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: ContaNaoEncontrada) {
+                    true
+                } catch (_: Exception) {
+                    false
+                }
+                if (continua) {
+                    esquecerConta("o painel não reconhece a chave (404 confirmado)")
+                    tela = Tela.Login(MSG_CONTA_REMOVIDA)
+                } else {
+                    diagnostico.registrar("404 do painel ignorado: a conferência deu certo")
+                    sessaoLoja++ // recarrega as abas
+                }
+            } finally {
+                conferindo404 = false
+            }
+        }
     }
 
     /** "Desconectar deste celular": esquece tudo e volta ao login. */
     fun desconectar() {
-        esquecerConta()
+        esquecerConta("você tocou em Desconectar deste celular")
         tela = Tela.Login()
     }
 
@@ -265,9 +310,11 @@ class Fluxo(app: Application) : AndroidViewModel(app) {
      * apaga ssid/chave/nome e a última loja do widget, e redesenha o widget vazio.
      * A lista de desejos fica: não é dado da conta.
      */
-    private fun esquecerConta() {
+    private fun esquecerConta(motivo: String) {
+        diagnostico.registrar("login apagado: $motivo")
         pararAbas()
         guardado.limpar()
+        cacheLoja.limpar()
         aba = Aba.Loja
         val app = getApplication<Application>()
         viewModelScope.launch {
@@ -380,7 +427,7 @@ class Fluxo(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (_: ContaNaoEncontrada) {
-                esquecerConta()
+                esquecerConta("404 ao entrar de novo na Riot")
                 Tela.Login(MSG_CONTA_REMOVIDA)
             } catch (e: Exception) {
                 // Não loga a exceção: a mensagem pode carregar dados sensíveis.
@@ -391,9 +438,31 @@ class Fluxo(app: Application) : AndroidViewModel(app) {
 }
 
 class MainActivity : ComponentActivity() {
+    private var saiuEm = 0L
+
+    private companion object {
+        var jaAbriuNesteProcesso = false
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // Voltou depois de um tempo fora (mais de 30 s): a abertura toca de novo.
+        if (saiuEm != 0L && SystemClock.elapsedRealtime() - saiuEm > 30_000L) pedirAbertura()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        saiuEm = SystemClock.elapsedRealtime()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         carregarEfeitos(this)
+        // Abertura animada na abertura do app (uma vez por processo; girar a tela não repete).
+        if (!jaAbriuNesteProcesso) {
+            jaAbriuNesteProcesso = true
+            pedirAbertura()
+        }
         try {
             agendarAvisoDesejos(this)
         } catch (_: Exception) {
@@ -413,11 +482,9 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun App(fluxo: Fluxo) {
     // Notas da versão: aparecem uma vez para quem acabou de atualizar.
-    // Abertura animada (uma vez por dia, só com os efeitos ligados); a nota de novidades espera ela acabar.
-    val ctxAbertura = LocalContext.current
-    var abertura by remember { mutableStateOf(deveAbrirComAnimacao(ctxAbertura)) }
-    if (abertura) AberturaAoAbrir { abertura = false }
-    NovidadesAoAbrir(liberado = !abertura)
+    // Abertura animada a cada vez que o app abre (só com os efeitos ligados); a nota de novidades espera ela acabar.
+    if (aberturaPedida.value) AberturaAoAbrir { aberturaPedida.value = false }
+    NovidadesAoAbrir(liberado = !aberturaPedida.value)
     // Os view models das abas vivem na Activity; criados aqui (fora do `when`) para o
     // "esquecer a conta" conseguir pará-los de qualquer tela.
     val loja: LojaViewModel = viewModel {
@@ -426,6 +493,7 @@ fun App(fluxo: Fluxo) {
             aoLojaPronta = { p ->
                 guardarParaWidget(fluxo.getApplication<Application>(), fluxo.guardado.nome ?: "", p.loja, p.skins)
             },
+            cache = fluxo.cacheLoja,
         )
     }
     val colecao: ColecaoViewModel = viewModel {
@@ -503,12 +571,35 @@ fun App(fluxo: Fluxo) {
             val estadoColecao by colecao.estado.collectAsState()
             // Coleção: uma vez por login, depois que a loja abriu a sessão (ou ao abrir a aba).
             val lojaPronta = estadoLoja is EstadoLoja.Pronta
-            LaunchedEffect(fluxo.sessaoLoja, lojaPronta, fluxo.aba) {
-                if (lojaPronta || fluxo.aba == Aba.Colecao) colecao.carregar(fluxo.sessaoLoja)
+            // A loja do cache já aparece, mas só a que a Riot confirmou tem a sessão aberta para as outras telas usarem.
+            val sessaoViva = lojaPronta && (estadoLoja as EstadoLoja.Pronta).doCache.not()
+            LaunchedEffect(fluxo.sessaoLoja, sessaoViva, fluxo.aba) {
+                if (sessaoViva || fluxo.aba == Aba.Colecao) colecao.carregar(fluxo.sessaoLoja)
+            }
+            // Já na abertura, enquanto a animação toca: Perfil, Galera e estatísticas, para as abas abrirem prontas.
+            LaunchedEffect(fluxo.sessaoLoja, sessaoViva) {
+                if (sessaoViva) {
+                    perfil.carregar(fluxo.sessaoLoja)
+                    galera.carregar(fluxo.sessaoLoja)
+                    estatisticas.carregar(fluxo.sessaoLoja)
+                }
+            }
+            // Catálogo (nomes e imagens) aquecido em paralelo, para Coleção e Perfil não esperarem por ele.
+            LaunchedEffect(Unit) {
+                runCatching {
+                    coroutineScope {
+                        launch { fluxo.catalogo.detalhes() }
+                        launch { fluxo.catalogo.armas() }
+                        launch { fluxo.catalogo.acessorios() }
+                        launch { fluxo.catalogo.tiers() }
+                        launch { fluxo.catalogo.mapas() }
+                        launch { fluxo.catalogo.agentes() }
+                    }
+                }
             }
             // Topo (nick + card): depois que a loja abriu a sessão, ou ao abrir outra aba que usa.
-            LaunchedEffect(fluxo.sessaoLoja, lojaPronta, fluxo.aba) {
-                if (lojaPronta || fluxo.aba != Aba.Loja) jogador.carregar(fluxo.sessaoLoja)
+            LaunchedEffect(fluxo.sessaoLoja, sessaoViva, fluxo.aba) {
+                if (sessaoViva || fluxo.aba != Aba.Loja) jogador.carregar(fluxo.sessaoLoja)
             }
             val estadoJogador by jogador.estado.collectAsState()
             val idsColecao = (estadoColecao as? EstadoColecao.Pronta)?.ids ?: emptySet()
@@ -748,6 +839,7 @@ fun App(fluxo: Fluxo) {
                 val ctxEfeitos = LocalContext.current
                 SecaoEfeitos(efeitosLigados) { definirEfeitos(ctxEfeitos, it) }
                 SecaoNovidades()
+                SecaoDiagnostico(fluxo.diagnostico.ultimo())
                 SecaoTema(fluxo.modoTema, fluxo::mudarTema)
             }
             }

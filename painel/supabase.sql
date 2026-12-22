@@ -103,7 +103,7 @@ alter table public.partida_conta
   add column if not exists extra jsonb;
 notify pgrst, 'reload schema';
 
--- Uma chave do app por aparelho: um login novo soma uma chave em vez de trocar a única (até 5 por conta).
+-- Uma chave do app por aparelho: um login novo soma uma chave em vez de trocar a única (até 20 por conta).
 create table if not exists public.chaves_app (
   hash text primary key,
   conta_id uuid not null references public.contas(id) on delete cascade,
@@ -126,7 +126,7 @@ begin
   delete from public.chaves_app
   where conta_id = new.id
     and hash not in (
-      select hash from public.chaves_app where conta_id = new.id order by criada_em desc limit 5
+      select hash from public.chaves_app where conta_id = new.id order by criada_em desc limit 20
     );
   return new;
 end;

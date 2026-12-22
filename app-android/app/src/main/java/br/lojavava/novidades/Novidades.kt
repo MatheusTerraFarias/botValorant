@@ -16,6 +16,21 @@ data class Novidade(
  */
 val NOVIDADES: List<Novidade> = listOf(
     Novidade(
+        codigo = 25,
+        versao = "1.10.3",
+        titulo = "Abertura mais rápida e login mais seguro",
+        secoes = listOf(
+            "Novo" to listOf(
+                "A abertura animada toca toda vez que você entra no app (e quando volta depois de mais de 30 segundos fora).",
+                "Enquanto a abertura toca, o app já carrega: a loja do dia aparece na hora (a de ontem some sozinha quando vira) e Perfil, Galera e Coleção já abrem prontos.",
+            ),
+            "Melhorias" to listOf(
+                "Um erro passageiro do painel não derruba mais o seu login: o app confere de novo antes de pedir entrada.",
+                "Configurações > Diagnóstico mostra por que o login foi apagado, se isso acontecer.",
+            ),
+        ),
+    ),
+    Novidade(
         codigo = 24,
         versao = "1.10.2",
         titulo = "Abertura animada e transições",

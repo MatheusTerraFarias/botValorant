@@ -68,6 +68,18 @@ fun SecaoNovidades() {
     if (aberta && atual != null) NovidadesDialogo(atual) { aberta = false }
 }
 
+/** Configurações > Diagnóstico: por que o app pediu login de novo na última vez (ou que nunca apagou). */
+@Composable
+fun SecaoDiagnostico(ultimo: String?) {
+    Surface(color = Cartao, shape = FormaCartaoPequeno) {
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Diagnóstico", color = Texto, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Text("Último registro do login neste aparelho:", color = TextoFraco, fontSize = 13.sp)
+            Text(ultimo ?: "nenhum apagamento registrado", color = Texto, fontSize = 13.sp)
+        }
+    }
+}
+
 /** A nota de uma versão: título, seções com marcadores e o botão que fecha. */
 @Composable
 fun NovidadesDialogo(n: Novidade, aoFechar: () -> Unit) {
