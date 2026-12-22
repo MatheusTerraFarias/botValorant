@@ -5,6 +5,7 @@ export default defineConfig({
   test: { environment: "node", include: ["lib/**/*.test.ts"] },
   resolve: {
     alias: {
+      "@": fileURLToPath(new URL(".", import.meta.url)),
       "server-only": fileURLToPath(new URL("./lib/vazio.ts", import.meta.url)),
     },
   },

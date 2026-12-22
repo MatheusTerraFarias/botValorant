@@ -1,0 +1,104 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { exigirConta } from "@/lib/exigir-conta";
+import { placarDe } from "@/lib/perfil/dados";
+import { type Placar, gruposPartida, nomeModo } from "@/lib/perfil/partidas";
+import { LoginExpirado, RiotHttp, UUID } from "@/lib/riot-cliente";
+import { Aviso, comSinal, porcento, tomRr } from "../../partes";
+import { Rodape } from "../../rodape";
+import { Topo } from "../../topo";
+
+export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Partida no HavenHub" };
+
+const quando = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "long", timeStyle: "short" });
+
+export default async function Partida({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ de?: string | string[] }> }) {
+  const conta = await exigirConta();
+  const id = (await params).id.toLowerCase();
+  if (!UUID.test(id)) notFound();
+  const busca = (await searchParams).de;
+  const de = typeof busca === "string" && UUID.test(busca) && busca !== conta.puuid?.toLowerCase() ? busca : undefined;
+  let placar: Placar | null = null;
+  let aviso = "";
+  try {
+    placar = await placarDe(conta.id, id, de);
+  } catch (e) {
+    if (e instanceof RiotHttp && e.codigo === 404) notFound();
+    aviso = e instanceof LoginExpirado
+      ? "Seu login da Riot expirou. Entre de novo para ver o placar."
+      : "A Riot não respondeu agora. Tente de novo daqui a pouco.";
+  }
+  return (
+    <>
+      <Topo nome={conta.nome} />
+      <main className="conteudo">
+        <Link href={de ? `/jogador/${de}` : "/"} className="voltar">Voltar ao perfil</Link>
+        {placar ? <Conteudo p={placar} deOutro={de !== undefined} /> : <Aviso><p>{aviso}</p></Aviso>}
+      </main>
+      <Rodape />
+    </>
+  );
+}
+
+function Conteudo({ p, deOutro }: { p: Placar; deOutro: boolean }) {
+  const dono = deOutro ? (p.jogadores.find((j) => j.voce)?.nome || "outro jogador") : null;
+  const s = p.stat;
+  return (
+    <>
+      <section className="faixa">
+        {p.splash && <img src={p.splash} alt="" className="faixa-arte" />}
+        <div className="faixa-dentro">
+          <div>
+            <h1>{p.mapa}</h1>
+            <p className="elo">
+              <strong className={s.venceu === null ? "" : s.venceu ? "bom" : "ruim"}>{s.venceu === null ? "Partida" : s.venceu ? "Vitória" : "Derrota"} {s.placar}</strong>
+              {s.rr !== null && <span className={tomRr(s.rr)}> {comSinal(s.rr)} RR</span>}
+            </p>
+            <p className="fraco">{nomeModo(s.fila)}{s.inicio !== null && `, ${quando.format(s.inicio)}`}</p>
+          </div>
+        </div>
+      </section>
+      {gruposPartida(p, dono).map((g) => (
+        <section key={g.titulo}>
+          <h2>{g.titulo}</h2>
+          <div className="rolagem" tabIndex={0} role="region" aria-label={g.titulo}>
+            <table>
+              <thead><tr><th scope="col">Jogador</th><th scope="col">ACS</th><th scope="col">Abates</th><th scope="col">Mortes</th><th scope="col">Assistências</th><th scope="col">HS</th></tr></thead>
+              <tbody>
+                {g.jogadores.map((j) => (
+                  <tr key={j.puuid} className={j.voce ? "voce" : undefined}>
+                    <th scope="row">
+                      <span className="nome">
+                        {j.icone && <img src={j.icone} alt={j.agente} className="mini" />}
+                        {j.voce && !deOutro ? (
+                          <span>{j.nome || j.agente}<span className="fraco"> (você)</span></span>
+                        ) : (
+                          <Link href={`/jogador/${j.puuid}`} prefetch={false}>{j.nome || j.agente}{j.tag && <span className="fraco">#{j.tag}</span>}</Link>
+                        )}
+                      </span>
+                    </th>
+                    <td>{j.acs}</td><td>{j.k}</td><td>{j.d}</td><td>{j.a}</td><td>{porcento(j.hs)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ))}
+      {p.meuTime !== null && s.placar && p.rounds.length > 0 && (
+        <section>
+          <h2>Rodadas</h2>
+          <ol className="rodadas">
+            {p.rounds.map((r) => (
+              <li key={r.numero} className={r.seu ? "ganha" : "perdida"} title={`${r.fim}, ${r.seu ? "vencida" : "perdida"}`}>
+                {r.numero}<span className="so-leitor">: {r.seu ? "vencida" : "perdida"}, {r.fim}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+    </>
+  );
+}

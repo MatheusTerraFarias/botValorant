@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
-import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "HavenHub — painel",
+  title: "HavenHub",
   robots: { index: false, follow: false },
 };
 

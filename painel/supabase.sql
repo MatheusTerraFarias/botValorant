@@ -161,3 +161,15 @@ create table if not exists public.pedidos_push (
 alter table public.pedidos_push enable row level security;
 grant select, insert, update, delete on public.pedidos_push to service_role;
 notify pgrst, 'reload schema';
+
+-- Entrar no site pelo app (QR code): a linha nasce como pedido (código, 3 min) e vira a sessão quando o app aprova.
+create table if not exists public.sessoes_site (
+  hash text primary key,
+  codigo text unique,
+  conta_id uuid references public.contas(id) on delete cascade,
+  expira_em timestamptz not null
+);
+create index if not exists sessoes_site_expira_idx on public.sessoes_site (expira_em);
+alter table public.sessoes_site enable row level security;
+grant select, insert, update, delete on public.sessoes_site to service_role;
+notify pgrst, 'reload schema';

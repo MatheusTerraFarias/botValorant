@@ -159,6 +159,25 @@ class PainelClienteTest {
     }
 
     @Test
+    fun loginSiteMandaChaveECodigo() = runTest {
+        servidor.enqueue(MockResponse().setBody("""{"ok":true}"""))
+        cliente.loginSite("CHAVE", "ABCD2345")
+        val r = servidor.takeRequest()
+        assertEquals("/api/app/login-site", r.path)
+        assertEquals("""{"chave":"CHAVE","codigo":"ABCD2345"}""", r.body.readUtf8())
+    }
+
+    @Test
+    fun loginSite410EhCodigoVencido() = runTest {
+        servidor.enqueue(MockResponse().setResponseCode(410).setBody("""{"erro":"código vencido"}"""))
+        try {
+            cliente.loginSite("CHAVE", "ABCD2345")
+            fail("deveria lançar CodigoVencido")
+        } catch (_: CodigoVencido) {
+        }
+    }
+
+    @Test
     fun estado404EhContaNaoEncontrada() = runTest {
         servidor.enqueue(MockResponse().setResponseCode(404).setBody("""{"erro":"conta não encontrada"}"""))
         try {

@@ -42,6 +42,9 @@ class SemPermissao : Exception("Sem permissão")
 /** Já pediram um aviso há pouco (429 em `avisar-atualizacao`). */
 class MuitosPedidos : Exception("Aguarde um minuto")
 
+/** O código do site venceu ou já foi usado (410 em `login-site`). */
+class CodigoVencido : Exception("Código vencido")
+
 /** O painel não conhece mais esta chave do app (404 com `{"erro":"conta não encontrada"}`). */
 class ContaNaoEncontrada : Exception("Conta não encontrada")
 
@@ -100,6 +103,14 @@ class PainelCliente(
         postar("avisar-atualizacao", "chave" to chave)
     }
 
+    /**
+     * Libera o site, que mostra o [codigo], nesta conta. Lança [CodigoVencido] (410) e [ContaNaoEncontrada] (404);
+     * outras falhas viram IOException.
+     */
+    suspend fun loginSite(chave: String, codigo: String) {
+        postar("login-site", "chave" to chave, "codigo" to codigo)
+    }
+
     /** Lojas guardadas pelo bot; null em qualquer falha, 404 lança [ContaNaoEncontrada]. */
     override suspend fun historico(chave: String): List<DiaHistorico>? = try {
         parseHistorico(postar("historico", "chave" to chave))
@@ -148,6 +159,7 @@ class PainelCliente(
                     resp.code == 403 && (rota == "entrar" || rota == "atualizar") -> throw erro403(texto)
                     resp.code == 403 && rota == "avisar-atualizacao" -> throw SemPermissao()
                     resp.code == 429 && rota == "avisar-atualizacao" -> throw MuitosPedidos()
+                    resp.code == 410 && rota == "login-site" -> throw CodigoVencido()
                     resp.code == 404 && ehContaNaoEncontrada(texto) -> throw ContaNaoEncontrada()
                     !resp.isSuccessful -> throw IOException("Painel respondeu HTTP ${resp.code} em $rota")
                 }
