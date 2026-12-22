@@ -10,14 +10,14 @@ Todo dia às 21:05 (Brasília) manda no grupo do WhatsApp uma imagem por conta c
 2. Depois do login, abra de novo `https://auth.riotgames.com` e aperte **F12**.
 3. Vá em **Application** (ou "Aplicativo") → **Cookies** → `https://auth.riotgames.com`.
 4. Copie o **valor** do cookie `ssid` (um texto longo começando com `ey...`).
-5. Cole no painel de contas (https://painel-valorant.vercel.app), no campo do cookie da sua conta.
+5. Cole no painel de contas (https://havenhubb.vercel.app/admin), no campo do cookie da sua conta.
 
 > O `ssid` dá acesso à sua conta Riot. Não mande em chat/grupo; cole só no painel.
 
 ## Configuração (no servidor, em `/home/ubuntu/botValorant`)
 
 - `.env` — copie de `.env.example` e preencha `WUZAPI_TOKEN`, `GRUPO_ID`, `SUPABASE_URL` e `SUPABASE_KEY`.
-- As contas ficam no Supabase e são gerenciadas pelo painel (https://painel-valorant.vercel.app). Para migrar uma única vez o `contas.json` antigo: `.venv/bin/python -m valorant_bot.migrar`.
+- As contas ficam no Supabase e são gerenciadas pelo painel (https://havenhubb.vercel.app/admin). Para migrar uma única vez o `contas.json` antigo: `.venv/bin/python -m valorant_bot.migrar`.
 
 ## Quando o login expirar
 
@@ -29,7 +29,7 @@ App Android (pasta `app-android/`) em que cada pessoa vê a própria loja no cel
 
 **Como gerar um convite (no painel):**
 
-1. Abra o painel (https://painel-valorant.vercel.app) e vá até **Convites**.
+1. Abra o painel (https://havenhubb.vercel.app/admin) e vá até **Convites**.
 2. Escolha **Conta nova** (digite o nome) ou **Conta existente** (escolha a conta) e clique em **Gerar convite**.
 3. Mande o código e o APK para a pessoa. O código vale 7 dias e só pode ser usado uma vez.
 4. No app, a pessoa digita o código e entra com e-mail e senha da Riot (login pelo Google/Apple não funciona).

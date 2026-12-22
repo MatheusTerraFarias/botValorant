@@ -40,7 +40,7 @@ android {
         targetSdk = 36
         versionCode = 28
         versionName = "1.12.0"
-        buildConfigField("String", "PAINEL_URL", "\"https://painel-valorant.vercel.app\"")
+        buildConfigField("String", "PAINEL_URL", "\"https://havenhubb.vercel.app\"")
         buildConfigField("String", "ATUALIZACAO_URL", "\"$atualizacaoUrl\"")
     }
 

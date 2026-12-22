@@ -8,7 +8,7 @@ class EntrarNoSiteTest {
     @Test
     fun aceitaODigitadoEODoQr() {
         assertEquals("ABCD2345", codigoDoSite("abcd-2345 "))
-        assertEquals("ABCD2345", codigoDoSite("https://painel-valorant.vercel.app/entrar#ABCD2345"))
+        assertEquals("ABCD2345", codigoDoSite("https://havenhubb.vercel.app/entrar#ABCD2345"))
     }
 
     @Test
