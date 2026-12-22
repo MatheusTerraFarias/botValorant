@@ -1,3 +1,4 @@
+# Usa o segredo VERCEL_TOKEN (Settings > Secrets and variables > Actions). Se o token vencer, crie outro na Vercel e troque lá.
 name: Publicar o site
 
 on:
