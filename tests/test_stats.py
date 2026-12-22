@@ -443,6 +443,55 @@ def test_rodar_registra_no_log_inicio_envios_e_fim(monkeypatch, caplog):
     assert msgs.index("Loja de A enviada") < next(i for i, m in enumerate(msgs) if m.startswith("Rodada concluida"))
 
 
+class FakePush:
+    def __init__(self, ordem=None, quebra=False):
+        self.tipos = []
+        self.ordem = ordem if ordem is not None else []
+        self.quebra = quebra
+
+    def empurrar(self, tipo):
+        self.tipos.append(tipo)
+        self.ordem.append("push")
+        if self.quebra:
+            raise RuntimeError("segredo")
+        return 1, 0
+
+
+def test_rodar_empurra_o_aviso_da_loja_depois_das_imagens_e_antes_da_coleta(monkeypatch):
+    preparar(monkeypatch, {"a": ([Oferta("s1", 875)], "a")})
+    ordem = []
+    wpp = FakeWpp()
+    orig = wpp.imagem_bytes
+
+    def imagem(*a):
+        ordem.append("envio")
+        orig(*a)
+
+    wpp.imagem_bytes = imagem
+    monkeypatch.setattr(stats, "coletar", lambda *a: ordem.append("coleta"))
+    push = FakePush(ordem)
+    assert main.rodar(FakeRepo([{"nome": "A", "ssid": "a"}]), wpp, GRUPO, stats=FakeRepoStats(), push=push) == 0
+    assert push.tipos == ["loja"]
+    assert ordem == ["envio", "push", "coleta"]
+
+
+def test_rodar_sem_nenhuma_loja_enviada_nao_empurra(monkeypatch):
+    preparar(monkeypatch, {})
+    push = FakePush()
+    main.rodar(FakeRepo([]), FakeWpp(), GRUPO, push=push)
+    assert push.tipos == []
+
+
+def test_falha_ao_empurrar_nao_derruba_a_rodada(monkeypatch, caplog):
+    preparar(monkeypatch, {"a": ([Oferta("s1", 875)], "a")})
+    monkeypatch.setattr(stats, "coletar", lambda *a: None)
+    wpp = FakeWpp()
+    with caplog.at_level(logging.WARNING):
+        assert main.rodar(FakeRepo([{"nome": "A", "ssid": "a"}]), wpp, GRUPO, stats=FakeRepoStats(), push=FakePush(quebra=True)) == 0
+    assert ("imagem_bytes", GRUPO, b"JPG", "A") in wpp.chamadas
+    assert "segredo" not in caplog.text
+
+
 def test_falha_da_coleta_nao_impede_envio(monkeypatch, caplog):
     preparar(monkeypatch, {"a": ([Oferta("s1", 875)], "a")})
 

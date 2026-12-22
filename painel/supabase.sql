@@ -136,3 +136,28 @@ create trigger contas_registrar_chave_app
 after insert or update of chave_app_hash on public.contas
 for each row execute function public.registrar_chave_app();
 notify pgrst, 'reload schema';
+
+-- Notificações empurradas (FCM): um token por celular, quem pode avisar e a fila de pedidos de aviso.
+create table if not exists public.dispositivos (
+  token text primary key,
+  conta_id uuid not null references public.contas(id) on delete cascade,
+  atualizado_em timestamptz not null default now()
+);
+create index if not exists dispositivos_conta_idx on public.dispositivos (conta_id);
+alter table public.dispositivos enable row level security;
+grant select, insert, update, delete on public.dispositivos to service_role;
+alter table public.contas add column if not exists pode_notificar boolean not null default false;
+update public.contas set pode_notificar = true where nome in ('Wallaf', 'Matheus');
+create table if not exists public.pedidos_push (
+  id bigint generated always as identity primary key,
+  tipo text not null check (tipo in ('atualizacao')),
+  conta_id uuid references public.contas(id) on delete set null,
+  criado_em timestamptz not null default now(),
+  status text not null default 'pendente' check (status in ('pendente','rodando','feito','erro')),
+  iniciado_em timestamptz,
+  terminado_em timestamptz,
+  msg text
+);
+alter table public.pedidos_push enable row level security;
+grant select, insert, update, delete on public.pedidos_push to service_role;
+notify pgrst, 'reload schema';

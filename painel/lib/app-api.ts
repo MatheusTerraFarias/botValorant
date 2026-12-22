@@ -13,6 +13,7 @@ import { gerarChaveApp, hashChave } from "./chave-app";
 import { normalizarSsid } from "./ssid";
 import { historicoDaConta } from "./historico";
 import { grupoDoBot, partidasDoMembro } from "./grupo";
+import { criarPedidoPush, pedidoPushRecente, registrarDispositivo } from "./push";
 
 export type Resposta = { status: number; corpo: object };
 
@@ -122,7 +123,48 @@ export async function estado(entrada: unknown): Promise<Resposta> {
   try {
     const conta = await contaPorChave(hashChave(chave));
     if (!conta) return NAO_ENCONTRADA;
-    return { status: 200, corpo: { nome: conta.nome, status: conta.status, ativo: conta.ativo } };
+    return {
+      status: 200,
+      corpo: { nome: conta.nome, status: conta.status, ativo: conta.ativo, podeNotificar: conta.pode_notificar === true },
+    };
+  } catch (e) {
+    return falha(e);
+  }
+}
+
+const TOKEN_PUSH = /^[A-Za-z0-9_:\-.]{20,4096}$/;
+const SEM_PERMISSAO: Resposta = { status: 403, corpo: { erro: "sem permissão" } };
+const AGUARDE: Resposta = { status: 429, corpo: { erro: "aguarde um minuto" } };
+
+/** O app registra o token de notificação do celular (chamado a cada abertura; só atualiza). */
+export async function dispositivo(entrada: unknown): Promise<Resposta> {
+  const chave = lerChave(entrada);
+  const token = campo(entrada, "token");
+  if (!chave || token === null || !TOKEN_PUSH.test(token)) return INVALIDO;
+  try {
+    const conta = await contaPorChave(hashChave(chave));
+    if (!conta) return NAO_ENCONTRADA;
+    await registrarDispositivo(token, conta.id);
+    return { status: 200, corpo: { ok: true } };
+  } catch (e) {
+    return falha(e);
+  }
+}
+
+/**
+ * O botão "Avisar atualização": só contas com permissão (conferida aqui, no servidor). Cria o pedido que o bot
+ * empurra para todos os celulares em até um minuto; um segundo pedido no mesmo minuto é recusado.
+ */
+export async function avisarAtualizacao(entrada: unknown): Promise<Resposta> {
+  const chave = lerChave(entrada);
+  if (!chave) return INVALIDO;
+  try {
+    const conta = await contaPorChave(hashChave(chave));
+    if (!conta) return NAO_ENCONTRADA;
+    if (conta.pode_notificar !== true) return SEM_PERMISSAO;
+    if (await pedidoPushRecente("atualizacao", 60)) return AGUARDE;
+    await criarPedidoPush("atualizacao", conta.id);
+    return { status: 200, corpo: { ok: true } };
   } catch (e) {
     return falha(e);
   }

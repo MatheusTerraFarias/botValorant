@@ -1,6 +1,7 @@
 """Pedidos de envio imediato feitos pelo painel (tabela pedidos_envio)."""
 import logging
 import sys
+from pathlib import Path
 from datetime import datetime, timedelta, timezone
 from typing import Callable
 
@@ -9,6 +10,7 @@ import requests
 from valorant_bot.config import carregar, configurar_logging
 from valorant_bot.historico import RepoHistorico
 from valorant_bot.main import rodar
+from valorant_bot.push import TIPO_ATUALIZACAO, criar_push
 from valorant_bot.stats import RepoStats
 
 log = logging.getLogger(__name__)
@@ -24,8 +26,8 @@ def _agora() -> str:
 
 
 class RepoPedidos:
-    def __init__(self, url: str, key: str):
-        self._base = url.rstrip("/") + "/rest/v1/pedidos_envio"
+    def __init__(self, url: str, key: str, tabela: str = "pedidos_envio"):
+        self._base = url.rstrip("/") + f"/rest/v1/{tabela}"
         self._s = requests.Session()
         self._s.headers.update({
             "apikey": key,
@@ -92,6 +94,12 @@ def processar(repo_pedidos, executar: Callable[[], int]) -> bool:
     return True
 
 
+def executar_push(push) -> int:
+    """Empurra o aviso de atualização para os celulares; 0 se pelo menos um recebeu (ou não há celular)."""
+    enviados, _ = push.empurrar(TIPO_ATUALIZACAO)
+    return 0 if enviados > 0 or not push.dispositivos.tokens() else 1
+
+
 def main() -> int:
     configurar_logging()
     cfg = carregar()
@@ -103,6 +111,10 @@ def main() -> int:
         RepoPedidos(cfg.sb_url, cfg.sb_key),
         lambda: rodar(cfg.repo, cfg.wpp, cfg.grupo, forcar_acessorios=True, historico=historico, stats=repo_stats),
     )
+    # Pedidos de aviso de atualização (botão do app, só contas com permissão).
+    push = criar_push(Path(__file__).resolve().parent.parent, cfg.sb_url, cfg.sb_key)
+    if push is not None:
+        processar(RepoPedidos(cfg.sb_url, cfg.sb_key, "pedidos_push"), lambda: executar_push(push))
     return 0
 
 

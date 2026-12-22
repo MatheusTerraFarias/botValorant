@@ -92,7 +92,7 @@ export async function inserirContaPuuid(
   return res.status !== 409;
 }
 
-type ContaDaChave = { id: string; nome: string; status: Conta["status"]; ativo: boolean };
+type ContaDaChave = { id: string; nome: string; status: Conta["status"]; ativo: boolean; pode_notificar: boolean };
 
 /**
  * A conta de uma chave do app. Cada aparelho tem a sua chave (tabela `chaves_app`, até 5 por conta),
@@ -101,7 +101,7 @@ type ContaDaChave = { id: string; nome: string; status: Conta["status"]; ativo: 
 export async function contaPorChave(hash: string): Promise<ContaDaChave | null> {
   const res = await chamarSb(
     "chaves_app",
-    `?hash=eq.${encodeURIComponent(hash)}&select=contas(id,nome,status,ativo)`,
+    `?hash=eq.${encodeURIComponent(hash)}&select=contas(id,nome,status,ativo,pode_notificar)`,
   );
   const linhas = (await res.json()) as { contas: ContaDaChave | null }[];
   return linhas[0]?.contas ?? null;

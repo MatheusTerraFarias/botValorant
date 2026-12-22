@@ -119,6 +119,46 @@ class PainelClienteTest {
     }
 
     @Test
+    fun estadoTrazAPermissaoDeAvisar() = runTest {
+        servidor.enqueue(MockResponse().setBody("""{"nome":"Wallaf","status":"ok","ativo":true,"podeNotificar":true}"""))
+        assertEquals(Estado("Wallaf", "ok", true, podeNotificar = true), cliente.estado("CHAVE"))
+    }
+
+    @Test
+    fun registrarDispositivoManda_chave_e_token() = runTest {
+        servidor.enqueue(MockResponse().setBody("""{"ok":true}"""))
+        cliente.registrarDispositivo("CHAVE", "TOKEN-FCM")
+        val pedido = servidor.takeRequest()
+        assertEquals("/api/app/dispositivo", pedido.path)
+        val corpo = Json.parseToJsonElement(pedido.body.readUtf8()).jsonObject
+        assertEquals("CHAVE", corpo["chave"]!!.jsonPrimitive.content)
+        assertEquals("TOKEN-FCM", corpo["token"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun avisarAtualizacaoOk() = runTest {
+        servidor.enqueue(MockResponse().setBody("""{"ok":true}"""))
+        cliente.avisarAtualizacao("CHAVE")
+        assertEquals("/api/app/avisar-atualizacao", servidor.takeRequest().path)
+    }
+
+    @Test
+    fun avisarAtualizacao403ESemPermissaoE429EMuitosPedidos() = runTest {
+        servidor.enqueue(MockResponse().setResponseCode(403).setBody("""{"erro":"sem permissão"}"""))
+        try {
+            cliente.avisarAtualizacao("CHAVE")
+            fail("deveria lançar SemPermissao")
+        } catch (_: SemPermissao) {
+        }
+        servidor.enqueue(MockResponse().setResponseCode(429).setBody("""{"erro":"aguarde um minuto"}"""))
+        try {
+            cliente.avisarAtualizacao("CHAVE")
+            fail("deveria lançar MuitosPedidos")
+        } catch (_: MuitosPedidos) {
+        }
+    }
+
+    @Test
     fun estado404EhContaNaoEncontrada() = runTest {
         servidor.enqueue(MockResponse().setResponseCode(404).setBody("""{"erro":"conta não encontrada"}"""))
         try {

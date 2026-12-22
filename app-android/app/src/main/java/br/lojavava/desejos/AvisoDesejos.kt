@@ -231,66 +231,15 @@ private suspend fun nomesOuVazio(nomes: suspend () -> Map<String, String>): Map<
     emptyMap()
 }
 
-/** Roda uma vez por dia (00:10 UTC) e se reagenda para o próximo dia ao terminar. */
+/** Roda uma vez por dia (00:02 UTC) e se reagenda para o próximo dia ao terminar. */
 class AvisoDesejos(contexto: Context, params: WorkerParameters) : CoroutineWorker(contexto, params) {
     override suspend fun doWork(): Result {
         val ctx = applicationContext
         val tentativa = inputData.getInt(CHAVE_TENTATIVA, 0)
         var lojaVelha = false
         try {
-            val http = OkHttpClient()
-            val catalogo = Catalogo(http, ctx.cacheDir)
-            val guardado = Guardado(ctx)
-            val temWidget = try {
-                val gerente = GlanceAppWidgetManager(ctx)
-                gerente.getGlanceIds(LojaWidget::class.java).isNotEmpty() ||
-                    gerente.getGlanceIds(ViradaWidget::class.java).isNotEmpty()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                false
-            }
-            val config = avisosConfig(ctx)
-            val memoria = MemoriaPrefs(prefsDesejos(ctx))
-            if (config.atualizacao) {
-                avisarAtualizacao(
-                    verificar = { AtualizacaoCliente(http).verificar(BuildConfig.VERSION_CODE) },
-                    memoria = memoria,
-                    notificar = { mostrarAviso(ctx, it, CANAL_ATUALIZACAO, "Atualização do app") },
-                )
-            }
-            lojaVelha = avisarDesejos(
-                riot = RiotCliente(http),
-                cofre = guardado,
-                desejos = Desejos(prefsDesejos(ctx)).lista(),
-                memoria = memoria,
-                aoLerLoja = if (!temWidget) null else { loja ->
-                    // Sem catálogo o widget ainda mostra preços e a virada ("Skin nova").
-                    val skins = try {
-                        catalogo.skins()
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Exception) {
-                        emptyMap()
-                    }
-                    guardarParaWidget(ctx, guardado.nome ?: "", loja, skins)
-                },
-                nomes = {
-                    val detalhes = catalogo.detalhes().mapValues { it.value.nome }
-                    val skins = try {
-                        catalogo.skins().mapValues { it.value.nome }
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Exception) {
-                        emptyMap()
-                    }
-                    skins + detalhes
-                },
-                notificarMercado = if (!config.mercado) null else { { mostrarAviso(ctx, it, CANAL_MERCADO, "Mercado noturno") } },
-                notificarLojaNova = if (!config.lojaNova) null else { { mostrarAviso(ctx, it, CANAL_LOJA, "Loja nova") } },
-                notificarLogin = if (!config.login) null else { { mostrarAviso(ctx, it, CANAL_LOGIN, "Login") } },
-                notificar = { mostrarAviso(ctx, it) },
-            )
+            verificarAtualizacao(ctx)
+            lojaVelha = verificarLoja(ctx)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -306,6 +255,105 @@ class AvisoDesejos(contexto: Context, params: WorkerParameters) : CoroutineWorke
         }
         return Result.success()
     }
+}
+
+/** O aviso de versão nova do app (respeita Configurações > Avisos > Atualização do app). */
+internal suspend fun verificarAtualizacao(ctx: Context) {
+    if (!avisosConfig(ctx).atualizacao) return
+    avisarAtualizacao(
+        verificar = { AtualizacaoCliente(OkHttpClient()).verificar(BuildConfig.VERSION_CODE) },
+        memoria = MemoriaPrefs(prefsDesejos(ctx)),
+        notificar = { mostrarAviso(ctx, it, CANAL_ATUALIZACAO, "Atualização do app") },
+    )
+}
+
+/**
+ * Confere a loja na Riot e mostra os avisos (loja nova, desejos, mercado noturno, login). Devolve true se a loja
+ * ainda é a que já foi avisada (a Riot pode demorar uns minutos para trocar).
+ */
+internal suspend fun verificarLoja(ctx: Context): Boolean {
+    val http = OkHttpClient()
+    val catalogo = Catalogo(http, ctx.cacheDir)
+    val guardado = Guardado(ctx)
+    val temWidget = try {
+        val gerente = GlanceAppWidgetManager(ctx)
+        gerente.getGlanceIds(LojaWidget::class.java).isNotEmpty() ||
+            gerente.getGlanceIds(ViradaWidget::class.java).isNotEmpty()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        false
+    }
+    val config = avisosConfig(ctx)
+    val memoria = MemoriaPrefs(prefsDesejos(ctx))
+    return avisarDesejos(
+        riot = RiotCliente(http),
+        cofre = guardado,
+        desejos = Desejos(prefsDesejos(ctx)).lista(),
+        memoria = memoria,
+        aoLerLoja = if (!temWidget) null else { loja ->
+            // Sem catálogo o widget ainda mostra preços e a virada ("Skin nova").
+            val skins = try {
+                catalogo.skins()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                emptyMap()
+            }
+            guardarParaWidget(ctx, guardado.nome ?: "", loja, skins)
+        },
+        nomes = {
+            val detalhes = catalogo.detalhes().mapValues { it.value.nome }
+            val skins = try {
+                catalogo.skins().mapValues { it.value.nome }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                emptyMap()
+            }
+            skins + detalhes
+        },
+        notificarMercado = if (!config.mercado) null else { { mostrarAviso(ctx, it, CANAL_MERCADO, "Mercado noturno") } },
+        notificarLojaNova = if (!config.lojaNova) null else { { mostrarAviso(ctx, it, CANAL_LOJA, "Loja nova") } },
+        notificarLogin = if (!config.login) null else { { mostrarAviso(ctx, it, CANAL_LOGIN, "Login") } },
+        notificar = { mostrarAviso(ctx, it) },
+    )
+}
+
+private const val CHAVE_TIPO = "tipo"
+
+/** Tipos de aviso que o servidor empurra (o `tipo` da mensagem do Firebase). */
+const val AVISO_LOJA = "loja"
+const val AVISO_ATUALIZACAO = "atualizacao"
+
+/**
+ * Roda na hora, empurrado pelo servidor: "loja" confere a loja e avisa (o bot já mandou as imagens, então a loja
+ * nova já está na Riot); "atualizacao" avisa se há versão mais nova que a instalada.
+ */
+class AvisoAgora(contexto: Context, params: WorkerParameters) : CoroutineWorker(contexto, params) {
+    override suspend fun doWork(): Result {
+        val ctx = applicationContext
+        try {
+            when (inputData.getString(CHAVE_TIPO)) {
+                AVISO_LOJA -> verificarLoja(ctx)
+                AVISO_ATUALIZACAO -> verificarAtualizacao(ctx)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Sem rede ou sem login: o aviso diário da noite ainda cobre.
+        }
+        return Result.success()
+    }
+}
+
+/** Pede o aviso agora (chamado quando chega a mensagem do servidor). */
+fun enfileirarAvisoAgora(ctx: Context, tipo: String) {
+    val pedido = OneTimeWorkRequestBuilder<AvisoAgora>()
+        .setInputData(androidx.work.workDataOf(CHAVE_TIPO to tipo))
+        .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+        .build()
+    WorkManager.getInstance(ctx).enqueueUniqueWork("aviso-agora-$tipo", ExistingWorkPolicy.REPLACE, pedido)
 }
 
 fun prefsDesejos(ctx: Context) = ctx.getSharedPreferences("desejos", Context.MODE_PRIVATE)

@@ -17,6 +17,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.MediaType.Companion.toMediaType
@@ -27,13 +28,19 @@ import java.io.IOException
 
 data class Conectado(val nome: String, val chave: String)
 
-data class Estado(val nome: String, val status: String, val ativo: Boolean)
+data class Estado(val nome: String, val status: String, val ativo: Boolean, val podeNotificar: Boolean = false)
 
 /** O painel não aceitou o login na Riot (403 em `entrar`). */
 class LoginInvalido : Exception("Login inválido")
 
 /** Reconexão com uma conta Riot diferente da conta da chave (403 em `atualizar`); [nome] = conta certa. */
 class OutraContaRiot(val nome: String) : Exception("Outra conta Riot")
+
+/** A conta não tem permissão para mandar o aviso de atualização (403 em `avisar-atualizacao`). */
+class SemPermissao : Exception("Sem permissão")
+
+/** Já pediram um aviso há pouco (429 em `avisar-atualizacao`). */
+class MuitosPedidos : Exception("Aguarde um minuto")
 
 /** O painel não conhece mais esta chave do app (404 com `{"erro":"conta não encontrada"}`). */
 class ContaNaoEncontrada : Exception("Conta não encontrada")
@@ -68,13 +75,29 @@ class PainelCliente(
      */
     override suspend fun estado(chave: String): Estado? = try {
         val r = postar("estado", "chave" to chave)
-        Estado(r.texto("nome"), r.texto("status"), r.getValue("ativo").jsonPrimitive.boolean)
+        Estado(
+            r.texto("nome"), r.texto("status"), r.getValue("ativo").jsonPrimitive.boolean,
+            podeNotificar = (r["podeNotificar"] as? JsonPrimitive)?.booleanOrNull == true,
+        )
     } catch (e: CancellationException) {
         throw e
     } catch (e: ContaNaoEncontrada) {
         throw e
     } catch (_: Exception) {
         null
+    }
+
+    /** Registra o token de notificação deste celular; qualquer falha vira exceção (quem chama ignora). */
+    suspend fun registrarDispositivo(chave: String, token: String) {
+        postar("dispositivo", "chave" to chave, "token" to token)
+    }
+
+    /**
+     * O botão "Avisar atualização": pede ao servidor que empurre o aviso para todos. Lança [SemPermissao] (403),
+     * [MuitosPedidos] (429) e [ContaNaoEncontrada] (404); outras falhas viram IOException.
+     */
+    suspend fun avisarAtualizacao(chave: String) {
+        postar("avisar-atualizacao", "chave" to chave)
     }
 
     /** Lojas guardadas pelo bot; null em qualquer falha, 404 lança [ContaNaoEncontrada]. */
@@ -123,6 +146,8 @@ class PainelCliente(
                 val texto = resp.body?.string()
                 when {
                     resp.code == 403 && (rota == "entrar" || rota == "atualizar") -> throw erro403(texto)
+                    resp.code == 403 && rota == "avisar-atualizacao" -> throw SemPermissao()
+                    resp.code == 429 && rota == "avisar-atualizacao" -> throw MuitosPedidos()
                     resp.code == 404 && ehContaNaoEncontrada(texto) -> throw ContaNaoEncontrada()
                     !resp.isSuccessful -> throw IOException("Painel respondeu HTTP ${resp.code} em $rota")
                 }
