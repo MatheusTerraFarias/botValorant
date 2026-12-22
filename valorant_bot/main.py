@@ -1,6 +1,5 @@
 """Orquestracao: busca a loja de cada conta e envia as skins ao grupo."""
 import logging
-import os
 import time
 from datetime import datetime, timedelta, timezone
 
@@ -179,9 +178,7 @@ def _processar_conta(
         sessao = riot.abrir_sessao(conta["ssid"])
     except riot.CookieExpirado:
         log.warning("Cookie expirado para %s", nome)
-        url = os.environ.get("PAINEL_URL")
-        sufixo = f": {url}" if url else ""
-        wpp.texto(grupo, f"⚠️ O login de {nome} expirou. Troque o cookie dessa conta no painel{sufixo}.")
+        wpp.texto(grupo, f"⚠️ O login de {nome} expirou. Abra o app HavenHub e entre de novo na Riot para a loja voltar.")
         raise
     # Persistir o ssid renovado mesmo que o envio falhe depois.
     conta["ssid"] = sessao.ssid
@@ -292,6 +289,8 @@ def rodar(
         except riot.CookieExpirado:
             campos = {"status": "expirado", "status_msg": "Login expirou"}
             codigo = 1
+            if push is not None:
+                push.empurrar("login", conta["id"])
         except Exception as e:
             log.error("Erro na conta %s: %s: %s", conta.get("nome"), type(e).__name__, e)
             campos = {"status": "erro", "status_msg": f"{type(e).__name__}: {e}"[:300]}

@@ -55,6 +55,9 @@ a { color: inherit; }
 .topo-elo img { width: 18px; height: 18px; object-fit: contain; }
 .topo-sair { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; color: var(--texto-fraco); cursor: pointer; }
 .topo-sair:hover { background: var(--cartao-alto); color: var(--texto); }
+.sair { position: fixed; inset: 4.25rem max(1rem, calc((100vw - 68rem) / 2 + 1rem)) auto auto; width: min(18rem, calc(100% - 2rem)); margin: 0; padding: 0.5rem; border: 1px solid var(--borda); background: var(--cartao); color: var(--texto); }
+.sair .botao-quieto { width: 100%; }
+.sair p { padding: 0.25rem 0.75rem 0.5rem; }
 .icone { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .conteudo { max-width: 68rem; margin: 0 auto; padding: 1rem 1rem 4rem; }
 .voltar { display: inline-block; padding: 0.6rem 0; }

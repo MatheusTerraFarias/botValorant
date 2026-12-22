@@ -1,6 +1,6 @@
 "use server";
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import {
@@ -10,6 +10,7 @@ import {
   criarToken,
   senhaCorreta,
 } from "@/lib/sessao";
+import { ipDentroDoLimite } from "@/lib/limite";
 import { normalizarSsid } from "@/lib/ssid";
 import { exigirSessao } from "@/lib/exigir-sessao";
 import {
@@ -38,6 +39,8 @@ export async function entrar(formData: FormData): Promise<void> {
     );
     redirect("/admin/login?erro=1");
   }
+  // Conta antes de conferir: quem passou do limite não descobre nem se acertou.
+  if (!(await ipDentroDoLimite(await headers(), "admin", 5, 900))) redirect("/admin/login?erro=2");
   if (!senhaCorreta(tentativa, senha as string)) {
     redirect("/admin/login?erro=1");
   }

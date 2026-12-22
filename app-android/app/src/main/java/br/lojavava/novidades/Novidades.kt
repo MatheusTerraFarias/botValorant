@@ -16,6 +16,19 @@ data class Novidade(
  */
 val NOVIDADES: List<Novidade> = listOf(
     Novidade(
+        codigo = 31,
+        versao = "1.13.1",
+        titulo = "Aviso de login vencido",
+        secoes = listOf(
+            "Novo" to listOf(
+                "Quando o bot perde o seu login da Riot, chega uma notificação para você entrar de novo. Dá para desligar em Configurações, Avisos.",
+            ),
+            "Segurança" to listOf(
+                "Muitas tentativas de código seguidas no Entrar no site agora esperam 10 minutos.",
+            ),
+        ),
+    ),
+    Novidade(
         codigo = 30,
         versao = "1.13.0",
         titulo = "Galera por modo de jogo",

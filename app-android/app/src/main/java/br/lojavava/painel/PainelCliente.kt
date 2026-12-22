@@ -39,7 +39,7 @@ class OutraContaRiot(val nome: String) : Exception("Outra conta Riot")
 /** A conta não tem permissão para mandar o aviso de atualização (403 em `avisar-atualizacao`). */
 class SemPermissao : Exception("Sem permissão")
 
-/** Já pediram um aviso há pouco (429 em `avisar-atualizacao`). */
+/** Tentativas demais em pouco tempo (429). */
 class MuitosPedidos : Exception("Aguarde um minuto")
 
 /** O código do site venceu ou já foi usado (410 em `login-site`). */
@@ -104,7 +104,7 @@ class PainelCliente(
     }
 
     /**
-     * Libera o site, que mostra o [codigo], nesta conta. Lança [CodigoVencido] (410) e [ContaNaoEncontrada] (404);
+     * Libera o site, que mostra o [codigo], nesta conta. Lança [CodigoVencido] (410), [MuitosPedidos] (429) e [ContaNaoEncontrada] (404);
      * outras falhas viram IOException.
      */
     suspend fun loginSite(chave: String, codigo: String) {
@@ -158,7 +158,7 @@ class PainelCliente(
                 when {
                     resp.code == 403 && (rota == "entrar" || rota == "atualizar") -> throw erro403(texto)
                     resp.code == 403 && rota == "avisar-atualizacao" -> throw SemPermissao()
-                    resp.code == 429 && rota == "avisar-atualizacao" -> throw MuitosPedidos()
+                    resp.code == 429 -> throw MuitosPedidos()
                     resp.code == 410 && rota == "login-site" -> throw CodigoVencido()
                     resp.code == 404 && ehContaNaoEncontrada(texto) -> throw ContaNaoEncontrada()
                     !resp.isSuccessful -> throw IOException("Painel respondeu HTTP ${resp.code} em $rota")

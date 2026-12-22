@@ -325,10 +325,11 @@ private const val CHAVE_TIPO = "tipo"
 /** Tipos de aviso que o servidor empurra (o `tipo` da mensagem do Firebase). */
 const val AVISO_LOJA = "loja"
 const val AVISO_ATUALIZACAO = "atualizacao"
+const val AVISO_LOGIN = "login"
 
 /**
  * Roda na hora, empurrado pelo servidor: "loja" confere a loja e avisa (o bot já mandou as imagens, então a loja
- * nova já está na Riot); "atualizacao" avisa se há versão mais nova que a instalada.
+ * nova já está na Riot); "atualizacao" avisa se há versão mais nova que a instalada; "login" avisa que o bot perdeu o login desta conta.
  */
 class AvisoAgora(contexto: Context, params: WorkerParameters) : CoroutineWorker(contexto, params) {
     override suspend fun doWork(): Result {
@@ -337,6 +338,8 @@ class AvisoAgora(contexto: Context, params: WorkerParameters) : CoroutineWorker(
             when (inputData.getString(CHAVE_TIPO)) {
                 AVISO_LOJA -> verificarLoja(ctx)
                 AVISO_ATUALIZACAO -> verificarAtualizacao(ctx)
+                // Mesmo texto do aviso local: se os dois saírem na mesma noite, um substitui o outro.
+                AVISO_LOGIN -> if (avisosConfig(ctx).login) mostrarAviso(ctx, MSG_LOGIN_EXPIROU, CANAL_LOGIN, "Login")
             }
         } catch (e: CancellationException) {
             throw e

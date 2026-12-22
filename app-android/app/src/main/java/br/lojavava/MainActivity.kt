@@ -318,6 +318,8 @@ class Fluxo(app: Application) : AndroidViewModel(app) {
             throw e
         } catch (_: CodigoVencido) {
             "Esse código venceu. Gere outro no site."
+        } catch (_: MuitosPedidos) {
+            "Muitas tentativas. Espere 10 minutos."
         } catch (_: Exception) {
             "Não deu para entrar agora. Tente de novo."
         }

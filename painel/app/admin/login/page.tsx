@@ -17,7 +17,7 @@ export default async function Login({
         <h1>Haven<span style={{ color: "#2EE6C5" }}>Hub</span></h1>
         <label htmlFor="senha">Senha</label>
         <input id="senha" name="senha" type="password" autoComplete="current-password" required autoFocus />
-        {erro ? <p className="erro">Senha incorreta.</p> : null}
+        {erro ? <p className="erro">{erro === "2" ? "Muitas tentativas. Espere 15 minutos." : "Senha incorreta."}</p> : null}
         <button type="submit" className="btn primario">Entrar</button>
       </form>
     </main>

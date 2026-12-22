@@ -11,6 +11,7 @@ TIMEOUT = 15
 ESCOPO = "https://www.googleapis.com/auth/firebase.messaging"
 TIPO_LOJA = "loja"
 TIPO_ATUALIZACAO = "atualizacao"
+TIPO_LOGIN = "login"
 
 OK = "ok"
 INVALIDO = "invalido"  # o token não existe mais (app desinstalado): sai da tabela
@@ -74,11 +75,14 @@ class RepoDispositivos:
         self._s = requests.Session()
         self._s.headers.update({"apikey": key, "Authorization": f"Bearer {key}"})
 
-    def tokens(self) -> list[str]:
-        """Tokens dos celulares de contas ativas (conta nova, pausada ou aguardando aprovação não recebe)."""
+    def tokens(self, conta_id: str | None = None) -> list[str]:
+        """Tokens dos celulares de contas ativas (conta nova, pausada ou aguardando aprovação não recebe); com [conta_id], só dela."""
+        params = {"select": "token,contas!inner(ativo)", "contas.ativo": "eq.true"}
+        if conta_id:
+            params["conta_id"] = f"eq.{conta_id}"
         r = self._s.get(
             self._base,
-            params={"select": "token,contas!inner(ativo)", "contas.ativo": "eq.true"},
+            params=params,
             timeout=TIMEOUT,
         )
         r.raise_for_status()
@@ -89,10 +93,10 @@ class RepoDispositivos:
         r.raise_for_status()
 
 
-def empurrar(fcm, dispositivos, tipo: str) -> tuple[int, int]:
-    """Avisa todos os celulares; apaga os tokens mortos. Devolve (enviados, removidos). Nunca levanta."""
+def empurrar(fcm, dispositivos, tipo: str, conta_id: str | None = None) -> tuple[int, int]:
+    """Avisa todos os celulares (ou só os de [conta_id]); apaga os tokens mortos. Devolve (enviados, removidos). Nunca levanta."""
     try:
-        tokens = dispositivos.tokens()
+        tokens = dispositivos.tokens(conta_id)
     except Exception as e:
         log.warning("Não consegui ler os celulares: %s", type(e).__name__)
         return 0, 0
@@ -118,8 +122,8 @@ class Push:
         self.fcm = fcm
         self.dispositivos = dispositivos
 
-    def empurrar(self, tipo: str) -> tuple[int, int]:
-        return empurrar(self.fcm, self.dispositivos, tipo)
+    def empurrar(self, tipo: str, conta_id: str | None = None) -> tuple[int, int]:
+        return empurrar(self.fcm, self.dispositivos, tipo, conta_id)
 
 
 def criar_push(raiz: Path, sb_url: str, sb_key: str) -> "Push | None":

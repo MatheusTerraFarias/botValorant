@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 const chamar = vi.hoisted(() => vi.fn());
 vi.mock("./supabase", () => ({ chamar }));
-import { aprovar, contaDaSessao, criarPedido, criarSessao, encerrar } from "./sessao-site";
+import { aprovar, contaDaSessao, criarPedido, criarSessao, encerrar, encerrarTodas } from "./sessao-site";
 import { hashChave } from "./chave-app";
 
 const json = (v: unknown) => new Response(JSON.stringify(v));
@@ -62,6 +62,12 @@ describe("contaDaSessao", () => {
     expect(await contaDaSessao("curto")).toBeNull();
     expect(chamar).not.toHaveBeenCalled();
   });
+});
+
+it("encerrarTodas apaga só as sessões daquela conta", async () => {
+  await encerrarTodas("c1");
+  expect(chamar.mock.calls[0].slice(0, 2)).toEqual(["sessoes_site", "?conta_id=eq.c1"]);
+  expect(chamar.mock.calls[0][2].method).toBe("DELETE");
 });
 
 it("encerrar apaga a linha", async () => {

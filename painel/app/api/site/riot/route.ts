@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { idPorPuuid } from "@/lib/contas";
+import { MUITAS, ipDentroDoLimite } from "@/lib/limite";
 import { tokenDoLink } from "@/lib/riot";
 import { abrirVisita } from "@/lib/riot-cliente";
 import { COOKIE_RIOT, COOKIE_SITE, VALIDADE_SESSAO_MS, VALIDADE_VISITA_MS, criarSessao } from "@/lib/sessao-site";
@@ -13,6 +14,7 @@ const erro = (msg: string, status: number) => NextResponse.json({ erro: msg }, {
 export async function POST(req: Request) {
   // Só a própria página: outro site não pode entrar com a conta dele no navegador de ninguém.
   if (req.headers.get("sec-fetch-site") !== "same-origin") return erro("origem inválida", 403);
+  if (!(await ipDentroDoLimite(req.headers, "site-riot", 10))) return erro(MUITAS, 429);
   const corpo = (await req.json().catch(() => null)) as { link?: unknown } | null;
   const token = tokenDoLink(corpo?.link);
   if (!token) return erro("Esse não é o endereço certo. Copie o endereço inteiro da página que abre depois do login.", 400);

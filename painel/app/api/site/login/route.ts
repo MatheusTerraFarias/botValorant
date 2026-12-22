@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import QRCode from "qrcode";
+import { MUITAS, ipDentroDoLimite } from "@/lib/limite";
 import { COOKIE_SITE, VALIDADE_PEDIDO_MS, VALIDADE_SESSAO_MS, contaDaSessao, criarPedido } from "@/lib/sessao-site";
 
 export const dynamic = "force-dynamic";
@@ -10,6 +11,7 @@ export async function POST(req: Request) {
   const origem = new URL(req.url).origin;
   // Só a própria página pede: outro site não pode trocar a sessão de ninguém.
   if (req.headers.get("sec-fetch-site") !== "same-origin") return NextResponse.json({ erro: "origem inválida" }, { status: 403 });
+  if (!(await ipDentroDoLimite(req.headers, "site-codigo", 40))) return NextResponse.json({ erro: MUITAS }, { status: 429 });
   try {
     const { segredo, codigo } = await criarPedido();
     (await cookies()).set(COOKIE_SITE, segredo, {

@@ -159,12 +159,11 @@ def test_rodar_envia_uma_grade_por_conta(monkeypatch):
 
 
 def test_cookie_expirado_avisa_e_continua_outra_conta(monkeypatch):
-    monkeypatch.delenv("PAINEL_URL", raising=False)
     setup(monkeypatch, {"a": (riot.CookieExpirado("x"), "a"), "b": ([Oferta("s1", 875)], "b")})
     repo = FakeRepo([{"nome": "A", "ssid": "a"}, {"nome": "B", "ssid": "b"}])
     wpp = FakeWpp()
     assert main.rodar(repo, wpp, GRUPO) == 1
-    assert ("texto", GRUPO, "⚠️ O login de A expirou. Troque o cookie dessa conta no painel.") in wpp.chamadas
+    assert ("texto", GRUPO, "⚠️ O login de A expirou. Abra o app HavenHub e entre de novo na Riot para a loja voltar.") in wpp.chamadas
     assert ("imagem_bytes", GRUPO, b"JPG", "B") in wpp.chamadas
 
 
@@ -314,12 +313,17 @@ def test_falha_ao_listar_avisa_e_retorna_1(monkeypatch):
     assert chamou == []
 
 
-def test_cookie_expirado_inclui_url_do_painel(monkeypatch):
-    monkeypatch.setenv("PAINEL_URL", "https://painel.exemplo.com")
-    setup(monkeypatch, {"a": (riot.CookieExpirado("x"), "a")})
-    wpp = FakeWpp()
-    assert main.rodar(FakeRepo([{"nome": "A", "ssid": "a"}]), wpp, GRUPO) == 1
-    assert ("texto", GRUPO, "⚠️ O login de A expirou. Troque o cookie dessa conta no painel: https://painel.exemplo.com.") in wpp.chamadas
+def test_cookie_expirado_empurra_so_para_o_dono_da_conta(monkeypatch):
+    class FakePush:
+        chamadas = []
+
+        def empurrar(self, tipo, conta_id=None):
+            self.chamadas.append((tipo, conta_id))
+
+    setup(monkeypatch, {"a": (riot.CookieExpirado("x"), "a"), "b": ([Oferta("s1", 875)], "b")})
+    repo = FakeRepo([{"nome": "A", "ssid": "a"}, {"nome": "B", "ssid": "b"}])
+    main.rodar(repo, FakeWpp(), GRUPO, push=FakePush())
+    assert FakePush.chamadas == [("login", "id-A"), ("loja", None)]
 
 
 def test_sem_contas_ativas_retorna_0_sem_enviar(monkeypatch):

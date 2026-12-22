@@ -3,6 +3,7 @@ package br.lojavava.push
 import android.content.Context
 import br.lojavava.dados.Guardado
 import br.lojavava.desejos.AVISO_ATUALIZACAO
+import br.lojavava.desejos.AVISO_LOGIN
 import br.lojavava.desejos.AVISO_LOJA
 import br.lojavava.desejos.enfileirarAvisoAgora
 import br.lojavava.painel.PainelCliente
@@ -25,7 +26,7 @@ import kotlin.coroutines.resume
 class ServicoPush : FirebaseMessagingService() {
     override fun onMessageReceived(mensagem: RemoteMessage) {
         when (val tipo = mensagem.data["tipo"]) {
-            AVISO_LOJA, AVISO_ATUALIZACAO -> enfileirarAvisoAgora(applicationContext, tipo)
+            AVISO_LOJA, AVISO_ATUALIZACAO, AVISO_LOGIN -> enfileirarAvisoAgora(applicationContext, tipo)
         }
     }
 

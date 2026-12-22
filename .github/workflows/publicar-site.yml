@@ -1,0 +1,59 @@
+name: Publicar o site
+
+on:
+  push:
+    branches: [main]
+    paths: ["painel/**", ".github/workflows/publicar-site.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: publicar-site
+
+jobs:
+  conferir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: painel
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npx vitest run
+      # O build também confere os tipos.
+      - run: npx next build
+
+  # Separado de propósito: a chave da Vercel não fica na máquina que instala pacotes.
+  publicar:
+    needs: conferir
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Publicar na Vercel
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          TIME: team_DxymWfv2wsgRXhguMAiGHGrX
+        run: |
+          if [ -z "$VERCEL_TOKEN" ]; then echo "::error::Falta o segredo VERCEL_TOKEN em Settings > Secrets and variables > Actions"; exit 1; fi
+          api() { curl -sS --fail-with-body --max-time 60 -H "Authorization: Bearer $VERCEL_TOKEN" -H "Content-Type: application/json" "$@"; }
+          corpo=$(jq -n --arg sha "$GITHUB_SHA" '{
+            name: "painel-valorant", project: "prj_nC4ilwpUAodnx8KHGYZM1b5QZAsJ", target: "production",
+            gitSource: {type: "github", org: "MatheusTerraFarias", repo: "botValorant", ref: "main", sha: $sha},
+            projectSettings: {framework: "nextjs", nodeVersion: "22.x", rootDirectory: "painel"}}')
+          resposta=$(api -d "$corpo" "https://api.vercel.com/v13/deployments?teamId=$TIME") || { echo "$resposta" | jq -r '.error.message // "a Vercel recusou"'; exit 1; }
+          id=$(echo "$resposta" | jq -r .id)
+          for _ in $(seq 60); do
+            estado=$(api "https://api.vercel.com/v13/deployments/$id?teamId=$TIME" | jq -r .readyState)
+            echo "$estado"
+            case "$estado" in READY) exit 0 ;; ERROR|CANCELED|BLOCKED) exit 1 ;; esac
+            sleep 5
+          done
+          echo "::error::A Vercel não terminou a tempo"; exit 1

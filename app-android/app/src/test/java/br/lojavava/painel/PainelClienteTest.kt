@@ -178,6 +178,16 @@ class PainelClienteTest {
     }
 
     @Test
+    fun loginSite429EhMuitosPedidos() = runTest {
+        servidor.enqueue(MockResponse().setResponseCode(429).setBody("""{"erro":"calma"}"""))
+        try {
+            cliente.loginSite("CHAVE", "ABCD2345")
+            fail("deveria lançar MuitosPedidos")
+        } catch (_: MuitosPedidos) {
+        }
+    }
+
+    @Test
     fun estado404EhContaNaoEncontrada() = runTest {
         servidor.enqueue(MockResponse().setResponseCode(404).setBody("""{"erro":"conta não encontrada"}"""))
         try {

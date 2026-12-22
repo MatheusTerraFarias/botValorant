@@ -68,6 +68,11 @@ export async function contaDaSessao(segredo: string | undefined): Promise<ContaS
   return conta?.ativo ? conta : null;
 }
 
+/** Sai do site em todos os navegadores; o app no celular continua conectado. */
+export async function encerrarTodas(contaId: string): Promise<void> {
+  await chamar(TABELA, `?conta_id=eq.${encodeURIComponent(contaId)}`, { method: "DELETE", minimal: true });
+}
+
 export async function encerrar(segredo: string): Promise<void> {
   await chamar(TABELA, `?hash=eq.${hashChave(segredo)}`, { method: "DELETE", minimal: true });
 }

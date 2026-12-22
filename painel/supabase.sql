@@ -173,3 +173,31 @@ create index if not exists sessoes_site_expira_idx on public.sessoes_site (expir
 alter table public.sessoes_site enable row level security;
 grant select, insert, update, delete on public.sessoes_site to service_role;
 notify pgrst, 'reload schema';
+
+-- Limite de tentativas de login: quantas vezes cada chave (ação + conexão ou conta) tentou na janela atual.
+create table if not exists public.tentativas (
+  chave text primary key,
+  total integer not null default 1,
+  vence_em timestamptz not null
+);
+create index if not exists tentativas_vence_idx on public.tentativas (vence_em);
+alter table public.tentativas enable row level security;
+grant select, insert, update, delete on public.tentativas to service_role;
+create or replace function public.contar_tentativa(p_chave text, p_janela_s integer) returns integer
+language plpgsql set search_path = '' as $$
+declare n integer;
+begin
+  insert into public.tentativas as t (chave, vence_em) values (p_chave, now() + make_interval(secs => p_janela_s))
+  on conflict (chave) do update set
+    total = case when t.vence_em < now() then 1 else t.total + 1 end,
+    vence_em = case when t.vence_em < now() then excluded.vence_em else t.vence_em end
+  returning t.total into n;
+  -- Limpa as vencidas; pula as que outro pedido está usando, para um não esperar o outro.
+  delete from public.tentativas where chave in
+    (select chave from public.tentativas where vence_em < now() for update skip locked);
+  return n;
+end $$;
+revoke execute on function public.contar_tentativa(text, integer) from public, anon, authenticated;
+grant execute on function public.contar_tentativa(text, integer) to service_role;
+create index if not exists sessoes_site_conta_idx on public.sessoes_site (conta_id);
+notify pgrst, 'reload schema';

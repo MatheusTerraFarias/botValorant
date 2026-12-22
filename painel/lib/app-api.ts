@@ -13,6 +13,7 @@ import { gerarChaveApp, hashChave } from "./chave-app";
 import { normalizarSsid } from "./ssid";
 import { historicoDaConta } from "./historico";
 import { grupoDoBot, partidasDoMembro } from "./grupo";
+import { MUITAS, dentroDoLimite } from "./limite";
 import { aprovar } from "./sessao-site";
 import { criarPedidoPush, pedidoPushRecente, registrarDispositivo } from "./push";
 
@@ -210,6 +211,7 @@ export async function loginSite(entrada: unknown): Promise<Resposta> {
     const conta = await contaPorChave(hashChave(chave));
     if (!conta) return NAO_ENCONTRADA;
     if (!conta.ativo) return INATIVA;
+    if (!(await dentroDoLimite(`codigo-site:${conta.id}`, 10, 600))) return { status: 429, corpo: { erro: MUITAS } };
     return (await aprovar(codigo, conta.id)) ? { status: 200, corpo: { ok: true } } : CODIGO_VENCIDO;
   } catch (e) {
     return falha(e);

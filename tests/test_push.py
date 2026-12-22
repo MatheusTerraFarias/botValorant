@@ -74,7 +74,7 @@ class FakeDispositivos:
         self.removidos = []
         self.quebra = quebra
 
-    def tokens(self):
+    def tokens(self, conta_id=None):
         if self.quebra:
             raise RuntimeError("segredo-do-banco")
         return list(self._tokens)
@@ -113,3 +113,6 @@ def test_tokens_vem_so_de_contas_ativas():
     consulta = responses.calls[0].request.url
     assert "contas.ativo=eq.true" in consulta
     assert "contas%21inner" in consulta or "contas!inner" in consulta
+    assert "conta_id" not in consulta
+    repo.tokens("c1")
+    assert "conta_id=eq.c1" in responses.calls[1].request.url and "contas.ativo=eq.true" in responses.calls[1].request.url

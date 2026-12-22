@@ -27,8 +27,15 @@ export function Topo({ conta, em }: { conta: ContaSite; em?: (typeof PAGINAS)[nu
         <Abas itens={ITENS} atual={em} rotulo="Páginas" classe="topo-nav" rolar />
         <div className="topo-conta">
           <Suspense fallback={<span className="topo-nome">{conta.nome}</span>}><Quem conta={conta} /></Suspense>
-          <form action={sairDoSite}>
-            <button className="topo-sair" aria-label="Sair" title="Sair"><Icone nome="sair" /></button>
+          <button className="topo-sair" popoverTarget="sair" aria-label="Sair" title="Sair"><Icone nome="sair" /></button>
+          <form action={sairDoSite} id="sair" popover="auto" className="sair">
+            <button className="botao-quieto">Sair deste aparelho</button>
+            {!ehVisita(conta.id) && (
+              <>
+                <button className="botao-quieto" name="todos" value="1">Sair de todos os aparelhos</button>
+                <p className="fraco">Fecha o site em todos os navegadores. O app no celular continua conectado.</p>
+              </>
+            )}
           </form>
         </div>
       </div>

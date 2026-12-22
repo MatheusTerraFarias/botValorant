@@ -14,6 +14,7 @@ const m = vi.hoisted(() => ({
   criarPedidoPush: vi.fn(),
   pedidoPushRecente: vi.fn(),
   aprovar: vi.fn(),
+  dentroDoLimite: vi.fn(async () => true),
 }));
 vi.mock("./convites", async () => {
   const real = await vi.importActual<typeof import("./convites")>("./convites");
@@ -33,6 +34,7 @@ vi.mock("./push", () => ({
   pedidoPushRecente: m.pedidoPushRecente,
 }));
 vi.mock("./sessao-site", () => ({ aprovar: m.aprovar }));
+vi.mock("./limite", () => ({ MUITAS: "calma", dentroDoLimite: m.dentroDoLimite }));
 vi.mock("./historico", () => ({ historicoDaConta: m.historicoDaConta }));
 vi.mock("./grupo", () => ({ grupoDoBot: m.grupoDoBot, partidasDoMembro: m.partidasDoMembro }));
 
@@ -310,6 +312,13 @@ describe("loginSite", () => {
     m.contaPorChave.mockResolvedValue(conta);
     m.aprovar.mockResolvedValue(false);
     expect((await loginSite({ chave, codigo: "ABCD2345" })).status).toBe(410);
+  });
+  it("passou do limite de tentativas: 429, sem nem olhar o código", async () => {
+    m.contaPorChave.mockResolvedValue(conta);
+    m.dentroDoLimite.mockResolvedValueOnce(false);
+    expect((await loginSite({ chave, codigo: "ABCD2345" })).status).toBe(429);
+    expect(m.dentroDoLimite).toHaveBeenCalledWith("codigo-site:c1", 10, 600);
+    expect(m.aprovar).not.toHaveBeenCalled();
   });
   it("entrada torta 400, chave desconhecida 404, conta inativa 403, sem aprovar nada", async () => {
     expect((await loginSite({ chave, codigo: "x" })).status).toBe(400);
