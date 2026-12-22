@@ -71,6 +71,12 @@ export function hojeBrasilia(agora: Date = new Date()): string {
   }).format(agora);
 }
 
+/** Datas em que a loja que vale agora pode estar gravada: ela vira às 21h, então antes disso ainda é a de ontem. */
+export function datasDaLoja(agora: Date = new Date()): string[] {
+  const viradaMs = 21 * 3_600_000;
+  return [...new Set([hojeBrasilia(new Date(agora.getTime() - viradaMs)), hojeBrasilia(agora)])];
+}
+
 /** Segunda-feira 00h (Brasília, UTC-3 sem horário de verão) da semana de `agora`. */
 export function inicioSemana(agora: Date = new Date()): Date {
   const hoje = hojeBrasilia(agora);
@@ -191,7 +197,7 @@ export async function grupoDoBot(agora: Date = new Date(), pagina = PAGINA): Pro
     ),
     chamar(
       "historico_loja",
-      `?conta_id=${ids}&data=eq.${hojeBrasilia(agora)}&select=conta_id,diaria`,
+      `?conta_id=${ids}&data=in.(${datasDaLoja(agora).join(",")})&select=conta_id,diaria&order=data.asc`,
     ).then((r) => r.json() as Promise<{ conta_id: string; diaria: { id: string }[] | null }[]>),
   ]);
 
@@ -201,6 +207,7 @@ export async function grupoDoBot(agora: Date = new Date(), pagina = PAGINA): Pro
     if (!atual || e.data > atual.data) eloPorConta.set(e.conta_id, e);
   }
   const partidasPorConta = agrupar(partidas);
+  // Da mais velha para a mais nova: no Map, a mais nova fica.
   const lojaPorConta = new Map(lojas.map((l) => [l.conta_id, (l.diaria ?? []).map((i) => i.id)]));
   const semana = inicioSemana(agora);
 

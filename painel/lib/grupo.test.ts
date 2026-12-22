@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
   inicioSemana,
+  datasDaLoja,
   hojeBrasilia,
   agregar,
   ordenar,
@@ -143,7 +144,7 @@ describe("grupoDoBot", () => {
         partida({ conta_id: "c1", match_id: "1", k: 20, d: 10, hs_cabeca: 5, hs_total: 20, rr: 18 }),
         partida({ conta_id: "c2", match_id: "2", k: 5, d: 10, venceu: false, rr: -10 }),
       ],
-      historico_loja: [{ conta_id: "c1", diaria: [{ id: "s1", preco: 875 }, { id: "s2", preco: 1775 }] }],
+      historico_loja: [{ conta_id: "c1", diaria: [{ id: "ontem", preco: 1 }] }, { conta_id: "c1", diaria: [{ id: "s1", preco: 875 }, { id: "s2", preco: 1775 }] }],
     });
     const membros = await grupoDoBot(agora);
     expect(fetchMock).toHaveBeenCalledTimes(4);
@@ -181,7 +182,7 @@ describe("grupoDoBot", () => {
     expect(urls.find((u) => u.includes("/partida_conta?"))).toContain(
       `inicio=gte.${encodeURIComponent("2026-11-03T18:00:00.000Z")}`,
     );
-    expect(urls.find((u) => u.includes("/historico_loja?"))).toContain("data=eq.2026-12-03");
+    expect(urls.find((u) => u.includes("/historico_loja?"))).toContain("data=in.(2026-12-02,2026-12-03)&select=conta_id,diaria&order=data.asc");
     const elo = urls.find((u) => u.includes("/elo_conta?"))!;
     expect(elo).toContain("data=gte.2026-11-26");
     expect(elo).toContain("&limit=1000&offset=0");
@@ -263,4 +264,11 @@ describe("partidasDoMembro", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0][0]).toContain("/partida_conta?");
   });
+});
+
+it("a loja das 21h vale até as 21h do dia seguinte", () => {
+  expect(datasDaLoja(new Date("2026-12-22T15:55:00Z"))).toEqual(["2026-12-21", "2026-12-22"]); // 12h55
+  expect(datasDaLoja(new Date("2026-12-22T23:59:00Z"))).toEqual(["2026-12-21", "2026-12-22"]); // 20h59
+  expect(datasDaLoja(new Date("2026-12-23T00:05:00Z"))).toEqual(["2026-12-22"]); // 21h05
+  expect(datasDaLoja(new Date("2026-12-23T03:30:00Z"))).toEqual(["2026-12-22", "2026-12-23"]); // 0h30
 });
