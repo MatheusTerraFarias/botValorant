@@ -1,5 +1,5 @@
 import type { Membro } from "./grupo";
-import { type Resumo, resumir } from "./perfil/agregacoes";
+import { type Resumo, noModo, porAgente, porMapa, resumir } from "./perfil/agregacoes";
 import type { PartidaStat } from "./perfil/partidas";
 
 /* Regras de Galera.kt e HallDaFama.kt. */
@@ -12,11 +12,18 @@ export const nomeMembro = (m: Pick<Membro, "nick" | "nome">) => m.nick?.split("#
 /** Tiers 0 a 2 são "sem classificação". */
 export const temElo = (tier: number | null): tier is number => tier !== null && tier >= 3;
 
-/** Os números do período (o ato) no lugar dos da semana. */
-export function noPeriodo(m: Membro, ps: PartidaStat[], desde: number): Membro {
-  const r = resumir(ps.filter((p) => (p.inicio ?? 0) >= desde));
-  return { ...m, rrSemana: r.rr ?? 0, partidasSemana: r.partidas, kd: r.partidas ? r.kd : null, hs: r.hs, vitorias: r.vitoriasPct };
+/** Só as partidas do [modo] (null = todos): RR e partidas desde [desde]; K/D, HS, vitórias e favoritos desde [desdeMedias]. */
+export function noPeriodo(m: Membro, ps: PartidaStat[], desde: number, modo: string | null = null, desdeMedias = desde): Membro {
+  const aPartir = (ms: number) => ps.filter((p) => (p.inicio ?? 0) >= ms && noModo(p.fila, modo));
+  const r = resumir(aPartir(desde)), base = aPartir(desdeMedias), x = resumir(base);
+  return {
+    ...m, rrSemana: r.rr ?? 0, partidasSemana: r.partidas, kd: x.partidas ? x.kd : null, hs: x.hs, vitorias: x.vitoriasPct,
+    agenteTop: porAgente(base)[0]?.chave ?? null, mapaTop: porMapa(base)[0]?.chave ?? null,
+  };
 }
+
+/** Só o Competitivo (e "todos") tem RR. */
+export const temRr = (modo: string | null) => modo === null || modo === "competitive";
 
 /** Empate fica na ordem do elo, que é a que já vem do banco; sem dado vai para o fim. */
 export function ordenarMembros(ms: Membro[], ordem: Ordem): Membro[] {

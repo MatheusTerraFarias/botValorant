@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { agentes, armamento, mapas, raridades } from "@/lib/catalogo";
-import { comparar, nomeMembro, temElo } from "@/lib/galera";
-import type { Membro } from "@/lib/grupo";
-import { porAgente, porMapa, resumir, serieRr } from "@/lib/perfil/agregacoes";
+import { comparar, noPeriodo, nomeMembro, temElo } from "@/lib/galera";
+import { type Membro, inicioSemana } from "@/lib/grupo";
+import { desdeDias, noModo, porAgente, porMapa, resumir, serieRr } from "@/lib/perfil/agregacoes";
 import { grupo, partidasDoMembroDe } from "@/lib/perfil/dados";
 import { UUID } from "@/lib/riot-cliente";
 import { Abas } from "../../abas";
@@ -12,7 +12,7 @@ import { CartaoItem, CartaoSkin } from "../../itens";
 import { LinhaPartida } from "../../linha-partida";
 import { Aviso, GraficoRr, Numeros, Tabela, n1, porcento } from "../../partes";
 import { Voltar } from "../../voltar";
-import { type Artes, CardMembro, CarregandoGalera, EloMembro, PaginaGalera, artes } from "../pecas";
+import { type Artes, CardMembro, CarregandoGalera, EloMembro, EscolherModo, PaginaGalera, artes, lerModo } from "../pecas";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -22,10 +22,14 @@ const ABAS = [["resumo", "Resumo"], ["partidas", "Partidas"], ["loja", "Loja de 
 type Aba = (typeof ABAS)[number][0];
 const DIAS = 30, POR_PAGINA = 40;
 
-export default async function PaginaMembro({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string | string[] }> }) {
+export default async function PaginaMembro({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string | string[]; modo?: string | string[] }> }) {
   const id = (await params).id.toLowerCase();
   if (!UUID.test(id)) notFound();
-  const pedida = (await searchParams).aba;
+  const busca = await searchParams, pedida = busca.aba, modo = lerModo(busca.modo);
+  const endereco = (aba: Aba, modo: string | null) => {
+    const q = new URLSearchParams({ ...(aba !== "resumo" && { aba }), ...(modo && { modo }) }).toString();
+    return `/galera/${id}${q && `?${q}`}`;
+  };
   return (
     <PaginaGalera>
       {(eu) => {
@@ -33,11 +37,12 @@ export default async function PaginaMembro({ params, searchParams }: { params: P
         const aba = abas.find(([a]) => a === pedida)?.[0] ?? "resumo";
         return (
           <>
-            <Voltar href="/galera" />
+            <Voltar href={modo ? `/galera?modo=${modo}` : "/galera"} />
             <Suspense fallback={<div className="faixa esqueleto" aria-label="Carregando" />}><Cabecalho id={id} /></Suspense>
-            <Abas rotulo="Partes do perfil" atual={aba} itens={abas.map(([a, nome]) => ({ id: a, nome, href: a === "resumo" ? `/galera/${id}` : `/galera/${id}?aba=${a}` }))} />
+            <Abas rotulo="Partes do perfil" atual={aba} itens={abas.map(([a, nome]) => ({ id: a, nome, href: endereco(a, modo) }))} />
             <div className="troca">
-              <Suspense key={aba} fallback={<CarregandoGalera texto="Buscando os dados…" />}><Conteudo id={id} eu={eu} aba={aba} /></Suspense>
+              {aba !== "loja" && <EscolherModo modo={modo} href={(m) => endereco(aba, m)} />}
+              <Suspense key={`${aba}:${modo}`} fallback={<CarregandoGalera texto="Buscando os dados…" />}><Conteudo id={id} eu={eu} aba={aba} modo={modo} /></Suspense>
             </div>
           </>
         );
@@ -66,13 +71,19 @@ async function Cabecalho({ id }: { id: string }) {
   );
 }
 
-async function Conteudo({ id, eu, aba }: { id: string; eu: string; aba: Aba }) {
+async function Conteudo({ id, eu, aba, modo }: { id: string; eu: string; aba: Aba; modo: string | null }) {
   const ms = await grupo(), m = ms.find((x) => x.id === id), voce = ms.find((x) => x.id === eu);
   if (!m) return null; // o cabeçalho já respondeu "não encontrado"
   if (aba === "loja") return <LojaDeHoje m={m} />;
-  if (aba === "comparar") return voce ? <Comparacao eu={voce} outro={m} a={await artes()} /> : <Aviso><p>Sua conta ainda não aparece na galera, então não dá para comparar.</p></Aviso>;
-  const [ps, as, maps] = await Promise.all([partidasDoMembroDe(id, eu, DIAS), agentes(), mapas()]);
-  if (!ps.length) return <Aviso><p>Sem partidas guardadas nos últimos {DIAS} dias.</p></Aviso>;
+  if (aba === "comparar") {
+    if (!voce) return <Aviso><p>Sua conta ainda não aparece na galera, então não dá para comparar.</p></Aviso>;
+    const doModo = async (x: Membro) => (modo ? noPeriodo(x, await partidasDoMembroDe(x.id, eu, DIAS), inicioSemana().getTime(), modo, desdeDias(DIAS)) : x);
+    const [a, um, dois] = await Promise.all([artes(), doModo(voce), doModo(m)]);
+    return <Comparacao eu={um} outro={dois} a={a} />;
+  }
+  const [todas, as, maps] = await Promise.all([partidasDoMembroDe(id, eu, DIAS), agentes(), mapas()]);
+  const ps = todas.filter((p) => noModo(p.fila, modo));
+  if (!ps.length) return <Aviso><p>Sem partidas {modo ? "desse modo " : ""}guardadas nos últimos {DIAS} dias.</p></Aviso>;
   const linha = (p: (typeof ps)[number]) => <LinhaPartida key={p.id} p={p} de={id === eu ? undefined : (m.puuid?.toLowerCase() ?? undefined)} mapa={maps[p.mapa ?? ""]} agente={as[p.agente ?? ""]} />;
   if (aba === "partidas") {
     return (
@@ -102,7 +113,7 @@ async function Conteudo({ id, eu, aba }: { id: string; eu: string; aba: Aba }) {
 }
 
 async function LojaDeHoje({ m }: { m: Membro }) {
-  if (!m.lojaHoje.length) return <Aviso><p>A loja de hoje ainda não foi guardada. O bot lê as lojas todo dia às 21h.</p></Aviso>;
+  if (!m.lojaHoje.length) return <Aviso><p>A loja dessa pessoa não foi lida na última virada. O bot lê as lojas todo dia às 21h.</p></Aviso>;
   const [{ skins }, rs] = await Promise.all([armamento(), raridades()]);
   return (
     <ul className="itens surge itens-soltos">

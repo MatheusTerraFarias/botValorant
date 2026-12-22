@@ -30,6 +30,16 @@ test("números do ato só com as partidas dele", () => {
   expect(noPeriodo(m("a", { kd: 3 }), [], 0).kd).toBeNull();
 });
 
+test("só o modo escolhido: RR e partidas da semana, médias de 30 dias", () => {
+  const ps = [
+    p("2026-12-10T12:00:00Z", { rr: 20 }), p("2026-12-10T13:00:00Z", { fila: "swiftplay", k: 30, agente: "jett" }),
+    p("2026-12-01T12:00:00Z", { fila: "swiftplay", agente: "jett", venceu: false }), p("2026-01-01T12:00:00Z", { fila: "swiftplay", k: 99 }),
+  ];
+  const [semana, mes] = [Date.parse("2026-12-07T03:00:00Z"), Date.parse("2026-11-15T00:00:00Z")];
+  expect(noPeriodo(m("a"), ps, semana, "swiftplay", mes)).toMatchObject({ rrSemana: 0, partidasSemana: 1, kd: 2, vitorias: 50, agenteTop: "jett" });
+  expect(noPeriodo(m("a", { agenteTop: "sova" }), ps, semana, "hurm", mes)).toMatchObject({ partidasSemana: 0, kd: null, agenteTop: null });
+});
+
 test("o mês é o de Brasília e K/D pede 10 partidas", () => {
   expect(mesDe(Date.parse("2026-12-01T01:00:00Z"))).toBe("2026-11");
   expect(nomeDoMes("2026-12")).toBe("Dezembro de 2026");

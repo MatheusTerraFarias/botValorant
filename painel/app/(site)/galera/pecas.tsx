@@ -3,7 +3,9 @@ import { cards, tiers } from "@/lib/catalogo";
 import { exigirConta } from "@/lib/exigir-conta";
 import { nomeMembro, temElo } from "@/lib/galera";
 import type { Membro } from "@/lib/grupo";
+import { FILTROS } from "@/lib/perfil/agregacoes";
 import { ehVisita } from "@/lib/riot-cliente";
+import { Abas } from "../abas";
 import { Aviso } from "../partes";
 import { Rodape } from "../rodape";
 import { Topo } from "../topo";
@@ -52,7 +54,13 @@ export const NomeMembro = ({ m, eu }: { m: Membro; eu: string }) => <>{nomeMembr
 
 export const Lugar = ({ n }: { n: number }) => <span className={`lugar lugar-${n}`}>{n}º</span>;
 
-export const linkMembro = (m: Membro) => `/galera/${m.id}`;
+export const linkMembro = (m: Membro, modo: string | null = null) => `/galera/${m.id}${modo ? `?modo=${modo}` : ""}`;
+
+export const lerModo = (v?: string | string[]) => FILTROS.find((f) => f.modo === v)?.modo ?? null;
+
+export const EscolherModo = ({ modo, href }: { modo: string | null; href: (modo: string | null) => string }) => (
+  <Abas rotulo="Modo de jogo" classe="modos" atual={modo ?? "todos"} itens={[{ modo: null, rotulo: "Todos os modos" }, ...FILTROS].map((f) => ({ id: f.modo ?? "todos", nome: f.rotulo, href: href(f.modo) }))} />
+);
 
 export const AbasGalera = [{ id: "ranking", nome: "Ranking", href: "/galera" }, { id: "hall", nome: "Hall da fama", href: "/galera/hall" }];
 

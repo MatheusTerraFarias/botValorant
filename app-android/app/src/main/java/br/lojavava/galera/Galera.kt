@@ -5,7 +5,10 @@ import androidx.lifecycle.viewModelScope
 import br.lojavava.dados.FonteGrupo
 import br.lojavava.painel.ContaNaoEncontrada
 import br.lojavava.perfil.ExtraPartida
+import br.lojavava.perfil.PartidaStat
 import br.lojavava.perfil.UsoArma
+import br.lojavava.perfil.filtrarPorModo
+import br.lojavava.perfil.resumoDesde
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,6 +28,10 @@ import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import java.time.DayOfWeek
+import java.time.Instant
+import java.time.ZoneId
+import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 
 const val MSG_ERRO_GALERA = "Não deu para carregar a galera"
@@ -170,6 +177,31 @@ fun ordenarMembros(membros: List<Membro>, ordem: OrdemGalera): List<Membro> = wh
     OrdemGalera.Partidas -> membros.sortedByDescending { it.partidasSemana }
 }
 
+/**
+ * [m] só com as partidas do [modo] (null = todos): RR e partidas desde [desde]; K/D, HS, vitórias e favoritos
+ * desde [desdeMedias] (tempos em ms).
+ */
+fun noPeriodo(m: Membro, ps: List<PartidaStat>, modo: String?, desde: Long, desdeMedias: Long = desde): Membro {
+    val doModo = filtrarPorModo(ps, modo)
+    val r = resumoDesde(doModo, desde).base
+    val medias = resumoDesde(doModo, desdeMedias)
+    val base = doModo.filter { (it.inicio ?: 0L) >= desdeMedias }
+    fun maisJogado(de: (PartidaStat) -> String?) = base.mapNotNull(de).groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
+    return m.copy(
+        rrSemana = r.rr ?: 0, partidasSemana = r.partidas, kd = medias.base.kd, hs = medias.hs, vitorias = medias.vitoriasPct,
+        agenteTop = maisJogado { it.agente }, mapaTop = maisJogado { it.mapa },
+    )
+}
+
+/** Só o Competitivo (e "todos") tem RR. */
+fun temRr(modo: String?): Boolean = modo == null || modo == "competitive"
+
+/** Segunda-feira, 0h de Brasília (ms): o mesmo começo de semana que o painel usa. */
+fun inicioSemana(agora: Instant = Instant.now()): Long {
+    val zona = ZoneId.of("America/Sao_Paulo")
+    return agora.atZone(zona).toLocalDate().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).atStartOfDay(zona).toInstant().toEpochMilli()
+}
+
 /** Quem mais subiu, mais jogou e tem o melhor K/D; null quando ninguém passa de zero. */
 data class DestaquesSemana(val subiu: Membro?, val jogou: Membro?, val kd: Membro?)
 
@@ -292,11 +324,11 @@ class GaleraViewModel(
         _estado.value = EstadoGalera.Carregando
     }
 
-    /** Partidas de um membro (últimos 30 dias); null em qualquer falha. */
+    /** Partidas de um membro (120 dias, o máximo do painel: cabe o ato inteiro); null em qualquer falha. */
     suspend fun partidasDe(conta: String): List<PartidaMembro>? {
         val chave = lerChave() ?: return null
         return try {
-            fonte.partidasMembro(chave, conta, 30)
+            fonte.partidasMembro(chave, conta, 120)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {

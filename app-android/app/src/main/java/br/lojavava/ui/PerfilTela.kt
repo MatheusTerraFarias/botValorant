@@ -445,7 +445,7 @@ internal fun avisoDoModo(filtradas: Int, pendentes: Int): String? = when {
     else -> null
 }
 
-private val MODOS_FILTRO: List<Pair<String?, String>> = listOf(
+internal val MODOS_FILTRO: List<Pair<String?, String>> = listOf(
     null to "Todos",
     "competitive" to "Competitivo",
     "unrated" to "Sem classificação",

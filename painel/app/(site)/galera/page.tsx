@@ -2,28 +2,31 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { atoAtual, atos } from "@/lib/catalogo";
-import { ORDENS, type Ordem, destaques, nomeMembro, noPeriodo, ordenarMembros } from "@/lib/galera";
-import type { Membro } from "@/lib/grupo";
+import { ORDENS, type Ordem, destaques, nomeMembro, noPeriodo, ordenarMembros, temRr } from "@/lib/galera";
+import { type Membro, inicioSemana } from "@/lib/grupo";
+import { desdeDias } from "@/lib/perfil/agregacoes";
 import { grupo, partidasDoGrupo } from "@/lib/perfil/dados";
 import { Abas } from "../abas";
 import { Contado } from "../contado";
 import { Aviso, comSinal, n1, porcento, tomRr } from "../partes";
-import { AbasGalera, type Artes, CardMembro, CarregandoGalera, EloMembro, Lugar, NomeMembro, PaginaGalera, artes, linkMembro } from "./pecas";
+import { AbasGalera, type Artes, CardMembro, CarregandoGalera, EloMembro, EscolherModo, Lugar, NomeMembro, PaginaGalera, artes, lerModo, linkMembro } from "./pecas";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 export const metadata: Metadata = { title: "Galera do HavenHub" };
 
-type Busca = { periodo?: string | string[]; ordem?: string | string[] };
-const endereco = (ato: boolean, ordem: Ordem) => {
-  const q = new URLSearchParams({ ...(ato && { periodo: "ato" }), ...(ordem !== "elo" && { ordem }) }).toString();
+type Busca = { periodo?: string | string[]; ordem?: string | string[]; modo?: string | string[] };
+const endereco = (ato: boolean, ordem: Ordem, modo: string | null) => {
+  const q = new URLSearchParams({ ...(ato && { periodo: "ato" }), ...(ordem !== "elo" && { ordem }), ...(modo && { modo }) }).toString();
   return q ? `/galera?${q}` : "/galera";
 };
 
 export default async function Galera({ searchParams }: { searchParams: Promise<Busca> }) {
   const busca = await searchParams;
   const ato = busca.periodo === "ato";
-  const ordem = ORDENS.find((o) => o === busca.ordem) ?? "elo";
+  const modo = lerModo(busca.modo);
+  const ordens = ORDENS.filter((o) => o !== "rr" || temRr(modo));
+  const ordem = ordens.find((o) => o === busca.ordem) ?? "elo";
   const idAto = await atoAtual();
   const nomeAto = idAto && (await atos())[idAto]?.nome;
   const rotulos: Record<Ordem, string> = { elo: "Elo", rr: ato ? "RR do ato" : "RR da semana", kd: "K/D", partidas: "Partidas" };
@@ -35,11 +38,12 @@ export default async function Galera({ searchParams }: { searchParams: Promise<B
           <Abas rotulo="Partes da galera" atual="ranking" itens={AbasGalera} />
           <div className="troca">
             <div className="filtros">
-              {nomeAto && <Abas rotulo="Período" classe="modos" atual={ato ? "ato" : "semana"} itens={[{ id: "semana", nome: "Esta semana", href: endereco(false, ordem) }, { id: "ato", nome: nomeAto, href: endereco(true, ordem) }]} />}
-              <Abas rotulo="Ordenar por" classe="modos" atual={ordem} itens={ORDENS.map((o) => ({ id: o, nome: rotulos[o], href: endereco(ato, o) }))} />
+              {nomeAto && <Abas rotulo="Período" classe="modos" atual={ato ? "ato" : "semana"} itens={[{ id: "semana", nome: "Esta semana", href: endereco(false, ordem, modo) }, { id: "ato", nome: nomeAto, href: endereco(true, ordem, modo) }]} />}
+              <Abas rotulo="Ordenar por" classe="modos" atual={ordem} itens={ordens.map((o) => ({ id: o, nome: rotulos[o], href: endereco(ato, o, modo) }))} />
+              <EscolherModo modo={modo} href={(m) => endereco(ato, ordem, m)} />
             </div>
-            <Suspense key={String(ato)} fallback={<CarregandoGalera texto={ato ? "Somando as partidas do ato…" : "Buscando a galera…"} />}>
-              <Ranking eu={eu} ato={ato} ordem={ordem} />
+            <Suspense key={`${ato}:${modo}`} fallback={<CarregandoGalera texto={ato ? "Somando as partidas do ato…" : modo ? "Somando as partidas desse modo…" : "Buscando a galera…"} />}>
+              <Ranking eu={eu} ato={ato} ordem={ordem} modo={modo} />
             </Suspense>
           </div>
         </>
@@ -48,14 +52,15 @@ export default async function Galera({ searchParams }: { searchParams: Promise<B
   );
 }
 
-async function Ranking({ eu, ato, ordem }: { eu: string; ato: boolean; ordem: Ordem }) {
+async function Ranking({ eu, ato, ordem, modo }: { eu: string; ato: boolean; ordem: Ordem; modo: string | null }) {
   const [membros, a] = await Promise.all([grupo(), artes()]);
   if (!membros.length) return <Aviso><p>Ninguém no ranking ainda.</p></Aviso>;
   let ms = membros;
-  if (ato) {
-    const desde = (await atos())[(await atoAtual()) ?? ""]?.inicio ?? 0;
-    ms = (await partidasDoGrupo(eu)).map(({ membro, partidas }) => noPeriodo(membro, partidas, desde));
+  if (ato || modo) {
+    const desde = ato ? ((await atos())[(await atoAtual()) ?? ""]?.inicio ?? 0) : inicioSemana().getTime();
+    ms = (await partidasDoGrupo(eu)).map(({ membro, partidas }) => noPeriodo(membro, partidas, desde, modo, ato ? desde : desdeDias(30)));
   }
+  const rr = temRr(modo), mostrar = rr || ordem === "kd" ? ordem : "partidas"; // sem RR, o número da vez é o de partidas
   const lista = ordenarMembros(ms, ordem), d = destaques(ms), noTempo = ato ? "no ato" : "na semana";
   const frases = [
     d.subiu && ["Mais subiu", d.subiu, `+${d.subiu.rrSemana} RR ${noTempo}`],
@@ -66,7 +71,7 @@ async function Ranking({ eu, ato, ordem }: { eu: string; ato: boolean; ordem: Or
     <div className="surge">
       {lista.length >= 3 && (
         <ol className="podio">
-          {lista.slice(0, 3).map((m, i) => <Degrau key={m.id} m={m} n={i + 1} a={a} eu={eu} ordem={ordem} noTempo={noTempo} />)}
+          {lista.slice(0, 3).map((m, i) => <Degrau key={m.id} m={m} n={i + 1} a={a} eu={eu} ordem={mostrar} modo={modo} noTempo={noTempo} />)}
         </ol>
       )}
       {frases.length > 0 && (
@@ -79,7 +84,7 @@ async function Ranking({ eu, ato, ordem }: { eu: string; ato: boolean; ordem: Or
       <ol className="ranking surge">
         {lista.map((m, i) => (
           <li key={m.id}>
-            <Link href={linkMembro(m)} className={m.id === eu ? "voce" : undefined} data-ordem={ordem}>
+            <Link href={linkMembro(m, modo)} className={m.id === eu ? "voce" : undefined} data-ordem={mostrar}>
               <span className="ranking-lugar">{i + 1}</span>
               <CardMembro m={m} a={a} />
               <span className="ranking-quem">
@@ -87,7 +92,7 @@ async function Ranking({ eu, ato, ordem }: { eu: string; ato: boolean; ordem: Or
                 <EloMembro m={m} a={a} />
                 {m.loginExpirou && <span className="selo quieto">login expirou</span>}
               </span>
-              <span data-campo="rr" className={tomRr(m.rrSemana)}><i>RR</i>{comSinal(m.rrSemana)}</span>
+              <span data-campo="rr" className={rr ? tomRr(m.rrSemana) : "fraco"}><i>RR</i>{rr ? comSinal(m.rrSemana) : "—"}</span>
               <span data-campo="kd"><i>K/D</i>{n1(m.kd, 2)}</span>
               <span><i>HS</i>{porcento(m.hs)}</span>
               <span><i>Vitórias</i>{porcento(m.vitorias)}</span>
@@ -101,12 +106,12 @@ async function Ranking({ eu, ato, ordem }: { eu: string; ato: boolean; ordem: Or
   );
 }
 
-function Degrau({ m, n, a, eu, ordem, noTempo }: { m: Membro; n: number; a: Artes; eu: string; ordem: Ordem; noTempo: string }) {
+function Degrau({ m, n, a, eu, ordem, modo, noTempo }: { m: Membro; n: number; a: Artes; eu: string; ordem: Ordem; modo: string | null; noTempo: string }) {
   const arte = a.cards[m.card?.toLowerCase() ?? ""]?.alto;
   const valor = ordem === "kd" ? `K/D ${n1(m.kd, 2)}` : ordem === "partidas" ? `${m.partidasSemana} ${m.partidasSemana === 1 ? "partida" : "partidas"}` : `${comSinal(m.rrSemana)} RR ${noTempo}`;
   return (
     <li className={`degrau degrau-${n}`}>
-      <Link href={linkMembro(m)}>
+      <Link href={linkMembro(m, modo)}>
         {arte && <img src={arte} alt="" className="degrau-arte" />}
         <span className="degrau-dentro">
           <Lugar n={n} />

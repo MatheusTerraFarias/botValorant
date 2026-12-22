@@ -37,7 +37,7 @@ import br.lojavava.galera.nomeMembro
 
 /** "Comparar comigo": você à esquerda, o membro à direita; o melhor de cada linha em teal. */
 @Composable
-internal fun CompararTela(eu: Membro, ele: Membro, cat: CatalogoGalera, aoVoltar: () -> Unit) {
+internal fun CompararTela(eu: Membro, ele: Membro, cat: CatalogoGalera, modo: String?, aoVoltar: () -> Unit) {
     val linhas = remember(eu, ele, cat) {
         comparar(
             eu,
@@ -59,7 +59,7 @@ internal fun CompararTela(eu: Membro, ele: Membro, cat: CatalogoGalera, aoVoltar
                 IconButton(onClick = aoVoltar) {
                     Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Voltar", tint = Texto)
                 }
-                Text("Comparar", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Texto)
+                Text(MODOS_FILTRO.firstOrNull { modo != null && it.first == modo }?.let { "Comparar: ${it.second}" } ?: "Comparar", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Texto)
             }
         }
         item(key = "cabecalho") {

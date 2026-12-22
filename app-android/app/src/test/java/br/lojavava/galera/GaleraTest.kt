@@ -214,4 +214,25 @@ class GaleraViewModelTest {
         assertEquals("c2", eu(listOf(membro("c1"), membro("c2", voce = true)))?.id)
         assertNull(eu(listOf(membro("c1"))))
     }
+
+    @Test
+    fun noPeriodoContaSoOModoEscolhido() {
+        fun p(dia: String, fila: String, k: Int = 10, rr: Int? = null, agente: String = "sova", venceu: Boolean = true) =
+            br.lojavava.perfil.PartidaStat("$dia$fila$k", java.time.Instant.parse("${dia}T12:00:00Z").toEpochMilli(), fila, null, agente, venceu, k, 10, 0, 0, rr)
+        fun ms(t: String) = java.time.Instant.parse(t).toEpochMilli()
+        val ps = listOf(
+            p("2026-12-10", "competitive", rr = 20),
+            p("2026-12-10", "swiftplay", k = 30, agente = "jett"),
+            p("2026-12-01", "swiftplay", agente = "jett", venceu = false),
+            p("2026-01-01", "swiftplay", k = 99),
+        )
+        val semana = inicioSemana(java.time.Instant.parse("2026-12-14T02:00:00Z")) // ainda domingo em Brasília
+        assertEquals(ms("2026-12-07T03:00:00Z"), semana)
+        val r = noPeriodo(membro(rrSemana = 99), ps, "swiftplay", semana, ms("2026-11-15T00:00:00Z"))
+        assertEquals(listOf<Any?>(0, 1, 2.0, 50, "jett"), listOf(r.rrSemana, r.partidasSemana, r.kd, r.vitorias, r.agenteTop))
+        assertEquals(20, noPeriodo(membro(), ps, null, semana).rrSemana)
+        val nunca = noPeriodo(membro(kd = 3.0), ps, "hurm", semana)
+        assertEquals(0, nunca.partidasSemana)
+        assertNull(nunca.kd)
+    }
 }

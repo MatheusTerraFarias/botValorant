@@ -27,13 +27,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import br.lojavava.loja.Ato
-import br.lojavava.perfil.ResumoPeriodo
-import br.lojavava.perfil.resumoDesde
+import br.lojavava.perfil.filtrarPorModo
+import br.lojavava.galera.inicioSemana
+import br.lojavava.galera.noPeriodo
+import br.lojavava.galera.temRr
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -146,34 +149,24 @@ fun GaleraTela(
         }
     }
     val inicioAto = atoAtual?.second?.inicio
-    val resumosAto by produceState<Map<String, ResumoPeriodo>?>(null, periodoAto, membros, inicioAto) {
-        if (!periodoAto || inicioAto == null || membros.isEmpty()) {
-            value = null
-            return@produceState
-        }
-        value = try {
-            coroutineScope {
-                membros.map { m -> async { m.id to resumoDesde(partidasDe(m.id).orEmpty().map(::doServidor), inicioAto) } }.awaitAll()
-            }.toMap()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            emptyMap()
-        }
+    // Modo de jogo dos números (null = todos); vale também no perfil e na comparação.
+    var modo by rememberSaveable { mutableStateOf<String?>(null) }
+    // O painel só manda a semana com todos os modos: para o ato ou um modo, soma as partidas de cada um (lidas uma vez).
+    val somar = modo != null || (periodoAto && inicioAto != null)
+    var partidasDeTodos by remember(membros) { mutableStateOf<Map<String, List<PartidaStat>>?>(null) }
+    LaunchedEffect(somar, membros) {
+        if (!somar || partidasDeTodos != null || membros.isEmpty()) return@LaunchedEffect
+        partidasDeTodos = coroutineScope {
+            membros.map { m -> async { m.id to partidasDe(m.id).orEmpty().map(::doServidor) } }.awaitAll()
+        }.toMap()
     }
-    val carregandoAto = periodoAto && inicioAto != null && resumosAto == null
-    // Os mesmos membros com os números do período escolhido (a ordem do elo não muda).
-    val exibidos = remember(membros, periodoAto, resumosAto) {
-        val r = resumosAto
-        if (periodoAto && r != null) {
-            membros.map { m ->
-                val x = r[m.id]
-                if (x == null) m.copy(rrSemana = 0, partidasSemana = 0)
-                else m.copy(rrSemana = x.base.rr ?: 0, partidasSemana = x.base.partidas, kd = x.base.kd, hs = x.hs, vitorias = x.vitoriasPct)
-            }
-        } else {
-            membros
-        }
+    val somando = somar && partidasDeTodos == null
+    // Os mesmos membros com os números do período e do modo escolhidos (a ordem do elo não muda).
+    val exibidos = remember(membros, somar, periodoAto, inicioAto, modo, partidasDeTodos) {
+        if (!somar) return@remember membros
+        val desde = inicioAto?.takeIf { periodoAto }
+        val ha30Dias = System.currentTimeMillis() - 30L * 24 * 60 * 60 * 1000
+        membros.map { noPeriodo(it, partidasDeTodos?.get(it.id).orEmpty(), modo, desde ?: inicioSemana(), desde ?: ha30Dias) }
     }
     val membro = aberto?.let { id -> exibidos.firstOrNull { it.id == id } }
     val voce = eu(exibidos)
@@ -199,7 +192,7 @@ fun GaleraTela(
     }
     if (membro != null && comparando && voce != null) {
         BackHandler { comparando = false }
-        Box(Modifier.fillMaxSize().entradaLateral("comparar")) { CompararTela(voce, membro, cat, aoVoltar = { comparando = false }) }
+        Box(Modifier.fillMaxSize().entradaLateral("comparar")) { CompararTela(voce, membro, cat, modo, aoVoltar = { comparando = false }) }
         return
     }
     if (membro != null) {
@@ -214,7 +207,9 @@ fun GaleraTela(
                 aoVoltar = { aberto = null },
                 posicao = membros.indexOfFirst { it.id == membro.id } + 1,
                 doAto = periodoAto,
-                partidas = if (partidasDoMembro.first) partidasDoMembro.second else null,
+                modo = modo,
+                aoMudarModo = { modo = it },
+                partidas = if (partidasDoMembro.first) partidasDoMembro.second?.let { filtrarPorModo(it, modo) } else null,
                 carregouPartidas = partidasDoMembro.first,
                 aoAbrirPartida = { partidaAberta = it },
             )
@@ -249,7 +244,11 @@ fun GaleraTela(
                     modifier = Modifier.fillMaxWidth().padding(24.dp),
                 )
             } else {
-                val ordenados = remember(exibidos, ordem) { ordenarMembros(exibidos, ordem) }
+                val comRr = temRr(modo)
+                val ordemVale = if (!comRr && ordem == OrdemGalera.RrSemana) OrdemGalera.Elo else ordem
+                // Modo sem RR: o número mostrado é o de partidas.
+                val mostrar = if (comRr || ordem == OrdemGalera.Kd) ordem else OrdemGalera.Partidas
+                val ordenados = remember(exibidos, ordemVale) { ordenarMembros(exibidos, ordemVale) }
                 val destaques = remember(exibidos) { destaquesDaSemana(exibidos) }
                 val abrir = { m: Membro ->
                     comparando = false
@@ -265,14 +264,15 @@ fun GaleraTela(
                     atoAtual?.let { ato ->
                         item(key = "periodo") { ChipsLinha(listOf(false to "Esta semana", true to ato.second.nome), periodoAto) { periodoAto = it } }
                     }
+                    item(key = "modo") { ChipsLinha(MODOS_DA_GALERA, modo) { modo = it } }
                     item(key = "ordem") {
-                        ChipsLinha(OrdemGalera.entries.map { it to rotuloDaOrdem(it, periodoAto) }, ordem) { ordem = it }
+                        ChipsLinha(OrdemGalera.entries.filter { comRr || it != OrdemGalera.RrSemana }.map { it to rotuloDaOrdem(it, periodoAto) }, ordemVale) { ordem = it }
                     }
-                    if (carregandoAto) {
+                    if (somando) {
                         item(key = "carregando-ato") {
                             Row(Modifier.fillMaxWidth().padding(24.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                                 CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                                Text("Somando as partidas do ato…", color = TextoFraco, modifier = Modifier.padding(start = 10.dp))
+                                Text(if (periodoAto) "Somando as partidas do ato…" else "Somando as partidas desse modo…", color = TextoFraco, modifier = Modifier.padding(start = 10.dp))
                             }
                         }
                         return@LazyColumn
@@ -280,7 +280,7 @@ fun GaleraTela(
                     // Com 3 ou mais, os 3 primeiros viram o pódio (o 1º no meio, maior); o resto segue em lista.
                     val comPodio = ordenados.size >= 3
                     if (comPodio) {
-                        item(key = "podio") { Podio(ordenados.take(3), ordem, periodoAto, cat, abrir) }
+                        item(key = "podio") { Podio(ordenados.take(3), mostrar, periodoAto, cat, abrir) }
                     }
                     if (destaques.subiu != null || destaques.jogou != null || destaques.kd != null) {
                         item(key = "titulo-semana") { TituloEstat(if (periodoAto) "Do ato" else "Da semana") }
@@ -288,13 +288,16 @@ fun GaleraTela(
                     }
                     item(key = "titulo-ranking") { TituloEstat("Ranking") }
                     itemsIndexed(if (comPodio) ordenados.drop(3) else ordenados, key = { _, m -> "membro-${m.id}" }) { i, m ->
-                        LinhaMembro((if (comPodio) 4 else 1) + i, m, cat, ordem, periodoAto) { abrir(m) }
+                        LinhaMembro((if (comPodio) 4 else 1) + i, m, cat, mostrar, periodoAto) { abrir(m) }
                     }
                 }
             }
         }
     }
 }
+
+/** Os modos do Perfil, com o "Todos" por extenso: aqui ele divide a tela com outras fileiras de filtro. */
+internal val MODOS_DA_GALERA = listOf<Pair<String?, String>>(null to "Todos os modos") + MODOS_FILTRO.drop(1)
 
 @Composable
 private fun LinhaMembro(posicao: Int, m: Membro, cat: CatalogoGalera, ordem: OrdemGalera, doAto: Boolean, aoTocar: () -> Unit) {
@@ -418,7 +421,7 @@ private fun CartaoDestaques(d: DestaquesSemana) {
     Surface(color = Cartao, shape = FormaCartao, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Destaque1("Mais subiu", d.subiu?.let { nomeMembro(it) }, d.subiu?.let { "+${it.rrSemana} RR" }, Modifier.weight(1f))
-            Destaque1("Mais jogou", d.jogou?.let { nomeMembro(it) }, d.jogou?.let { "${it.partidasSemana} partidas" }, Modifier.weight(1f))
+            Destaque1("Mais jogou", d.jogou?.let { nomeMembro(it) }, d.jogou?.let { if (it.partidasSemana == 1) "1 partida" else "${it.partidasSemana} partidas" }, Modifier.weight(1f))
             Destaque1("Melhor K/D", d.kd?.let { nomeMembro(it) }, d.kd?.let { textoKd(it.kd) }, Modifier.weight(1f))
         }
     }

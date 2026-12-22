@@ -16,6 +16,19 @@ data class Novidade(
  */
 val NOVIDADES: List<Novidade> = listOf(
     Novidade(
+        codigo = 30,
+        versao = "1.13.0",
+        titulo = "Galera por modo de jogo",
+        secoes = listOf(
+            "Novo" to listOf(
+                "Na Galera dá para escolher o modo de jogo: o ranking, o perfil de cada um e o Comparar comigo mostram só as partidas dele.",
+            ),
+            "Correções" to listOf(
+                "Os números do ato na Galera e o Hall da fama contavam só os últimos 30 dias. Agora contam até 120.",
+            ),
+        ),
+    ),
+    Novidade(
         codigo = 29,
         versao = "1.12.1",
         titulo = "Conta nova precisa de aprovação",

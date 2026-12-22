@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import br.lojavava.galera.Membro
 import br.lojavava.galera.nomeMembro
+import br.lojavava.galera.temRr
 import br.lojavava.galera.textoKd
 import br.lojavava.galera.textoPct
 import br.lojavava.galera.textoRrSemana
@@ -69,6 +70,9 @@ internal fun MembroTela(
     posicao: Int = 0,
     /** Os números são do ato (e não da semana): muda os rótulos. */
     doAto: Boolean = false,
+    /** Modo de jogo dos números e das partidas; null = todos. */
+    modo: String? = null,
+    aoMudarModo: (String?) -> Unit = {},
 ) {
     var aba by rememberSaveable { mutableIntStateOf(0) }
     LazyColumn(
@@ -99,23 +103,24 @@ internal fun MembroTela(
                 }
             }
         }
+        item(key = "modo") { ChipsLinha(MODOS_DA_GALERA, modo, aoMudarModo) }
         item(key = "stats") {
             Surface(color = Cartao, shape = FormaCartao) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp)) {
                     CelulasLinha(
-                        listOf(
+                        listOfNotNull(
                             Celula(
                                 if (m.rrSemana > 0) "+${m.rrSemana}" else if (m.rrSemana < 0) "−${-m.rrSemana}" else "0",
                                 if (doAto) "RR do ato" else "RR semana",
                                 corRrSemana(m.rrSemana),
-                            ),
+                            ).takeIf { temRr(modo) },
                             Celula(textoKd(m.kd), "K/D"),
                             Celula(textoPct(m.hs), "HS"),
                             Celula(textoPct(m.vitorias), "Vitórias"),
                         ),
                     )
                     Text(
-                        if (doAto) "Ato atual · ${m.partidasSemana} partidas" else "Últimos 30 dias · ${m.partidasSemana} partidas na semana",
+                        (if (m.partidasSemana == 1) "1 partida" else "${m.partidasSemana} partidas").let { if (doAto) "Ato atual · $it" else "Últimos 30 dias · $it na semana" },
                         color = TextoFraco,
                         fontSize = 12.sp,
                         modifier = Modifier.padding(start = 8.dp, top = 6.dp, bottom = 4.dp),
@@ -168,7 +173,8 @@ internal fun MembroTela(
                             when {
                                 !carregouPartidas -> "Carregando partidas…"
                                 partidas == null -> "Não deu para carregar as partidas"
-                                else -> "Sem partidas nos últimos 30 dias"
+                                modo != null -> "Nenhuma partida desse modo"
+                                else -> "Sem partidas guardadas"
                             },
                             color = TextoFraco,
                             fontSize = 13.sp,
