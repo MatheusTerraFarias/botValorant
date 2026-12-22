@@ -26,7 +26,7 @@ export default async function Loja({ searchParams }: { searchParams: Promise<{ v
   const historico = temHistorico && (await searchParams).ver === "historico";
   return (
     <>
-      <Topo nome={conta.nome} em="loja" />
+      <Topo conta={conta} em="loja" />
       <main className="conteudo">
         <h1>Sua loja</h1>
         {temHistorico && <Abas rotulo="Partes da loja" atual={historico ? "historico" : "hoje"} itens={[{ id: "hoje", nome: "Hoje", href: "/loja" }, { id: "historico", nome: "Histórico", href: "/loja?ver=historico" }]} />}

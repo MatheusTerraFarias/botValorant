@@ -15,7 +15,7 @@ export default async function Jogadores() {
   const conta = await exigirConta();
   return (
     <>
-      <Topo nome={conta.nome} em="jogadores" />
+      <Topo conta={conta} em="jogadores" />
       <main className="conteudo">
         <h1>Quem jogou com você</h1>
         <Suspense fallback={<div className="carregando" role="status"><p>Juntando quem esteve nas suas partidas…</p><div className="esqueleto linha-vazia" /></div>}>

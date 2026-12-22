@@ -29,7 +29,7 @@ export default async function Colecao({ searchParams }: { searchParams: Promise<
   const aba: Aba = ABAS.find(([id]) => id === ver)?.[0] ?? "armas";
   return (
     <>
-      <Topo nome={conta.nome} em="colecao" />
+      <Topo conta={conta} em="colecao" />
       <main className="conteudo">
         <h1>Sua coleção</h1>
         <Abas rotulo="Partes da coleção" atual={aba} itens={ABAS.map(([id, nome]) => ({ id, nome, href: id === "armas" ? "/colecao" : `/colecao?ver=${id}` }))} />

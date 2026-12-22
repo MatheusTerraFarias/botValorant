@@ -21,7 +21,7 @@ export default async function PaginaArma({ params }: { params: Promise<{ arma: s
   if (!UUID.test(arma)) notFound();
   return (
     <>
-      <Topo nome={conta.nome} em="colecao" />
+      <Topo conta={conta} em="colecao" />
       <main className="conteudo">
         <Voltar href="/colecao" />
         <Suspense fallback={<CarregandoItens texto="Buscando suas skins na Riot…" />}><Conteudo contaId={conta.id} id={arma} /></Suspense>

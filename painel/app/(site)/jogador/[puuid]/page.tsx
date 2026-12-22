@@ -23,7 +23,7 @@ export default async function Jogador({ params }: { params: Promise<{ puuid: str
   if (puuid === conta.puuid?.toLowerCase()) redirect("/");
   return (
     <>
-      <Topo nome={conta.nome} em="jogadores" />
+      <Topo conta={conta} em="jogadores" />
       <main className="conteudo">
         <Link href="/jogadores" className="voltar">Voltar aos jogadores</Link>
         <Suspense fallback={<div className="carregando" role="status"><p>Buscando as partidas na Riot…</p><div className="faixa esqueleto" /></div>}>

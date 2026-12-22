@@ -49,7 +49,7 @@ export default async function Perfil({ searchParams }: { searchParams: Promise<B
   const usaModo = aba !== "temporada" && aba !== "maestria";
   return (
     <>
-      <Topo nome={conta.nome} em="perfil" />
+      <Topo conta={conta} em="perfil" />
       <main className="conteudo">
         <Suspense fallback={<div className="faixa esqueleto" aria-label="Carregando seu elo" />}>
           <Cabecalho conta={conta} />

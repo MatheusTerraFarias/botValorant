@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 
-export type Aba = { id: string; nome: string; href: string };
+export type Aba = { id: string; nome: string; href: string; icone?: ReactNode };
 
 /** Navegação que responde na hora do clique: a marca desliza para a aba nova enquanto a página busca os dados. */
 export function Abas({ itens, atual, rotulo, classe = "abas", rolar = false }: { itens: Aba[]; atual?: string; rotulo: string; classe?: string; rolar?: boolean }) {
@@ -24,14 +24,16 @@ export function Abas({ itens, atual, rotulo, classe = "abas", rolar = false }: {
     if (a.offsetLeft < n.scrollLeft || a.offsetLeft + a.offsetWidth > n.scrollLeft + n.clientWidth) n.scrollLeft = a.offsetLeft - 24;
     const olho = new ResizeObserver(medir);
     olho.observe(a);
-    return () => olho.disconnect();
+    // A marca nasce no lugar; só desliza nas trocas seguintes.
+    const quadro = requestAnimationFrame(() => { n.dataset.pronto = ""; });
+    return () => { olho.disconnect(); cancelAnimationFrame(quadro); };
   }, [alvo]);
 
   return (
     <nav ref={nav} className={classe} aria-label={rotulo} data-indo={alvo !== atual || undefined}>
       {itens.map((i) => (
         <Link key={i.id} href={i.href} scroll={rolar} aria-current={i.id === atual ? "page" : undefined} data-alvo={i.id === alvo || undefined}
-          onNavigate={() => setClicada({ de: atual, para: i.id })}>{i.nome}</Link>
+          onNavigate={() => setClicada({ de: atual, para: i.id })}>{i.icone}{i.nome}</Link>
       ))}
       {alvo !== undefined && <span className="marca-aba" aria-hidden="true" />}
     </nav>

@@ -15,7 +15,7 @@ export default async function Entrar() {
     <>
     <main className="entrar">
       <div className="entrar-texto">
-        <p className="marca">HavenHub</p>
+        <p className="marca"><img src="/icon.svg" alt="" width="40" height="40" /><span>Haven<b>Hub</b></span></p>
         <h1>Entre com o app</h1>
         <ol>
           <li>Abra o HavenHub no celular.</li>

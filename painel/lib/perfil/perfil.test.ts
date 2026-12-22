@@ -139,3 +139,8 @@ it("placar visto pelo lado de outro jogador", () => {
   expect(p.stat.placar).toBe("9–13");
   expect(gruposPartida(p, "Rival").map((g) => g.titulo)).toEqual(["Time de Rival", "Outro time"]);
 });
+
+it("elo de cada jogador na partida; sem o campo, 0", () => {
+  const p = parsePartida({ players: [{ subject: "A", competitiveTier: 14 }, { subject: "b" }] }, "a", {}, {});
+  expect(p.jogadores.map((j) => j.tier)).toEqual([14, 0]);
+});

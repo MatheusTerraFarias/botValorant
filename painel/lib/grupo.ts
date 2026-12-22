@@ -223,6 +223,12 @@ export async function grupoDoBot(agora: Date = new Date(), pagina = PAGINA): Pro
   );
 }
 
+/** O último elo, nick e card que o bot guardou da conta. */
+export async function ultimoElo(contaId: string): Promise<Pick<Elo, "tier" | "nick" | "card"> | null> {
+  const r = await chamar("elo_conta", `?conta_id=eq.${encodeURIComponent(contaId)}&select=tier,nick,card&order=data.desc&limit=1`);
+  return ((await r.json()) as Elo[])[0] ?? null;
+}
+
 const MAX_PARTIDAS_MEMBRO = 1000; // uma página cheia do PostgREST; cabe um ato inteiro de quem joga muito
 
 /**

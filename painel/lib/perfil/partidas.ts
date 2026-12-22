@@ -41,6 +41,8 @@ export type Jogador = {
   a: number;
   acs: number;
   hs: number | null;
+  /** Elo na hora da partida; 0 = sem elo, ou o modo não informa. */
+  tier: number;
   time: string;
   voce: boolean;
 };
@@ -153,6 +155,7 @@ export function parsePartida(
       a: num(s, "assists") ?? 0,
       acs: Math.floor((num(s, "score") ?? 0) / Math.max(rounds, 1)),
       hs: t ? pct(t.cabeca, t.total) : null,
+      tier: num(p, "competitiveTier") ?? 0,
       time: txt(p, "teamId") ?? "",
       voce: p === jogador,
     };

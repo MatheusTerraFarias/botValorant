@@ -23,7 +23,7 @@ export default async function Acessorio({ params }: { params: Promise<{ id: stri
     : ti[id] ? ["Título", ti[id].nome, []] : [null, "", []];
   return (
     <>
-      <Topo nome={conta.nome} />
+      <Topo conta={conta} />
       <main className="conteudo">
         <Voltar href="/loja" />
         {!tipo ? <Aviso><p>Esse item é novo e ainda não está no catálogo. Tente de novo amanhã.</p></Aviso> : (

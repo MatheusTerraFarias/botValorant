@@ -25,7 +25,7 @@ export default async function PaginaSkin({ params }: { params: Promise<{ id: str
   const raridade = skin && rs[skin.tier];
   return (
     <>
-      <Topo nome={conta.nome} />
+      <Topo conta={conta} />
       <main className="conteudo">
         <Voltar href="/loja" />
         {!skin ? <Aviso><p>Essa skin é nova e ainda não está no catálogo. Tente de novo amanhã.</p></Aviso> : (

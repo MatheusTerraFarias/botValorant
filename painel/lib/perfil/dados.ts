@@ -185,9 +185,42 @@ export async function placarDe(contaId: string, id: string, de?: string): Promis
   return { ...placar, stat: { ...stat, rr: stat.rr ?? guardada?.rr ?? null } };
 }
 
+const VALE_ELO = 10 * 60_000;
+const elosLidos = new Map<string, { tier: number; ate: number }>();
+
+/** Elo de cada jogador (0 = sem elo; quem a Riot não responder fica de fora). Competitiva: o da hora da partida; nos outros modos, o de agora. */
+export async function elosDaPartida(contaId: string, p: Placar): Promise<Map<string, number>> {
+  const competitiva = p.stat.fila.toLowerCase() === "competitive";
+  const elos = new Map(p.jogadores.filter((j) => competitiva || j.tier > 0).map((j) => [j.puuid, j.tier]));
+  const faltam = p.jogadores.map((j) => j.puuid).filter((id) => {
+    const lido = elosLidos.get(id);
+    if (!elos.has(id) && lido && lido.ate > Date.now()) elos.set(id, lido.tier);
+    return !elos.has(id);
+  });
+  if (!faltam.length) return elos;
+  const ato = await atoAtual();
+  await emLotes(faltam, 5, async (id) => {
+    try {
+      const tier = parseElo(await comSessao(contaId, (s) => riotGet(s, `mmr/v1/players/${id}`)), ato)?.tier ?? 0;
+      if (elosLidos.size > 5000) elosLidos.clear();
+      elosLidos.set(id, { tier, ate: Date.now() + VALE_ELO });
+      elos.set(id, tier);
+    } catch { /* fica sem ícone */ }
+  });
+  return elos;
+}
+
 /** Card equipado agora; null se a Riot não responder (a página usa o último guardado). */
 export const cardDe = (contaId: string): Promise<string | null> =>
   comSessao(contaId, async (s) => {
     const j = await riotGet(s, `personalization/v3/players/${s.puuid}/playerloadout`);
     return txt(j.Identity as Record<string, unknown> | null, "PlayerCardID")?.toLowerCase() ?? null;
   }).catch(() => null);
+
+/** Partidas guardadas de alguém do grupo, mais novas primeiro. [quemPede] tem de ser uma conta aprovada. */
+export const partidasDoMembroDe = async (contaId: string, quemPede: string, dias = DIAS_SERVIDOR): Promise<PartidaStat[]> =>
+  juntar(((await partidasDoMembro(contaId, quemPede, dias)) ?? []).map(doServidor), []);
+
+/** Todo o grupo com as partidas de cada um (120 dias), na ordem do elo. */
+export const partidasDoGrupo = cache(async (quemPede: string) =>
+  emLotes(await grupo(), 5, async (membro) => ({ membro, partidas: await partidasDoMembroDe(membro.id, quemPede) })));

@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { tiers } from "@/lib/catalogo";
 import { exigirConta } from "@/lib/exigir-conta";
-import { placarDe } from "@/lib/perfil/dados";
+import { elosDaPartida, placarDe } from "@/lib/perfil/dados";
 import { type Placar, gruposPartida, nomeModo } from "@/lib/perfil/partidas";
 import { LoginExpirado, RiotHttp, UUID } from "@/lib/riot-cliente";
 import { Aviso, comSinal, porcento, tomRr } from "../../partes";
@@ -32,17 +34,25 @@ export default async function Partida({ params, searchParams }: { params: Promis
   }
   return (
     <>
-      <Topo nome={conta.nome} />
+      <Topo conta={conta} />
       <main className="conteudo">
         <Link href={de ? `/jogador/${de}` : "/"} className="voltar">Voltar ao perfil</Link>
-        {placar ? <Conteudo p={placar} deOutro={de !== undefined} /> : <Aviso><p>{aviso}</p></Aviso>}
+        {placar ? <Conteudo p={placar} elos={elosDaPartida(conta.id, placar)} deOutro={de !== undefined} /> : <Aviso><p>{aviso}</p></Aviso>}
       </main>
       <Rodape />
     </>
   );
 }
 
-function Conteudo({ p, deOutro }: { p: Placar; deOutro: boolean }) {
+/** Ícone do elo; quem não tem elo ganha o ícone "sem ranque" do jogo. */
+async function EloJogador({ elos, puuid }: { elos: Promise<Map<string, number>>; puuid: string }) {
+  const [tier, ts] = [(await elos).get(puuid), await tiers()];
+  if (tier === undefined) return <span title="A Riot não informou o elo">—</span>;
+  const t = tier >= 3 ? ts[tier] : ts[0], nome = tier >= 3 ? (t?.nome ?? "Elo") : "Sem elo";
+  return t?.imagem ? <img src={t.imagem} alt={nome} title={nome} className="mini-elo" /> : <>{nome}</>;
+}
+
+function Conteudo({ p, elos, deOutro }: { p: Placar; elos: Promise<Map<string, number>>; deOutro: boolean }) {
   const dono = deOutro ? (p.jogadores.find((j) => j.voce)?.nome || "outro jogador") : null;
   const s = p.stat;
   return (
@@ -65,7 +75,7 @@ function Conteudo({ p, deOutro }: { p: Placar; deOutro: boolean }) {
           <h2>{g.titulo}</h2>
           <div className="rolagem" tabIndex={0} role="region" aria-label={g.titulo}>
             <table>
-              <thead><tr><th scope="col">Jogador</th><th scope="col">ACS</th><th scope="col">Abates</th><th scope="col">Mortes</th><th scope="col">Assistências</th><th scope="col">HS</th></tr></thead>
+              <thead><tr><th scope="col">Jogador</th><th scope="col" className="coluna-elo">Elo</th><th scope="col">ACS</th><th scope="col">Abates</th><th scope="col">Mortes</th><th scope="col">Assistências</th><th scope="col">HS</th></tr></thead>
               <tbody>
                 {g.jogadores.map((j) => (
                   <tr key={j.puuid} className={j.voce ? "voce" : undefined}>
@@ -79,6 +89,7 @@ function Conteudo({ p, deOutro }: { p: Placar; deOutro: boolean }) {
                         )}
                       </span>
                     </th>
+                    <td className="coluna-elo"><Suspense fallback={<span className="mini-elo esqueleto" />}><EloJogador elos={elos} puuid={j.puuid} /></Suspense></td>
                     <td>{j.acs}</td><td>{j.k}</td><td>{j.d}</td><td>{j.a}</td><td>{porcento(j.hs)}</td>
                   </tr>
                 ))}
@@ -87,6 +98,7 @@ function Conteudo({ p, deOutro }: { p: Placar; deOutro: boolean }) {
           </div>
         </section>
       ))}
+      <p className="fraco nota">{s.fila.toLowerCase() === "competitive" ? "Elo de cada um na hora da partida." : "Elo de cada um hoje."}</p>
       {p.meuTime !== null && s.placar && p.rounds.length > 0 && (
         <section>
           <h2>Rodadas</h2>
