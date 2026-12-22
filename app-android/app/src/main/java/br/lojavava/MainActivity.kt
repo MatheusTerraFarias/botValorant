@@ -111,6 +111,10 @@ import br.lojavava.ui.SecaoNovidades
 import br.lojavava.dados.CacheDaLojaPrefs
 import br.lojavava.dados.Diagnostico
 import br.lojavava.ui.AberturaAoAbrir
+import br.lojavava.painel.MuitosPedidos
+import br.lojavava.painel.SemPermissao
+import br.lojavava.push.registrarDispositivo
+import br.lojavava.ui.SecaoAvisarGrupo
 import br.lojavava.ui.SecaoDiagnostico
 import br.lojavava.ui.NovidadesAoAbrir
 import br.lojavava.ui.aberturaPedida
@@ -258,6 +262,42 @@ class Fluxo(app: Application) : AndroidViewModel(app) {
      */
     var pararAbas: () -> Unit = {}
 
+    /** Esta conta pode mandar o aviso de atualização para o grupo (o servidor confere de novo ao pedir). */
+    var podeNotificar by mutableStateOf(false)
+        private set
+
+    /** Depois do login: registra este celular no painel (para receber os avisos empurrados) e vê se a conta pode avisar. */
+    fun prepararAvisos() {
+        val chave = guardado.chave ?: return
+        viewModelScope.launch {
+            registrarDispositivo(getApplication(), painel, chave)
+            podeNotificar = try {
+                painel.estado(chave)?.podeNotificar == true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                false
+            }
+        }
+    }
+
+    /** O botão "Avisar atualização": pede ao servidor o aviso para todos; devolve o texto para mostrar. */
+    suspend fun avisarAtualizacaoAoGrupo(): String {
+        val chave = guardado.chave ?: return "Entre na sua conta primeiro."
+        return try {
+            painel.avisarAtualizacao(chave)
+            "Aviso enviado. Chega nos celulares em até 1 minuto."
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: SemPermissao) {
+            "Sua conta não pode mandar esse aviso."
+        } catch (_: MuitosPedidos) {
+            "Já pediram um aviso agora há pouco. Espere um minuto."
+        } catch (_: Exception) {
+            "Não deu para enviar agora. Tente de novo."
+        }
+    }
+
     private var conferindo404 = false
 
     /**
@@ -312,6 +352,7 @@ class Fluxo(app: Application) : AndroidViewModel(app) {
      */
     private fun esquecerConta(motivo: String) {
         diagnostico.registrar("login apagado: $motivo")
+        podeNotificar = false
         pararAbas()
         guardado.limpar()
         cacheLoja.limpar()
@@ -563,6 +604,8 @@ fun App(fluxo: Fluxo) {
         }
         is Tela.Loja -> {
             LaunchedEffect(Unit) { fluxo.verificarAtualizacao() }
+            // Registra o celular para os avisos empurrados e vê se esta conta pode avisar o grupo.
+            LaunchedEffect(fluxo.sessaoLoja) { fluxo.prepararAvisos() }
             val pedirAviso = lembrarPedidoDeAviso(fluxo)
             // Os avisos (loja, mercado, login, atualização) precisam da permissão: pede uma vez ao abrir a loja.
             LaunchedEffect(Unit) { pedirAviso() }
@@ -839,6 +882,7 @@ fun App(fluxo: Fluxo) {
                 val ctxEfeitos = LocalContext.current
                 SecaoEfeitos(efeitosLigados) { definirEfeitos(ctxEfeitos, it) }
                 SecaoNovidades()
+                if (fluxo.podeNotificar) SecaoAvisarGrupo(fluxo::avisarAtualizacaoAoGrupo)
                 SecaoDiagnostico(fluxo.diagnostico.ultimo())
                 SecaoTema(fluxo.modoTema, fluxo::mudarTema)
             }

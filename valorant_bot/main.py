@@ -253,7 +253,7 @@ def _avisar(wpp: Wuzapi, grupo: str, msg: str) -> None:
 
 
 def rodar(
-    repo, wpp: Wuzapi, grupo: str, forcar_acessorios: bool = False, historico=None, stats=None
+    repo, wpp: Wuzapi, grupo: str, forcar_acessorios: bool = False, historico=None, stats=None, push=None
 ) -> int:
     try:
         contas = repo.listar_ativas()
@@ -281,6 +281,7 @@ def rodar(
     inicio = time.monotonic()
     log.info("Rodada iniciada: %d conta(s)", len(contas))
     codigo = 0
+    enviadas = 0
     pendentes: list = []
     for conta in contas:
         ssid_antigo = conta.get("ssid")
@@ -298,6 +299,7 @@ def rodar(
                 campos["ssid"] = conta["ssid"]
             codigo = 1
         else:
+            enviadas += 1
             campos = {
                 "ssid": conta["ssid"],
                 "status": "ok",
@@ -312,6 +314,12 @@ def rodar(
             log.error("Falha ao gravar status de %s: %s: %s", conta.get("nome"), type(e).__name__, e)
             codigo = 1
     log.info("Lojas enviadas em %.0fs", time.monotonic() - inicio)
+    # Loja nova: acorda os apps para avisarem na hora (o app confere a loja e mostra o aviso).
+    if push is not None and enviadas > 0:
+        try:
+            push.empurrar("loja")
+        except Exception as e:
+            log.warning("Falha ao empurrar o aviso da loja: %s", type(e).__name__)
     # As imagens ja foram todas; agora, sem pressa, as estatisticas de cada conta (nunca derrubam nada).
     for conta, sessao in pendentes:
         _coletar_stats(stats, sessao, conta)

@@ -10,6 +10,9 @@ const m = vi.hoisted(() => ({
   historicoDaConta: vi.fn(),
   grupoDoBot: vi.fn(),
   partidasDoMembro: vi.fn(),
+  registrarDispositivo: vi.fn(),
+  criarPedidoPush: vi.fn(),
+  pedidoPushRecente: vi.fn(),
 }));
 vi.mock("./convites", async () => {
   const real = await vi.importActual<typeof import("./convites")>("./convites");
@@ -23,10 +26,15 @@ vi.mock("./contas", () => ({
   assumirContaPorPuuid: vi.fn(),
   inserirContaPuuid: vi.fn(),
 }));
+vi.mock("./push", () => ({
+  registrarDispositivo: m.registrarDispositivo,
+  criarPedidoPush: m.criarPedidoPush,
+  pedidoPushRecente: m.pedidoPushRecente,
+}));
 vi.mock("./historico", () => ({ historicoDaConta: m.historicoDaConta }));
 vi.mock("./grupo", () => ({ grupoDoBot: m.grupoDoBot, partidasDoMembro: m.partidasDoMembro }));
 
-import { conectar, atualizar, estado, historico, grupo, partidasMembro } from "./app-api";
+import { conectar, atualizar, estado, historico, grupo, partidasMembro, dispositivo, avisarAtualizacao } from "./app-api";
 import { hashChave } from "./chave-app";
 
 const ssid = "x".repeat(40);
@@ -105,11 +113,15 @@ describe("atualizar", () => {
 describe("estado", () => {
   const chave = "k".repeat(43);
   it("repassa a conta", async () => {
-    m.contaPorChave.mockResolvedValue({ id: "c1", nome: "Ana", status: "expirado", ativo: false });
+    m.contaPorChave.mockResolvedValue({ id: "c1", nome: "Ana", status: "expirado", ativo: false, pode_notificar: false });
     expect(await estado({ chave })).toEqual({
       status: 200,
-      corpo: { nome: "Ana", status: "expirado", ativo: false },
+      corpo: { nome: "Ana", status: "expirado", ativo: false, podeNotificar: false },
     });
+  });
+  it("diz se a conta pode avisar", async () => {
+    m.contaPorChave.mockResolvedValue({ id: "c1", nome: "Ana", status: "ok", ativo: true, pode_notificar: true });
+    expect(((await estado({ chave })).corpo as { podeNotificar: boolean }).podeNotificar).toBe(true);
   });
   it("desconhecida dá 404", async () => {
     m.contaPorChave.mockResolvedValue(null);
@@ -237,5 +249,48 @@ describe("partidasMembro", () => {
     m.contaPorChave.mockResolvedValue({ id: "c1", nome: "Ana", status: "ok", ativo: true });
     m.partidasDoMembro.mockRejectedValue(new Error("x"));
     expect((await partidasMembro({ chave, conta })).status).toBe(500);
+  });
+});
+
+describe("dispositivo", () => {
+  const chave = "k".repeat(43);
+  const token = "fcm:" + "a".repeat(60);
+  it("registra o token da conta", async () => {
+    m.contaPorChave.mockResolvedValue({ id: "c1", nome: "Ana", status: "ok", ativo: true, pode_notificar: false });
+    expect((await dispositivo({ chave, token })).status).toBe(200);
+    expect(m.registrarDispositivo).toHaveBeenCalledWith(token, "c1");
+  });
+  it("token inválido ou chave desconhecida", async () => {
+    expect((await dispositivo({ chave, token: "curto" })).status).toBe(400);
+    expect((await dispositivo({ chave: "x", token })).status).toBe(400);
+    m.contaPorChave.mockResolvedValue(null);
+    expect((await dispositivo({ chave, token })).status).toBe(404);
+    expect(m.registrarDispositivo).not.toHaveBeenCalled();
+  });
+});
+
+describe("avisarAtualizacao", () => {
+  const chave = "k".repeat(43);
+  const conta = (pode: boolean) => ({ id: "c1", nome: "Ana", status: "ok", ativo: true, pode_notificar: pode });
+  it("conta com permissão cria o pedido", async () => {
+    m.contaPorChave.mockResolvedValue(conta(true));
+    m.pedidoPushRecente.mockResolvedValue(false);
+    expect((await avisarAtualizacao({ chave })).status).toBe(200);
+    expect(m.criarPedidoPush).toHaveBeenCalledWith("atualizacao", "c1");
+  });
+  it("sem permissão dá 403 e não cria nada", async () => {
+    m.contaPorChave.mockResolvedValue(conta(false));
+    expect((await avisarAtualizacao({ chave })).status).toBe(403);
+    expect(m.criarPedidoPush).not.toHaveBeenCalled();
+  });
+  it("segundo pedido no mesmo minuto dá 429", async () => {
+    m.contaPorChave.mockResolvedValue(conta(true));
+    m.pedidoPushRecente.mockResolvedValue(true);
+    expect((await avisarAtualizacao({ chave })).status).toBe(429);
+    expect(m.criarPedidoPush).not.toHaveBeenCalled();
+  });
+  it("chave desconhecida dá 404", async () => {
+    m.contaPorChave.mockResolvedValue(null);
+    expect((await avisarAtualizacao({ chave })).status).toBe(404);
   });
 });

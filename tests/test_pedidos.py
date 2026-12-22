@@ -5,6 +5,7 @@ import pytest
 import responses
 
 from valorant_bot.historico import RepoHistorico
+from valorant_bot import pedidos
 from valorant_bot.pedidos import RepoPedidos, processar
 
 URL = "https://proj.supabase.co"
@@ -155,3 +156,32 @@ def test_main_roda_forcando_acessorios(monkeypatch):
     assert args == ("repo", "wpp", "g")
     assert kw["forcar_acessorios"] is True
     assert isinstance(kw["historico"], RepoHistorico)
+
+
+def test_executar_push_ok_quando_alguem_recebeu():
+    class Push:
+        class dispositivos:
+            @staticmethod
+            def tokens():
+                return ["a"]
+
+        @staticmethod
+        def empurrar(tipo):
+            assert tipo == "atualizacao"
+            return 1, 0
+
+    assert pedidos.executar_push(Push) == 0
+
+
+def test_executar_push_erro_quando_ninguem_recebeu_mas_havia_celulares():
+    class Push:
+        class dispositivos:
+            @staticmethod
+            def tokens():
+                return ["a"]
+
+        @staticmethod
+        def empurrar(tipo):
+            return 0, 0
+
+    assert pedidos.executar_push(Push) == 1

@@ -14,3 +14,7 @@ app-android/app/build/
 app-android/keystore.properties
 app-android/.idea/
 app-android/.kotlin/
+
+# Firebase (notificações): configuração do app e chave privada do servidor ficam fora do git
+app-android/app/google-services.json
+*firebase-adminsdk*.json

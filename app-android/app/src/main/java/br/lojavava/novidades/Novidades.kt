@@ -16,6 +16,20 @@ data class Novidade(
  */
 val NOVIDADES: List<Novidade> = listOf(
     Novidade(
+        codigo = 26,
+        versao = "1.11.0",
+        titulo = "Notificações na hora",
+        secoes = listOf(
+            "Novo" to listOf(
+                "A notificação de loja nova agora chega na hora (por volta das 21h02), empurrada pelo servidor, e não depende mais do celular lembrar de checar.",
+                "Quem for wmxz ou Zeeus vê em Configurações o botão \"Avisar atualização\": ao apertar, todos os celulares do grupo recebem a notificação de que há versão nova.",
+            ),
+            "Melhorias" to listOf(
+                "O aviso de atualização só aparece para quem está com a versão mais antiga e só quando você aperta o botão, para não encher de notificação a cada ajuste.",
+            ),
+        ),
+    ),
+    Novidade(
         codigo = 25,
         versao = "1.10.3",
         titulo = "Abertura mais rápida e login mais seguro",

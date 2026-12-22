@@ -7,6 +7,10 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
+// Notificações empurradas (Firebase): o google-services.json fica fora do git; sem ele o app compila e roda,
+// só sem o recebimento de notificações pelo servidor.
+if (file("google-services.json").exists()) apply(plugin = "com.google.gms.google-services")
+
 // Chave de assinatura do APK de release. O arquivo fica fora do git
 // (app-android/keystore.properties); sem ele, o release sai sem assinatura.
 val assinatura = rootProject.file("keystore.properties").takeIf { it.exists() }?.let { arquivo ->
@@ -34,8 +38,8 @@ android {
         applicationId = "br.lojavava"
         minSdk = 26
         targetSdk = 36
-        versionCode = 25
-        versionName = "1.10.3"
+        versionCode = 26
+        versionName = "1.11.0"
         buildConfigField("String", "PAINEL_URL", "\"https://painel-valorant.vercel.app\"")
         buildConfigField("String", "ATUALIZACAO_URL", "\"$atualizacaoUrl\"")
     }
@@ -94,6 +98,8 @@ dependencies {
     implementation("androidx.media3:media3-ui:1.8.0")
     implementation("androidx.work:work-runtime-ktx:2.10.3")
     implementation("androidx.glance:glance-appwidget:1.1.1")
+    implementation(platform("com.google.firebase:firebase-bom:33.16.0"))
+    implementation("com.google.firebase:firebase-messaging")
 
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")

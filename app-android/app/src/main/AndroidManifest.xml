@@ -58,6 +58,15 @@
                 android:resource="@xml/virada_widget_info" />
         </receiver>
 
+        <!-- Recebe as notificações empurradas pelo servidor (loja nova, atualização) -->
+        <service
+            android:name=".push.ServicoPush"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
         <!-- Entrega o APK da atualização ao instalador do Android -->
         <provider
             android:name="androidx.core.content.FileProvider"
