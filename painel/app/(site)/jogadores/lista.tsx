@@ -23,7 +23,7 @@ export function Lista({ jogadores }: { jogadores: (Encontro & { nome: string })[
         </p>
       </div>
       {!achados.length && <div className="aviso"><p>{jogadores.length ? "Ninguém com esse nick nas suas partidas recentes." : "Ainda não há partidas suas com outros jogadores."}</p></div>}
-      <ul className="jogadores">
+      <ul className="jogadores surge">
         {achados.slice(0, MOSTRAR).map((j) => (
           <li key={j.puuid}>
             <Link href={`/jogador/${j.puuid}`} prefetch={false}>

@@ -1,3 +1,4 @@
+import { Contado } from "./contado";
 import type { Linha, Resumo } from "@/lib/perfil/agregacoes";
 import type { Falha } from "@/lib/perfil/dados";
 
@@ -42,7 +43,7 @@ export function Numeros({ r }: { r: Resumo }) {
       {itens.map(([rotulo, valor, tom]) => (
         <div key={rotulo}>
           <dt>{rotulo}</dt>
-          <dd className={tom}>{valor}</dd>
+          <dd className={tom}><Contado texto={valor} /></dd>
         </div>
       ))}
     </dl>

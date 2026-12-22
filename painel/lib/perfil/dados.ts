@@ -9,7 +9,7 @@ import { lista, txt } from "./json";
 import { type PartidaStat, type Placar, parseHistorico, parsePartida, parseRr, semNome } from "./partidas";
 
 export type Falha = "login" | "riot";
-const falhaDe = (e: unknown): Falha => (e instanceof LoginExpirado ? "login" : "riot");
+export const falhaDe = (e: unknown): Falha => (e instanceof LoginExpirado ? "login" : "riot");
 
 export const DIAS_SERVIDOR = 120;
 const PAGINA = 20;

@@ -48,7 +48,7 @@ async function Conteudo({ contaId, puuid }: { contaId: string; puuid: string }) 
   const emblema = elo ? ts[elo.tier] : undefined;
   const [nick, tag] = (nome ?? "Jogador").split("#");
   return (
-    <>
+    <div className="surge">
       <section className="faixa">
         {arte && <img src={arte} alt="" className="faixa-arte" />}
         <div className="faixa-dentro">
@@ -65,7 +65,7 @@ async function Conteudo({ contaId, puuid }: { contaId: string; puuid: string }) 
           <h2>{ps.length === 1 ? "Última partida" : `Últimas ${ps.length} partidas`}</h2>
           <Numeros r={resumir(ps)} />
           <GraficoRr pontos={serieRr(ps)} />
-          <ul className="partidas">
+          <ul className="partidas surge">
             {ps.map((p) => <LinhaPartida key={p.id} p={p} de={puuid} mapa={ms[p.mapa ?? ""]} agente={as[p.agente ?? ""]} />)}
           </ul>
           <h2>Agentes</h2>
@@ -74,6 +74,6 @@ async function Conteudo({ contaId, puuid }: { contaId: string; puuid: string }) 
           <Tabela titulo="Mapa" linhas={porMapa(ps)} rotulo={(c) => ({ nome: ms[c]?.nome ?? c.split("/").pop()!, imagem: ms[c]?.faixa, larga: true })} />
         </>
       )}
-    </>
+    </div>
   );
 }

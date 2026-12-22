@@ -9,6 +9,7 @@ import { cardDe, eloDe, grupo, partidasDe } from "@/lib/perfil/dados";
 import { montarMaestria } from "@/lib/perfil/maestria";
 import type { PartidaStat } from "@/lib/perfil/partidas";
 import { LoginExpirado, comSessao, ehVisita, riotGet } from "@/lib/riot-cliente";
+import { Abas } from "./abas";
 import { LinhaPartida } from "./linha-partida";
 import { Aviso, AvisoFalha, GraficoRr, Nome, Numeros, Tabela, n1, porcento } from "./partes";
 import { Rodape } from "./rodape";
@@ -53,23 +54,17 @@ export default async function Perfil({ searchParams }: { searchParams: Promise<B
         <Suspense fallback={<div className="faixa esqueleto" aria-label="Carregando seu elo" />}>
           <Cabecalho conta={conta} />
         </Suspense>
-        <nav className="abas" aria-label="Partes do perfil">
-          {abas.map(([id, nome]) => (
-            <Link key={id} href={endereco(id, modo)} aria-current={id === aba ? "page" : undefined} scroll={false}>{nome}</Link>
-          ))}
-        </nav>
+        <Abas rotulo="Partes do perfil" atual={aba} itens={abas.map(([id, nome]) => ({ id, nome, href: endereco(id, modo) }))} />
         {usaModo && (
-          <nav className="modos" aria-label="Modo de jogo">
-            {[{ modo: null, rotulo: "Todos" }, ...FILTROS].map((f) => (
-              <Link key={f.rotulo} href={endereco(aba, f.modo)} aria-current={f.modo === modo ? "true" : undefined} scroll={false}>{f.rotulo}</Link>
-            ))}
-          </nav>
+          <Abas rotulo="Modo de jogo" classe="modos" atual={modo ?? "todos"} itens={[{ modo: null, rotulo: "Todos" }, ...FILTROS].map((f) => ({ id: f.modo ?? "todos", nome: f.rotulo, href: endereco(aba, f.modo) }))} />
         )}
+        <div className="troca">
         <Suspense key={`${aba}:${modo}`} fallback={<Carregando />}>
           {aba === "temporada" ? <AbaTemporada conta={conta} /> : aba === "maestria" ? <AbaMaestria conta={conta} /> : (
             <AbaPartidas conta={conta} aba={aba} modo={modo} todas={busca.todas === "1"} />
           )}
         </Suspense>
+        </div>
       </main>
       <Rodape />
     </>
@@ -93,7 +88,7 @@ async function Cabecalho({ conta }: { conta: ContaSite }) {
   const arte = cs[(card ?? eu?.card ?? "").toLowerCase()]?.largo;
   const emblema = tier ? ts[tier] : undefined;
   return (
-    <section className="faixa">
+    <section className="faixa surge-uma">
       {arte && <img src={arte} alt="" className="faixa-arte" />}
       <div className="faixa-dentro">
         {emblema?.imagem && <img src={emblema.imagem} alt="" className="emblema" />}
@@ -112,7 +107,7 @@ async function AbaPartidas({ conta, aba, modo, todas }: { conta: ContaSite; aba:
   const desde = desdeDias(DIAS);
   const ps = partidas.filter((p) => p.inicio! >= desde && noModo(p.fila, modo));
   return (
-    <>
+    <div className="surge">
       <AvisoFalha falha={falha} />
       {!ps.length ? (
         <Aviso><p>Nenhuma partida {modo ? "desse modo " : ""}nos últimos {DIAS} dias.</p></Aviso>
@@ -123,7 +118,7 @@ async function AbaPartidas({ conta, aba, modo, todas }: { conta: ContaSite; aba:
           {aba === "partidas" && (
             <>
               <GraficoRr pontos={serieRr(ps)} />
-              <ul className="partidas">
+              <ul className="partidas surge">
                 {(todas ? ps : ps.slice(0, POR_PAGINA)).map((p) => (
                   <LinhaPartida key={p.id} p={p} mapa={ms[p.mapa ?? ""]} agente={as[p.agente ?? ""]} />
                 ))}
@@ -140,7 +135,7 @@ async function AbaPartidas({ conta, aba, modo, todas }: { conta: ContaSite; aba:
           {aba === "aliados" && <Aliados ps={ps} conta={conta} />}
         </>
       )}
-    </>
+    </div>
   );
 }
 
@@ -148,7 +143,7 @@ async function Armas({ ps }: { ps: PartidaStat[] }) {
   const [linhas, nomes] = [porArma(ps), await armas()];
   if (!linhas.length) return <Aviso><p>As partidas do período ainda não têm dados de arma.</p></Aviso>;
   return (
-    <div className="rolagem" tabIndex={0} role="region" aria-label="Armas">
+    <div className="rolagem surge-uma" tabIndex={0} role="region" aria-label="Armas">
       <table>
         <thead><tr><th scope="col">Arma</th><th scope="col">Abates</th><th scope="col">Rodadas</th><th scope="col">Rodadas vencidas</th></tr></thead>
         <tbody>
@@ -204,7 +199,7 @@ async function AbaMaestria({ conta }: { conta: ContaSite }) {
   }
   if (!linhas.length) return <Aviso><p>Não deu para carregar a maestria agora.</p></Aviso>;
   return (
-    <div className="rolagem" tabIndex={0} role="region" aria-label="Maestria dos agentes">
+    <div className="rolagem surge-uma" tabIndex={0} role="region" aria-label="Maestria dos agentes">
       <table>
         <thead><tr><th scope="col">Agente</th><th scope="col">Maestria</th><th scope="col">Neste ato</th><th scope="col">Itens liberados</th></tr></thead>
         <tbody>

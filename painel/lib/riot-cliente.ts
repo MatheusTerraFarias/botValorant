@@ -112,6 +112,10 @@ const cabecalhos = (s: SessaoRiot) => ({
 
 export const riotGet = (s: SessaoRiot, caminho: string) => pedir(`${PD}/${caminho}`, cabecalhos(s)) as Promise<J>;
 
+/** A loja é lida com POST e corpo vazio; não compra nada. */
+export const riotLoja = (s: SessaoRiot) =>
+  pedir(`${PD}/store/v3/storefront/${s.puuid}`, { ...cabecalhos(s), "Content-Type": "application/json" }, { method: "POST", body: "{}" }) as Promise<J>;
+
 /** name-service: puuid → nome e tag. */
 export async function riotNomes(s: SessaoRiot, puuids: string[]): Promise<Map<string, { nome: string; tag: string }>> {
   if (!puuids.length) return new Map();
