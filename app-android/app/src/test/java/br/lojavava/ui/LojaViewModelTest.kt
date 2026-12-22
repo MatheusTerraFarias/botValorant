@@ -72,6 +72,11 @@ private class CatalogoFalso : FonteCatalogo {
     override suspend fun armas() = emptyMap<String, br.lojavava.loja.ArmaCatalogo>()
 }
 
+private class CacheFalso(
+    override var lojaJson: String? = null,
+    override var lojaEm: Long = 0L,
+) : br.lojavava.dados.CacheDaLoja
+
 private class CofreFalso(
     override var ssid: String? = "SSID-VELHO",
     override var chave: String? = "CHAVE",
@@ -101,7 +106,8 @@ class LojaViewModelTest {
         cofre: Cofre = CofreFalso(),
         aoContaRemovida: () -> Unit = {},
         aoLojaPronta: suspend (EstadoLoja.Pronta) -> Unit = {},
-    ) = LojaViewModel(riot, CatalogoFalso(), painel, cofre, aoContaRemovida, agora = { 1_000L }, aoLojaPronta = aoLojaPronta)
+        cache: br.lojavava.dados.CacheDaLoja? = null,
+    ) = LojaViewModel(riot, CatalogoFalso(), painel, cofre, aoContaRemovida, agora = { 1_000L }, aoLojaPronta = aoLojaPronta, cache = cache)
 
     @Test
     fun estadoExpiradoMostraAvisoDoBot() = runTest(despachante) {
@@ -113,6 +119,50 @@ class LojaViewModelTest {
         assertEquals("Vandal Teste", e.skins["aaaaaaaa-0000-0000-0000-000000000001"]!!.nome)
         assertEquals(875, e.loja.diaria.single().preco)
         assertEquals(1_000L, e.carregadaEm)
+    }
+
+    @Test
+    fun lojaLidaFicaGuardadaNoCache() = runTest(despachante) {
+        val cache = CacheFalso()
+        val v = vm(cache = cache)
+        v.recarregar()
+        advanceUntilIdle()
+        assertTrue(v.estado.value is EstadoLoja.Pronta)
+        assertEquals(1_000L, cache.lojaEm)
+        assertTrue(cache.lojaJson!!.contains("SkinsPanelLayout"))
+    }
+
+    @Test
+    fun lojaDoCacheAparecePrimeiroEFicaSeARiotFalha() = runTest(despachante) {
+        val cache = CacheFalso(storefront().toString(), lojaEm = 900L)
+        val v = vm(riot = RiotFalso(erro = IOException("sem rede")), cache = cache)
+        v.recarregar()
+        advanceUntilIdle()
+        val e = v.estado.value as EstadoLoja.Pronta
+        assertTrue(e.doCache)
+        assertEquals(900L, e.carregadaEm)
+        assertEquals(875, e.loja.diaria.single().preco)
+    }
+
+    @Test
+    fun lojaDoCacheEsperaARiotEDepoisEhSubstituida() = runTest(despachante) {
+        val cache = CacheFalso(storefront().toString(), lojaEm = 900L)
+        val v = vm(cache = cache)
+        v.carregar(1)
+        advanceUntilIdle()
+        val e = v.estado.value as EstadoLoja.Pronta
+        assertFalse(e.doCache)
+        assertEquals(1_000L, e.carregadaEm)
+    }
+
+    @Test
+    fun cacheDeOutroDiaEhIgnorado() = runTest(despachante) {
+        // Lida há tanto tempo que a loja já virou: nada de cache; com a Riot fora, aparece o erro.
+        val cache = CacheFalso(storefront().toString(), lojaEm = -10_000_000_000L)
+        val v = vm(riot = RiotFalso(erro = IOException("sem rede")), cache = cache)
+        v.recarregar()
+        advanceUntilIdle()
+        assertTrue(v.estado.value is EstadoLoja.Erro)
     }
 
     @Test
@@ -189,7 +239,7 @@ class LojaViewModelTest {
     }
 
     @Test
-    fun conta404LimpaEVoltaAoConvite() = runTest(despachante) {
+    fun conta404AvisaOFluxoSemLimparOLoginSozinha() = runTest(despachante) {
         val cofre = CofreFalso()
         var removida = false
         val v = vm(
@@ -199,7 +249,7 @@ class LojaViewModelTest {
         )
         v.recarregar()
         advanceUntilIdle()
-        assertEquals(1, cofre.limpezas)
+        assertEquals(0, cofre.limpezas) // quem apaga é o Fluxo, depois de conferir de novo
         assertTrue(removida)
         assertFalse(v.estado.value is EstadoLoja.Pronta)
     }
@@ -225,7 +275,7 @@ class LojaViewModelTest {
     }
 
     @Test
-    fun conta404DepoisDaLojaTambemLimpa() = runTest(despachante) {
+    fun conta404DepoisDaLojaTambemAvisaOFluxo() = runTest(despachante) {
         val resposta = CompletableDeferred<Unit>()
         val cofre = CofreFalso()
         var removida = false
@@ -239,7 +289,7 @@ class LojaViewModelTest {
         assertTrue(v.estado.value is EstadoLoja.Pronta)
         resposta.complete(Unit)
         advanceUntilIdle()
-        assertEquals(1, cofre.limpezas)
+        assertEquals(0, cofre.limpezas)
         assertTrue(removida)
     }
 

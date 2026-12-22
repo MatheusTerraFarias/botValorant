@@ -1,6 +1,5 @@
 package br.lojavava.ui
 
-import android.content.Context
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -16,6 +15,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,7 +32,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import java.time.LocalDate
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -48,14 +47,12 @@ private const val NOME = "HAVENHUB"
 /** Os 6 cantos do hexágono da logo (viewport 108 do ícone do app). */
 private val CANTOS = listOf(54f to 27f, 77.4f to 40.5f, 77.4f to 67.5f, 54f to 81f, 30.6f to 67.5f, 30.6f to 40.5f)
 
-/** A abertura toca na primeira vez do dia em que o app abre, e só com os efeitos ligados. */
-fun deveAbrirComAnimacao(ctx: Context): Boolean {
-    if (!efeitosLigados) return false
-    val hoje = LocalDate.now().toString()
-    val prefs = ctx.getSharedPreferences("aparencia", Context.MODE_PRIVATE)
-    if (prefs.getString("abertura_dia", null) == hoje) return false
-    prefs.edit().putString("abertura_dia", hoje).apply()
-    return true
+/** A abertura animada está pedida (toca por cima do app, enquanto ele já carrega por trás). */
+val aberturaPedida = mutableStateOf(false)
+
+/** Pede a abertura: ao abrir o app e quando ele volta depois de um tempo longe. Sem efeitos ligados, não toca. */
+fun pedirAbertura() {
+    if (efeitosLigados) aberturaPedida.value = true
 }
 
 private fun seg(t: Float, a: Float, b: Float) = ((t - a) / (b - a)).coerceIn(0f, 1f)

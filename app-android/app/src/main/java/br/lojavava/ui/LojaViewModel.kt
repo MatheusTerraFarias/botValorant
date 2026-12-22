@@ -2,6 +2,7 @@ package br.lojavava.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import br.lojavava.dados.CacheDaLoja
 import br.lojavava.dados.Cofre
 import br.lojavava.dados.FonteCatalogo
 import br.lojavava.dados.FonteEstado
@@ -25,6 +26,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import java.util.Locale
 
 const val MSG_ERRO_LOJA = "Não deu para carregar a loja. Confira a internet e tente de novo."
@@ -44,6 +47,8 @@ sealed interface EstadoLoja {
         val carteira: Carteira? = null,
         /** A carteira não veio; a loja aparece mesmo assim. */
         val carteiraFalhou: Boolean = false,
+        /** Veio do cache (a loja do dia lida antes); a Riot ainda vai confirmar. */
+        val doCache: Boolean = false,
     ) : EstadoLoja
 
     data object LoginExpirou : EstadoLoja
@@ -64,6 +69,8 @@ class LojaViewModel(
     private val agora: () -> Long = System::currentTimeMillis,
     /** Recebe cada loja carregada (ex.: guardar para o widget). Falha aqui nunca afeta a loja. */
     private val aoLojaPronta: suspend (EstadoLoja.Pronta) -> Unit = {},
+    /** A última loja lida: aparece na hora na abertura, até a Riot responder. Null = sem cache. */
+    private val cache: CacheDaLoja? = null,
 ) : ViewModel() {
     private val _estado = MutableStateFlow<EstadoLoja>(EstadoLoja.Carregando)
     val estado: StateFlow<EstadoLoja> = _estado.asStateFlow()
@@ -74,6 +81,7 @@ class LojaViewModel(
 
     private var sessaoCarregada: Int? = null
     private var trabalho: Job? = null
+    private var primeiraCarga = true
 
     /** Carrega uma vez por sessão de login (a sessão muda a cada conectar/atualizar). */
     fun carregar(sessao: Int) {
@@ -112,10 +120,18 @@ class LojaViewModel(
             contaRemovida()
             return@coroutineScope
         }
+        // Só na primeira carga do app: a loja do dia que já foi lida aparece na hora, a Riot confirma por trás.
+        if (primeiraCarga) {
+            primeiraCarga = false
+            lojaDoCache()?.let { _estado.value = it }
+        }
         var botPerdeuLogin = false
         val loja = launch {
-            _estado.value = buscarLoja(ssid) { botPerdeuLogin }
-            (_estado.value as? EstadoLoja.Pronta)?.let { pronta -> launch { avisarLojaPronta(pronta) } }
+            val novo = buscarLoja(ssid) { botPerdeuLogin }
+            val atual = _estado.value
+            // Falha qualquer com a loja do cache na tela: fica a do cache (melhor que um erro); login expirado não.
+            _estado.value = if (novo is EstadoLoja.Erro && atual is EstadoLoja.Pronta && atual.doCache) atual else novo
+            (_estado.value as? EstadoLoja.Pronta)?.takeIf { !it.doCache }?.let { pronta -> launch { avisarLojaPronta(pronta) } }
             val s = sessao
             if (s != null && _estado.value is EstadoLoja.Pronta) carregarCarteira(s)
         }
@@ -132,6 +148,26 @@ class LojaViewModel(
         }
     }
 
+    /** A loja guardada, se ainda é a do dia (não virou); sem cache, expirada ou ilegível, null. */
+    private suspend fun lojaDoCache(): EstadoLoja.Pronta? {
+        val c = cache ?: return null
+        val texto = c.lojaJson ?: return null
+        val em = c.lojaEm
+        return try {
+            val loja = parseLoja(Json.parseToJsonElement(texto).jsonObject)
+            if (em + loja.diariaSegundos * 1000L <= agora()) return null
+            coroutineScope {
+                val skins = async { catalogo.skins() }
+                val acessorios = async { catalogo.acessorios() }
+                EstadoLoja.Pronta(loja, skins.await(), acessorios.await(), botPerdeuLogin = false, carregadaEm = em, doCache = true)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     private suspend fun buscarLoja(ssid: String, botPerdeuLogin: () -> Boolean): EstadoLoja = try {
         coroutineScope {
             val skins = async { catalogo.skins() }
@@ -139,8 +175,10 @@ class LojaViewModel(
             sessao = null
             val s = riot.abrirSessao(ssid)
             if (s.ssid != ssid) guardado.ssid = s.ssid
-            val loja = parseLoja(riot.loja(s))
+            val json = riot.loja(s)
+            val loja = parseLoja(json)
             sessao = s
+            cache?.let { it.lojaJson = json.toString(); it.lojaEm = agora() }
             EstadoLoja.Pronta(
                 loja = loja,
                 skins = skins.await(),
@@ -184,8 +222,8 @@ class LojaViewModel(
         }
     }
 
+    /** O painel respondeu 404: quem decide apagar o login é o Fluxo, depois de conferir de novo. */
     private fun contaRemovida() {
-        guardado.limpar()
         sessaoCarregada = null
         sessao = null
         aoContaRemovida()
