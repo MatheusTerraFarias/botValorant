@@ -56,6 +56,7 @@ import br.lojavava.loja.textoGasto
 import br.lojavava.ui.ConfiguracoesTela
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import br.lojavava.painel.CodigoVencido
 import br.lojavava.painel.ContaNaoEncontrada
 import br.lojavava.painel.LoginInvalido
 import br.lojavava.painel.OutraContaRiot
@@ -115,6 +116,7 @@ import br.lojavava.painel.MuitosPedidos
 import br.lojavava.painel.SemPermissao
 import br.lojavava.push.registrarDispositivo
 import br.lojavava.ui.SecaoAvisarGrupo
+import br.lojavava.ui.SecaoEntrarNoSite
 import br.lojavava.ui.SecaoDiagnostico
 import br.lojavava.ui.NovidadesAoAbrir
 import br.lojavava.ui.aberturaPedida
@@ -125,6 +127,7 @@ import br.lojavava.ui.carregarEfeitos
 import br.lojavava.ui.definirEfeitos
 import br.lojavava.ui.efeitosLigados
 import br.lojavava.ui.raridadeDe
+import br.lojavava.ui.SecaoSobre
 import br.lojavava.ui.SecaoTema
 import br.lojavava.ui.prefsTema
 import kotlinx.coroutines.CancellationException
@@ -295,6 +298,21 @@ class Fluxo(app: Application) : AndroidViewModel(app) {
             "Já pediram um aviso agora há pouco. Espere um minuto."
         } catch (_: Exception) {
             "Não deu para enviar agora. Tente de novo."
+        }
+    }
+
+    /** "Entrar no site": libera o site que mostra o [codigo]; devolve o texto para mostrar. */
+    suspend fun entrarNoSite(codigo: String): String {
+        val chave = guardado.chave ?: return "Entre na sua conta primeiro."
+        return try {
+            painel.loginSite(chave, codigo)
+            "Pronto! O site já abriu o seu perfil."
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: CodigoVencido) {
+            "Esse código venceu. Gere outro no site."
+        } catch (_: Exception) {
+            "Não deu para entrar agora. Tente de novo."
         }
     }
 
@@ -882,9 +900,11 @@ fun App(fluxo: Fluxo) {
                 val ctxEfeitos = LocalContext.current
                 SecaoEfeitos(efeitosLigados) { definirEfeitos(ctxEfeitos, it) }
                 SecaoNovidades()
+                SecaoEntrarNoSite(fluxo::entrarNoSite)
                 if (fluxo.podeNotificar) SecaoAvisarGrupo(fluxo::avisarAtualizacaoAoGrupo)
                 SecaoDiagnostico(fluxo.diagnostico.ultimo())
                 SecaoTema(fluxo.modoTema, fluxo::mudarTema)
+                SecaoSobre()
             }
             }
         }

@@ -38,8 +38,8 @@ android {
         applicationId = "br.lojavava"
         minSdk = 26
         targetSdk = 36
-        versionCode = 26
-        versionName = "1.11.0"
+        versionCode = 28
+        versionName = "1.12.0"
         buildConfigField("String", "PAINEL_URL", "\"https://painel-valorant.vercel.app\"")
         buildConfigField("String", "ATUALIZACAO_URL", "\"$atualizacaoUrl\"")
     }
@@ -100,6 +100,8 @@ dependencies {
     implementation("androidx.glance:glance-appwidget:1.1.1")
     implementation(platform("com.google.firebase:firebase-bom:33.16.0"))
     implementation("com.google.firebase:firebase-messaging")
+
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
 
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")

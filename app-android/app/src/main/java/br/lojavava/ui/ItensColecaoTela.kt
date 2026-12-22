@@ -75,7 +75,7 @@ fun ItensColecaoTela(
     var termo by rememberSaveable(tipo) { mutableStateOf("") }
     Column(Modifier.fillMaxSize().background(Fundo)) {
         cabecalho()
-        Box(Modifier.fillMaxSize().entradaLateral(tipo, dir)) {
+        Column(Modifier.fillMaxSize().entradaLateral(tipo, dir)) {
         when (val e = estado) {
             EstadoItens.Carregando -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             EstadoItens.Falhou -> Text(

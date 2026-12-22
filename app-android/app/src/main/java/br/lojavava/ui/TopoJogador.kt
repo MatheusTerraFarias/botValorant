@@ -1,6 +1,5 @@
 package br.lojavava.ui
 
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -29,7 +28,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 
 /**
- * Topo da Loja e do Perfil: card equipado (quadrado com borda [Destaque]), nick e
+ * Topo da Loja e do Perfil: card equipado (quadrado), nick e
  * [subtitulo]. Sem [cardUrl] ou se a imagem falhar, não desenha o quadrado.
  * [acoes] fica à direita (menu ⋮, "Atualizar"...).
  */
@@ -45,7 +44,6 @@ fun TopoJogador(
     var falhou by remember(cardUrl) { mutableStateOf(false) }
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         if (cardUrl != null && !falhou) {
-            val forma = RoundedCornerShape(8.dp)
             AsyncImage(
                 model = cardUrl,
                 contentDescription = null,
@@ -53,8 +51,7 @@ fun TopoJogador(
                 onError = { falhou = true },
                 modifier = Modifier
                     .size(tamanhoCard)
-                    .clip(forma)
-                    .border(2.dp, Destaque, forma),
+                    .clip(RoundedCornerShape(8.dp)),
             )
             Spacer(Modifier.width(12.dp))
         }

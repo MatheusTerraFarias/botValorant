@@ -13,6 +13,7 @@ const m = vi.hoisted(() => ({
   registrarDispositivo: vi.fn(),
   criarPedidoPush: vi.fn(),
   pedidoPushRecente: vi.fn(),
+  aprovar: vi.fn(),
 }));
 vi.mock("./convites", async () => {
   const real = await vi.importActual<typeof import("./convites")>("./convites");
@@ -31,10 +32,11 @@ vi.mock("./push", () => ({
   criarPedidoPush: m.criarPedidoPush,
   pedidoPushRecente: m.pedidoPushRecente,
 }));
+vi.mock("./sessao-site", () => ({ aprovar: m.aprovar }));
 vi.mock("./historico", () => ({ historicoDaConta: m.historicoDaConta }));
 vi.mock("./grupo", () => ({ grupoDoBot: m.grupoDoBot, partidasDoMembro: m.partidasDoMembro }));
 
-import { conectar, atualizar, estado, historico, grupo, partidasMembro, dispositivo, avisarAtualizacao } from "./app-api";
+import { conectar, atualizar, estado, historico, grupo, partidasMembro, dispositivo, avisarAtualizacao, loginSite } from "./app-api";
 import { hashChave } from "./chave-app";
 
 const ssid = "x".repeat(40);
@@ -292,5 +294,29 @@ describe("avisarAtualizacao", () => {
   it("chave desconhecida dá 404", async () => {
     m.contaPorChave.mockResolvedValue(null);
     expect((await avisarAtualizacao({ chave })).status).toBe(404);
+  });
+});
+
+describe("loginSite", () => {
+  const chave = "k".repeat(43);
+  const conta = { id: "c1", nome: "Zeus", status: "ok", ativo: true, pode_notificar: false };
+  it("aprova o código (com traço e minúsculas) para a conta da chave", async () => {
+    m.contaPorChave.mockResolvedValue(conta);
+    m.aprovar.mockResolvedValue(true);
+    expect(await loginSite({ chave, codigo: "abcd-2345" })).toEqual({ status: 200, corpo: { ok: true } });
+    expect(m.aprovar).toHaveBeenCalledWith("ABCD2345", "c1");
+  });
+  it("código vencido: 410", async () => {
+    m.contaPorChave.mockResolvedValue(conta);
+    m.aprovar.mockResolvedValue(false);
+    expect((await loginSite({ chave, codigo: "ABCD2345" })).status).toBe(410);
+  });
+  it("entrada torta 400, chave desconhecida 404, conta inativa 403, sem aprovar nada", async () => {
+    expect((await loginSite({ chave, codigo: "x" })).status).toBe(400);
+    m.contaPorChave.mockResolvedValue(null);
+    expect((await loginSite({ chave, codigo: "ABCD2345" })).status).toBe(404);
+    m.contaPorChave.mockResolvedValue({ ...conta, ativo: false });
+    expect((await loginSite({ chave, codigo: "ABCD2345" })).status).toBe(403);
+    expect(m.aprovar).not.toHaveBeenCalled();
   });
 });

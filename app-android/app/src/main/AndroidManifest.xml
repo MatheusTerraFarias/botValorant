@@ -12,6 +12,8 @@
         android:label="HavenHub"
         android:supportsRtl="true"
         android:theme="@style/Tema.HavenHub">
+        <!-- Leitor de QR do "Entrar no site": o Google Play Services já baixa ao instalar. -->
+        <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="barcode_ui" />
         <activity
             android:name=".MainActivity"
             android:exported="true">

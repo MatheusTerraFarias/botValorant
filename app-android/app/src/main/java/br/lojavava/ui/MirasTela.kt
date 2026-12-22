@@ -164,7 +164,7 @@ fun MirasTela(
             Box(Modifier.fillMaxSize().entradaLateral("pixels", 1)) { pixels() }
             return@Column
         }
-        Box(Modifier.padding(horizontal = 16.dp, vertical = 2.dp)) { ChipsLinha(SECOES_MIRA, secao) { secao = it } }
+        Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) { ChipsLinha(SECOES_MIRA, secao) { secao = it } }
         Box(Modifier.fillMaxSize().entradaLateral(secao, 1)) {
         when (secao) {
             0 -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

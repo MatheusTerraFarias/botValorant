@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { entrar } from "../actions";
+import { entrar } from "../../actions";
 import { temSessao } from "@/lib/exigir-sessao";
 
 export const dynamic = "force-dynamic";
@@ -9,7 +9,7 @@ export default async function Login({
 }: {
   searchParams: Promise<{ erro?: string }>;
 }) {
-  if (await temSessao()) redirect("/");
+  if (await temSessao()) redirect("/admin");
   const { erro } = await searchParams;
   return (
     <main className="centro">

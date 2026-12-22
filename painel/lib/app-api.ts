@@ -13,6 +13,7 @@ import { gerarChaveApp, hashChave } from "./chave-app";
 import { normalizarSsid } from "./ssid";
 import { historicoDaConta } from "./historico";
 import { grupoDoBot, partidasDoMembro } from "./grupo";
+import { aprovar } from "./sessao-site";
 import { criarPedidoPush, pedidoPushRecente, registrarDispositivo } from "./push";
 
 export type Resposta = { status: number; corpo: object };
@@ -193,6 +194,23 @@ export async function grupo(entrada: unknown): Promise<Resposta> {
     if (!conta.ativo) return INATIVA;
     const membros = (await grupoDoBot()).map((m) => ({ ...m, voce: m.id === conta.id }));
     return { status: 200, corpo: { membros } };
+  } catch (e) {
+    return falha(e);
+  }
+}
+
+const CODIGO_VENCIDO: Resposta = { status: 410, corpo: { erro: "código vencido" } };
+
+/** O app aprova a entrada no site: liga o código do QR à conta da chave. */
+export async function loginSite(entrada: unknown): Promise<Resposta> {
+  const chave = lerChave(entrada);
+  const codigo = normalizarCodigo(campo(entrada, "codigo") ?? "");
+  if (!chave || !codigo) return INVALIDO;
+  try {
+    const conta = await contaPorChave(hashChave(chave));
+    if (!conta) return NAO_ENCONTRADA;
+    if (!conta.ativo) return INATIVA;
+    return (await aprovar(codigo, conta.id)) ? { status: 200, corpo: { ok: true } } : CODIGO_VENCIDO;
   } catch (e) {
     return falha(e);
   }

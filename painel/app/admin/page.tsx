@@ -1,4 +1,4 @@
-import { adicionar, apagarConviteAction, gerarConvite, alternar, enviarAgora, remover, sair, trocar } from "./actions";
+import { adicionar, apagarConviteAction, gerarConvite, alternar, enviarAgora, remover, sair, trocar } from "../actions";
 import { exigirSessao } from "@/lib/exigir-sessao";
 import { listarContas, type Conta } from "@/lib/contas";
 import {
@@ -8,7 +8,7 @@ import {
   type Convite,
 } from "@/lib/convites";
 import { pedidoEmAndamento, ultimoPedido, type Pedido } from "@/lib/pedidos";
-import BotaoRemover from "./components/botao-remover";
+import BotaoRemover from "../components/botao-remover";
 
 export const dynamic = "force-dynamic";
 

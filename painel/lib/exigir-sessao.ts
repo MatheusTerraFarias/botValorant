@@ -11,5 +11,5 @@ export async function temSessao(): Promise<boolean> {
 }
 
 export async function exigirSessao(): Promise<void> {
-  if (!(await temSessao())) redirect("/login");
+  if (!(await temSessao())) redirect("/admin/login");
 }

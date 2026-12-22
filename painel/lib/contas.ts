@@ -133,3 +133,15 @@ export async function atualizarSsidDaMesmaConta(
   const linhas = (await res.json()) as { nome: string }[];
   return linhas[0] ? { tipo: "ok", nome: linhas[0].nome } : { tipo: "nenhuma" };
 }
+
+/** Id da conta ativa desse puuid, se houver. */
+export async function idPorPuuid(puuid: string): Promise<string | null> {
+  const res = await chamar(`?puuid=eq.${encodeURIComponent(puuid)}&ativo=eq.true&select=id`);
+  return ((await res.json()) as { id: string }[])[0]?.id ?? null;
+}
+
+/** O ssid guardado da conta; só para o servidor falar com a Riot. Nunca vai para a página nem para o log. */
+export async function lerSsid(id: string): Promise<string | null> {
+  const res = await chamar(`${filtroId(id)}&ativo=eq.true&select=ssid`);
+  return ((await res.json()) as { ssid: string }[])[0]?.ssid ?? null;
+}

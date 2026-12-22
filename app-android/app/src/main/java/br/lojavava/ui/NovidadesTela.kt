@@ -1,5 +1,9 @@
 package br.lojavava.ui
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -79,6 +83,28 @@ fun SecaoDiagnostico(ultimo: String?) {
         }
     }
 }
+
+/** Configurações > Sobre: quem fez e o e-mail de suporte (tocar abre o aplicativo de e-mail). */
+@Composable
+fun SecaoSobre() {
+    val ctx = LocalContext.current
+    Surface(color = Cartao, shape = FormaCartaoPequeno) {
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Sobre", color = Texto, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Text("Feito por Matheus Terra Farias e Wallaf Lucas Farias.", color = Texto, fontSize = 13.sp)
+            Text("Dúvida ou problema? Escreva para $EMAIL_SUPORTE", color = TextoFraco, fontSize = 13.sp)
+            ChipCortado("FALAR COM O SUPORTE", true) {
+                try {
+                    ctx.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$EMAIL_SUPORTE?subject=HavenHub%20${BuildConfig.VERSION_NAME}")))
+                } catch (_: ActivityNotFoundException) {
+                    Toast.makeText(ctx, "Nenhum aplicativo de e-mail neste celular.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+}
+
+private const val EMAIL_SUPORTE = "havenhubsupport@gmail.com"
 
 /** A nota de uma versão: título, seções com marcadores e o botão que fecha. */
 @Composable

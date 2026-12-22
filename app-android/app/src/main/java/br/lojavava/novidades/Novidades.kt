@@ -16,6 +16,33 @@ data class Novidade(
  */
 val NOVIDADES: List<Novidade> = listOf(
     Novidade(
+        codigo = 28,
+        versao = "1.12.0",
+        titulo = "Seu perfil no computador",
+        secoes = listOf(
+            "Novo" to listOf(
+                "O site do HavenHub agora mostra o seu perfil: elo, partidas com o placar dos dois times, agentes, mapas, armas, temporada e maestria.",
+                "Para entrar, abra o site e leia o QR code em Configurações > Entrar no site. Também dá para digitar o código.",
+                "No site dá para pesquisar quem já jogou com você e ver o elo, o K/D e as partidas da pessoa.",
+                "Em Configurações > Sobre está o e-mail de suporte.",
+            ),
+            "Melhorias" to listOf(
+                "O card no topo da Loja e do Perfil não tem mais o contorno verde.",
+                "Os filtros da tela Miras têm o mesmo espaço entre uma fileira e outra.",
+            ),
+        ),
+    ),
+    Novidade(
+        codigo = 27,
+        versao = "1.11.1",
+        titulo = "Busca da Coleção consertada",
+        secoes = listOf(
+            "Correções" to listOf(
+                "A barra de busca de Chaveiros, Cards e Títulos ficava atrás dos itens e não dava para tocar. Agora ela fica em cima da lista e funciona.",
+            ),
+        ),
+    ),
+    Novidade(
         codigo = 26,
         versao = "1.11.0",
         titulo = "Notificações na hora",
