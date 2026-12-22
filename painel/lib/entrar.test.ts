@@ -64,7 +64,7 @@ describe("entrar", () => {
       puuid: "puuid-1",
       ssid: SSID,
       status: "novo",
-      ativo: true,
+      ativo: false, // conta nova espera aprovação
       chave_app_hash: hashChave(corpo.chave),
     });
   });

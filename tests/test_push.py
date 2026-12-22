@@ -100,3 +100,16 @@ def test_empurrar_sem_conseguir_ler_os_tokens_nao_levanta_nem_vaza(caplog):
 def test_criar_push_sem_o_arquivo_da_chave_fica_desligado(tmp_path, monkeypatch):
     monkeypatch.delenv("FCM_CREDENCIAIS", raising=False)
     assert p.criar_push(Path(tmp_path), "https://x.supabase.co", "k") is None
+
+
+import responses  # noqa: E402
+
+
+@responses.activate
+def test_tokens_vem_so_de_contas_ativas():
+    responses.add(responses.GET, "https://x.supabase.co/rest/v1/dispositivos", json=[{"token": "a"}, {"token": "b"}])
+    repo = p.RepoDispositivos("https://x.supabase.co", "k")
+    assert repo.tokens() == ["a", "b"]
+    consulta = responses.calls[0].request.url
+    assert "contas.ativo=eq.true" in consulta
+    assert "contas%21inner" in consulta or "contas!inner" in consulta
