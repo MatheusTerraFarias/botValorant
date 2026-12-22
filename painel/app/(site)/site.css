@@ -22,7 +22,6 @@
   --ouro: #e6b84a;
   --prata: #b9c1ee;
   --bronze: #d9955f;
-  --brilho: linear-gradient(110deg, transparent 35%, rgb(236 232 225 / 0.16) 50%, transparent 65%);
   --suave: cubic-bezier(0.2, 0.8, 0.2, 1);
   --fonte: "Segoe UI Variable Text", "Segoe UI", Roboto, system-ui, sans-serif;
   --canto: 12px;
@@ -302,7 +301,11 @@ th.coluna-elo, td.coluna-elo { text-align: center; }
 .itens { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; }
 .equipada { max-width: 32rem; }
 .equipada .item-imagem, .equipada .item-imagem img { height: 10rem; }
-.rara .item-dentro::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: var(--brilho); transform: translateX(-100%); animation: brilho 5s ease-in-out infinite; }
+/* Como brilhoRaridade no app: faixas na cor da raridade. Andam um período exato (a largura do cartão; 90.63 = 100 × sen 115°), então o laço não tem salto. */
+@media (prefers-reduced-motion: no-preference) {
+  .rara { position: relative; overflow: hidden; container-type: inline-size; }
+  .rara::after { content: ""; position: absolute; inset: 0 0 0 -100%; pointer-events: none; background: repeating-linear-gradient(115deg, transparent 0 calc(0.32 * 90.63cqw), color-mix(in srgb, var(--raridade) 42%, transparent) calc(0.5 * 90.63cqw), transparent calc(0.68 * 90.63cqw) 90.63cqw); animation: brilho 2.6s linear infinite; }
+}
 .selos { display: flex; flex-wrap: wrap; gap: 0.35rem; }
 .selo { padding: 0.1rem 0.5rem; font-size: 0.85rem; font-weight: 600; background: var(--destaque); color: var(--fundo); }
 .selo.oferta { background: var(--perigo); color: var(--fundo); }
@@ -398,7 +401,7 @@ details[open] > .lista-skins { padding: 0.5rem 0 0.75rem; animation: subir 0.3s 
 @keyframes emblema { from { opacity: 0; transform: scale(0.6) rotate(-8deg); } }
 @keyframes encher { from { transform: scaleX(0); } }
 @keyframes tracar { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
-@keyframes brilho { 0%, 55% { transform: translateX(-100%); } 90%, 100% { transform: translateX(100%); } }
+@keyframes brilho { to { transform: translateX(50%); } }
 
 @media (max-width: 48rem) {
   .itens, .variacoes, .miniaturas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
