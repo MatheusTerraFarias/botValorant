@@ -16,6 +16,14 @@ data class Novidade(
  */
 val NOVIDADES: List<Novidade> = listOf(
     Novidade(
+        codigo = 41,
+        versao = "1.19.2",
+        titulo = "O agente de cada um",
+        secoes = listOf(
+            "Novo" to listOf("Na notificação do chat, a foto de quem falou é o agente que a pessoa mais joga no ato."),
+        ),
+    ),
+    Novidade(
         codigo = 40,
         versao = "1.19.1",
         titulo = "Arraste para responder",
