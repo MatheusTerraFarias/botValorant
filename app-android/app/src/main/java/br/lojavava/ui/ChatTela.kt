@@ -87,9 +87,13 @@ import br.lojavava.galera.Resposta
 import br.lojavava.galera.rotuloDoDia
 import br.lojavava.galera.trecho
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import kotlinx.coroutines.delay
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import kotlinx.coroutines.launch
 
 /** O que fazer ao tocar numa parte da conversa. */
@@ -252,7 +256,13 @@ private fun CampoMensagem(texto: String, respondendo: Long?, nomes: List<String>
         }
     }
     val foco = remember { FocusRequester() }
-    LaunchedEffect(respondendo) { if (respondendo != null) foco.requestFocus() }
+    val teclado = LocalSoftwareKeyboardController.current
+    LaunchedEffect(respondendo) {
+        if (respondendo != null) {
+            foco.requestFocus()
+            teclado?.show() // o campo podia já estar ativo, com o teclado fechado
+        }
+    }
     val pode = texto.isNotBlank()
     val letras = texto.codePointCount(0, texto.length)
     Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.Bottom) {
@@ -323,9 +333,13 @@ private fun LinhaMensagem(
                         onClick = tocar ?: {},
                     ),
                 ) {
-                    Column {
-                        m.resposta?.let { Citada(it, Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp), aoIr) }
-                        if (m.tipo == "texto") Fala(m.texto.orEmpty(), horaDaMensagem(m.em), nomes) else CartaoDoChat(m, cat)
+                    if (m.tipo == "texto") {
+                        ComCitada(m.resposta, aoIr) { Fala(m.texto.orEmpty(), horaDaMensagem(m.em), nomes, it) }
+                    } else {
+                        Column {
+                            m.resposta?.let { Citada(it, MargemCitada, aoIr) }
+                            CartaoDoChat(m, cat)
+                        }
                     }
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = CartaoAlto) {
@@ -339,9 +353,9 @@ private fun LinhaMensagem(
 
 /** A mensagem respondida, dentro da resposta; tocar leva até ela. */
 @Composable
-private fun Citada(r: Resposta, modifier: Modifier = Modifier, aoIr: (() -> Unit)? = null) {
+private fun Citada(r: Resposta, modifier: Modifier = Modifier, aoIr: (() -> Unit)? = null, fundo: Color = Fundo.copy(alpha = 0.5f)) {
     Column(
-        modifier.clip(FormaCartaoPequeno).background(Fundo.copy(alpha = 0.5f))
+        modifier.clip(FormaCartaoPequeno).background(fundo)
             .then(if (aoIr != null) Modifier.clickable(onClickLabel = "Ir até a mensagem", onClick = aoIr) else Modifier)
             .padding(horizontal = 10.dp, vertical = 6.dp),
     ) {
@@ -350,17 +364,29 @@ private fun Citada(r: Resposta, modifier: Modifier = Modifier, aoIr: (() -> Unit
     }
 }
 
+private val MargemCitada = Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp)
+
+/** O texto embaixo da mensagem respondida, os dois com a largura do maior. */
+@Composable
+private fun ComCitada(r: Resposta?, aoIr: (() -> Unit)? = null, fala: @Composable (Modifier) -> Unit) {
+    if (r == null) return fala(Modifier)
+    Column(Modifier.width(IntrinsicSize.Max)) {
+        Citada(r, MargemCitada.fillMaxWidth(), aoIr)
+        fala(Modifier.fillMaxWidth())
+    }
+}
+
 /** Em cima do campo: o que está sendo respondido, e o "x" para desistir. */
 @Composable
 private fun BarraResposta(r: Resposta, aoDesistir: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Citada(r, Modifier.weight(1f))
+        Citada(r, Modifier.weight(1f), fundo = Cartao)
         IconButton(onClick = aoDesistir) { Icon(Icons.Outlined.Close, contentDescription = "Não responder mais", tint = TextoFraco) }
     }
 }
 
 @Composable
-private fun Fala(texto: String, rodape: String, nomes: List<String> = emptyList()) {
+private fun Fala(texto: String, rodape: String, nomes: List<String> = emptyList(), modifier: Modifier = Modifier) {
     val cor = Destaque
     val comMarcados = remember(texto, nomes, cor) {
         buildAnnotatedString {
@@ -368,7 +394,7 @@ private fun Fala(texto: String, rodape: String, nomes: List<String> = emptyList(
             marcados(texto, nomes).forEach { addStyle(SpanStyle(color = cor, fontWeight = FontWeight.Bold), it.first, it.last + 1) }
         }
     }
-    Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+    Column(modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
         Text(comMarcados, color = Texto, fontSize = 15.sp)
         Text(rodape, color = TextoFraco, fontSize = 11.sp, modifier = Modifier.align(Alignment.End))
     }
@@ -379,10 +405,7 @@ private fun Fala(texto: String, rodape: String, nomes: List<String> = emptyList(
 private fun LinhaEnvio(e: Envio, aoTentar: () -> Unit, aoDescartar: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalAlignment = Alignment.End) {
         Box(Modifier.alpha(0.6f).widthIn(max = LarguraFala).clip(FormaCartaoPequeno).background(Destaque.copy(alpha = 0.16f))) {
-            Column {
-                e.resposta?.let { Citada(it, Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp)) }
-                Fala(e.texto ?: "Cartão", if (e.erro == null) "Enviando…" else "Não enviada")
-            }
+            ComCitada(e.resposta) { Fala(e.texto ?: "Cartão", if (e.erro == null) "Enviando…" else "Não enviada", modifier = it) }
         }
         if (e.erro != null) {
             Text(e.erro, color = Perigo, fontSize = 12.sp, textAlign = TextAlign.End, modifier = Modifier.widthIn(max = LarguraFala).padding(top = 4.dp))
