@@ -289,7 +289,7 @@ fun GaleraTela(
                         item(key = "titulo-semana") { TituloEstat(if (periodoAto) "Do ato" else "Da semana") }
                         item(key = "semana") { CartaoDestaques(destaques) }
                     }
-                    item(key = "titulo-ranking") { TituloEstat("Ranking") }
+                    if (!comPodio || ordenados.size > 3) item(key = "titulo-ranking") { TituloEstat("Ranking") }
                     itemsIndexed(if (comPodio) ordenados.drop(3) else ordenados, key = { _, m -> "membro-${m.id}" }) { i, m ->
                         LinhaMembro((if (comPodio) 4 else 1) + i, m, cat, mostrar, periodoAto) { abrir(m) }
                     }
@@ -332,7 +332,7 @@ private fun LinhaMembro(posicao: Int, m: Membro, cat: CatalogoGalera, ordem: Ord
             }
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    if (m.buscando) "" else textoDaOrdem(m, ordem, doAto),
+                    textoDaOrdem(m, ordem, doAto),
                     color = if (ordem == OrdemGalera.Kd || ordem == OrdemGalera.Partidas) Texto else corRrSemana(m.rrSemana),
                     fontWeight = FontWeight.Bold,
                     fontSize = 12.sp,
@@ -363,7 +363,7 @@ private fun rotuloDaOrdem(o: OrdemGalera, doAto: Boolean): String =
     if (doAto && o == OrdemGalera.RrSemana) "RR do ato" else o.rotulo
 
 /** O número que a lista mostra à direita, conforme a ordenação. */
-private fun textoDaOrdem(m: Membro, ordem: OrdemGalera, doAto: Boolean = false): String = when (ordem) {
+private fun textoDaOrdem(m: Membro, ordem: OrdemGalera, doAto: Boolean = false): String = if (m.buscando) "" else when (ordem) {
     OrdemGalera.Kd -> "K/D ${textoKd(m.kd)}"
     OrdemGalera.Partidas -> if (m.partidasSemana == 1) "1 partida" else "${m.partidasSemana} partidas"
     else -> if (doAto) textoRrSemana(m.rrSemana).replace("na semana", "no ato") else textoRrSemana(m.rrSemana)
