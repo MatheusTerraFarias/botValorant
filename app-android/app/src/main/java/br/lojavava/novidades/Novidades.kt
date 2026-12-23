@@ -16,6 +16,23 @@ data class Novidade(
  */
 val NOVIDADES: List<Novidade> = listOf(
     Novidade(
+        codigo = 39,
+        versao = "1.19.0",
+        titulo = "Responda e marque no chat",
+        secoes = listOf(
+            "Chat" to listOf(
+                "As mensagens chegam como notificação, com o nome de quem falou e o texto. Dá para responder por ela, sem abrir o app.",
+                "Dois toques numa mensagem respondem a ela. Segurar também mostra o Responder.",
+                "Digite @ para marcar alguém da galera. Quem é marcado recebe o aviso mesmo com o chat silenciado.",
+            ),
+            "Loja e Perfil" to listOf(
+                "O histórico da loja tem busca, e cada skin mostra a última vez que veio.",
+                "No Perfil, escolha o ato nas abas de partidas e estatísticas.",
+                "A Maestria está de cara nova, com o seu desempenho em cada agente.",
+            ),
+        ),
+    ),
+    Novidade(
         codigo = 38,
         versao = "1.18.0",
         titulo = "Chat da galera",
