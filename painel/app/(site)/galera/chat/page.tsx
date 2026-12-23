@@ -25,6 +25,6 @@ export default async function Chat({ searchParams }: { searchParams: Promise<{ g
 
 async function Aberto({ aberta: { conta, id: g } }: { aberta: Aberta }) {
   const [membros, a] = await Promise.all([grupo(conta, g), artes()]);
-  const pessoas: Record<string, Pessoa> = Object.fromEntries(membros.map((m) => [m.id, { nome: nomeMembro(m), voce: m.id === conta, card: a.cards[m.card?.toLowerCase() ?? ""]?.pequeno ?? null, puuid: m.puuid, href: linkMembro(m, g) }]));
+  const pessoas: Record<string, Pessoa> = Object.fromEntries(membros.map((m) => [m.id, { nome: nomeMembro(m), voce: m.id === conta.id, card: a.cards[m.card?.toLowerCase() ?? ""]?.pequeno ?? null, puuid: m.puuid, href: linkMembro(m, g) }]));
   return <Conversa galera={g} pessoas={pessoas} />;
 }
