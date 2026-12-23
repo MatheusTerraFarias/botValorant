@@ -68,7 +68,8 @@ import br.lojavava.riot.CookieExpirado
 import br.lojavava.riot.RiotCliente
 import br.lojavava.colecao.ColecaoViewModel
 import br.lojavava.colecao.EstadoColecao
-import br.lojavava.desejos.EXTRA_GALERA
+import br.lojavava.push.EXTRA_CONVERSA
+import br.lojavava.push.esquecerAvisosDoChat
 import br.lojavava.galera.ChatViewModel
 import br.lojavava.galera.ResumoChat
 import br.lojavava.galera.eu
@@ -337,6 +338,15 @@ class Fluxo(app: Application) : AndroidViewModel(app) {
         galeraId = id
     }
 
+    /** Tocaram na notificação de uma mensagem: a aba Galera abre já no chat. */
+    var conversaPedida by mutableStateOf(false)
+
+    fun abrirConversa(galera: String?) {
+        abrirGalera(galera)
+        conversaPedida = true
+        aba = Aba.Galera
+    }
+
     /** Não lidas e silêncio do chat de cada galera. */
     private var chats by mutableStateOf(emptyList<ResumoChat>())
 
@@ -576,6 +586,7 @@ class Fluxo(app: Application) : AndroidViewModel(app) {
         cacheLoja.limpar()
         aba = Aba.Loja
         val app = getApplication<Application>()
+        esquecerAvisosDoChat(app)
         viewModelScope.launch {
             try {
                 esquecerWidget(app)
@@ -713,7 +724,7 @@ class MainActivity : ComponentActivity() {
     /** Link de convite ou toque na notificação do chat. */
     private fun abrirPeloIntent(intent: Intent) {
         codigoDoLink(intent.dataString)?.let { fluxo.convite = it }
-        if (intent.getBooleanExtra(EXTRA_GALERA, false)) fluxo.escolherAba(Aba.Galera)
+        intent.getStringExtra(EXTRA_CONVERSA)?.let { fluxo.abrirConversa(it.ifEmpty { null }) }
     }
 
     override fun onStart() {
@@ -1029,6 +1040,8 @@ fun App(fluxo: Fluxo) {
                                     TopoGaleras(fluxo, (estadoGalera as? EstadoGalera.Pronto)?.membros.orEmpty(), galera::recarregar, abrirSolicitacoes)
                                 },
                                 naoLidas = fluxo.naoLidas(fluxo.galeraId),
+                                abrirNoChat = fluxo.conversaPedida,
+                                aoAbrirNoChat = { fluxo.conversaPedida = false },
                                 chat = { cat, toques, voltarAoRanking ->
                                     val membros = (estadoGalera as? EstadoGalera.Pronto)?.membros.orEmpty()
                                     ChatTela(

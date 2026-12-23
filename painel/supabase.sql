@@ -318,11 +318,13 @@ create table if not exists public.galera_leituras (
   galera_id uuid references public.galeras(id) on delete cascade,
   ultima_lida bigint not null default 0,
   silenciada boolean not null default false,
-  -- Já avisada e ainda não abriu o chat: não avisa de novo.
+  -- As duas de baixo não são mais usadas (o aviso vai por ultima_avisada).
   avisada boolean not null default false,
   avisada_em timestamptz,
   unique nulls not distinct (conta_id, galera_id)
 );
+-- Última mensagem que já virou notificação.
+alter table public.galera_leituras add column if not exists ultima_avisada bigint not null default 0;
 create index if not exists galera_leituras_galera_idx on public.galera_leituras (galera_id);
 alter table public.galera_leituras enable row level security;
 grant select, insert, update, delete on public.galera_leituras to service_role;
@@ -429,31 +431,65 @@ language sql stable set search_path = '' as $$
   left join public.galera_leituras l on l.conta_id = p_conta and l.galera_id is not distinct from c.galera
 $$;
 
--- O bot chama a cada minuto: apaga o que passou de 30 dias e devolve as contas para avisar, já marcadas.
--- Espera 20 s para não avisar quem está com o chat aberto e vai ler na próxima busca.
+-- Alguém foi marcado: "@Nick" no texto (o nick do jogo ou, sem ele, o nome), sem ligar para maiúsculas. "@Ana" não marca quem se chama "Anabela".
+create or replace function public.nome_no_chat(p_conta uuid) returns text
+language sql stable set search_path = '' as $$
+  select btrim(split_part(coalesce((select nick from public.elo_conta where conta_id = p_conta and nick is not null order by data desc limit 1), nome), '#', 1))
+  from public.contas where id = p_conta
+$$;
+create or replace function public.cita_no_chat(p_texto text, p_conta uuid) returns boolean
+language sql stable set search_path = '' as $$
+  select exists (
+    select 1 from (select nullif(public.nome_no_chat(p_conta), '') as nome) n,
+      unnest((string_to_array(lower(p_texto), '@' || lower(n.nome)))[2:]) as resto
+    where n.nome is not null and resto !~ '^[[:alnum:]_]')
+$$;
+
+-- O bot chama a cada 5 segundos: apaga o que passou de 30 dias e devolve as contas com mensagem nova, já marcadas (cada mensagem avisa uma vez).
+-- Espera 5 s para não avisar quem está com o chat aberto e já leu. Galera silenciada só avisa quem foi marcado.
 create or replace function public.rodar_chat() returns setof uuid
 language plpgsql set search_path = '' as $$
 begin
   delete from public.galera_mensagens where criada_em < now() - interval '30 days';
   return query
   with alvo as (
-    select distinct c.conta, c.galera from (
+    select c.conta, c.galera, max(m.id) as ultima from (
       select id as conta, null::uuid as galera from public.contas where ativo
       union all select conta_id, galera_id from public.galera_membros
     ) c
     left join public.galera_leituras l on l.conta_id = c.conta and l.galera_id is not distinct from c.galera
-    where not coalesce(l.silenciada, false) and not coalesce(l.avisada, false)
-      and coalesce(l.avisada_em, '-infinity') < now() - interval '15 minutes'
-      and exists (select 1 from public.galera_mensagens m
-        where m.galera_id is not distinct from c.galera and m.id > coalesce(l.ultima_lida, 0) and m.conta_id <> c.conta
-          and m.tipo <> 'sistema' and m.apagada_em is null and m.criada_em < now() - interval '20 seconds')
+    join public.galera_mensagens m on m.galera_id is not distinct from c.galera and m.id > greatest(l.ultima_lida, l.ultima_avisada, 0)
+      and m.conta_id <> c.conta and m.tipo <> 'sistema' and m.apagada_em is null
+      and m.criada_em > now() - interval '1 hour' and m.criada_em < now() - interval '5 seconds'
+    where not coalesce(l.silenciada, false) or public.cita_no_chat(m.texto, c.conta)
+    group by c.conta, c.galera
   ), marcadas as (
-    insert into public.galera_leituras (conta_id, galera_id, avisada, avisada_em) select conta, galera, true, now() from alvo
-    on conflict (conta_id, galera_id) do update set avisada = true, avisada_em = now()
+    insert into public.galera_leituras (conta_id, galera_id, ultima_avisada) select conta, galera, ultima from alvo
+    on conflict (conta_id, galera_id) do update set ultima_avisada = excluded.ultima_avisada
     returning conta_id
   )
   select distinct conta_id from marcadas;
 end $$;
+
+-- O que a notificação mostra: as últimas 8 não lidas de cada galera da conta. Não marca como lida.
+create or replace function public.avisos_chat(p_conta uuid) returns jsonb
+language sql stable set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_build_object('galera', c.galera, 'nome', g.nome, 'mensagens', x.msgs)), '[]')
+  from public.chats_da_conta(p_conta) c
+  left join public.galeras g on g.id = c.galera
+  left join public.galera_leituras l on l.conta_id = p_conta and l.galera_id is not distinct from c.galera
+  cross join lateral (
+    select jsonb_agg(jsonb_build_object('id', m.id, 'conta', m.conta_id, 'voce', false, 'tipo', m.tipo, 'texto', m.texto, 'cartao', m.cartao,
+      'em', m.criada_em, 'nome', public.nome_no_chat(m.conta_id), 'cita', m.cita) order by m.id) as msgs
+    from (
+      select * from (select *, public.cita_no_chat(texto, p_conta) as cita from public.galera_mensagens
+        where galera_id is not distinct from c.galera and id > coalesce(l.ultima_lida, 0)
+          and conta_id <> p_conta and tipo <> 'sistema' and apagada_em is null) t
+      where t.cita or not coalesce(l.silenciada, false) order by t.id desc limit 8
+    ) m
+  ) x
+  where x.msgs is not null
+$$;
 
 -- "Fulano entrou" e "Fulano saiu". Quem entra começa com tudo lido, para não ser avisado de conversa antiga.
 create or replace function public.anotar_no_chat(p_conta uuid, p_galera uuid, p_entrou boolean) returns void
@@ -487,10 +523,10 @@ create trigger contas_chat after update of ativo on public.contas for each row w
 
 revoke execute on function public.chats_da_conta(uuid), public.no_chat(uuid, uuid), public.modera_chat(uuid, uuid), public.travar_chat(uuid, uuid),
   public.enviar_mensagem(uuid, uuid, uuid, text, text, jsonb), public.ler_chat(uuid, uuid, bigint, bigint), public.apagar_mensagem(uuid, uuid, bigint),
-  public.silenciar_chat(uuid, uuid, boolean), public.resumo_chats(uuid), public.rodar_chat(), public.anotar_no_chat(uuid, uuid, boolean),
+  public.silenciar_chat(uuid, uuid, boolean), public.resumo_chats(uuid), public.rodar_chat(), public.nome_no_chat(uuid), public.cita_no_chat(text, uuid), public.avisos_chat(uuid), public.anotar_no_chat(uuid, uuid, boolean),
   public.chat_membros(), public.chat_principal() from public, anon, authenticated;
 grant execute on function public.chats_da_conta(uuid), public.no_chat(uuid, uuid), public.modera_chat(uuid, uuid), public.travar_chat(uuid, uuid),
   public.enviar_mensagem(uuid, uuid, uuid, text, text, jsonb), public.ler_chat(uuid, uuid, bigint, bigint), public.apagar_mensagem(uuid, uuid, bigint),
-  public.silenciar_chat(uuid, uuid, boolean), public.resumo_chats(uuid), public.rodar_chat(), public.anotar_no_chat(uuid, uuid, boolean),
+  public.silenciar_chat(uuid, uuid, boolean), public.resumo_chats(uuid), public.rodar_chat(), public.nome_no_chat(uuid), public.cita_no_chat(text, uuid), public.avisos_chat(uuid), public.anotar_no_chat(uuid, uuid, boolean),
   public.chat_membros(), public.chat_principal() to service_role;
 notify pgrst, 'reload schema';

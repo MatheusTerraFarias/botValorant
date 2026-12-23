@@ -47,7 +47,6 @@ private const val CANAL_LOJA = "loja_nova"
 private const val CANAL_LOGIN = "login"
 private const val CANAL_CONTA_NOVA = "conta_nova"
 private const val CANAL_GALERA_ENTROU = "galera_entrou"
-private const val CANAL_CHAT = "chat"
 private const val CANAL_ATUALIZACAO = "atualizacao"
 private const val NOME_GENERICO = "Uma skin da sua lista"
 
@@ -325,9 +324,6 @@ internal suspend fun verificarLoja(ctx: Context): Boolean {
 
 private const val CHAVE_TIPO = "tipo"
 
-/** A notificação do chat abre direto a aba Galera. */
-const val EXTRA_GALERA = "abrir_galera"
-
 /** Tipos de aviso que o servidor empurra (o `tipo` da mensagem do Firebase). */
 const val AVISO_LOJA = "loja"
 const val AVISO_ATUALIZACAO = "atualizacao"
@@ -353,7 +349,6 @@ class AvisoAgora(contexto: Context, params: WorkerParameters) : CoroutineWorker(
                 AVISO_LOGIN -> if (avisosConfig(ctx).login) mostrarAviso(ctx, MSG_LOGIN_EXPIROU, CANAL_LOGIN, "Login")
                 AVISO_CONTA_NOVA -> mostrarAviso(ctx, "👋 Alguém pediu para entrar na Galera. Responda na Galera, em ⋮ > Solicitações.", CANAL_CONTA_NOVA, "Pedidos para entrar")
                 AVISO_GALERA_ENTROU -> mostrarAviso(ctx, "🎉 Alguém entrou na sua galera. Veja quem é na aba Galera.", CANAL_GALERA_ENTROU, "Entraram na sua galera")
-                AVISO_CHAT -> mostrarAviso(ctx, "💬 Mensagem nova na sua galera", CANAL_CHAT, "Chat da galera", naGalera = true)
             }
         } catch (e: CancellationException) {
             throw e
@@ -441,7 +436,7 @@ private fun agendarRetentativaAviso(ctx: Context, tentativa: Int) {
     WorkManager.getInstance(ctx).enqueueUniqueWork(NOME_TRABALHO, ExistingWorkPolicy.APPEND_OR_REPLACE, pedido)
 }
 
-private fun mostrarAviso(ctx: Context, texto: String, canal: String = CANAL, nomeCanal: String = "Lista de desejos", naGalera: Boolean = false) {
+private fun mostrarAviso(ctx: Context, texto: String, canal: String = CANAL, nomeCanal: String = "Lista de desejos") {
     if (Build.VERSION.SDK_INT >= 33 &&
         ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) !=
         PackageManager.PERMISSION_GRANTED
@@ -453,8 +448,8 @@ private fun mostrarAviso(ctx: Context, texto: String, canal: String = CANAL, nom
     )
     val abrir = PendingIntent.getActivity(
         ctx,
-        if (naGalera) 1 else 0, // número próprio: senão todos os avisos abririam o mesmo lugar
-        Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra(EXTRA_GALERA, naGalera),
+        0,
+        Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
     val aviso = NotificationCompat.Builder(ctx, canal)

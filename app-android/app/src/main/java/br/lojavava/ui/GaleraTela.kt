@@ -122,6 +122,9 @@ internal fun GaleraTela(
     aoDecidir: suspend (ContaNova, aprovar: Boolean) -> String = { _, _ -> "" },
     topo: @Composable (abrirSolicitacoes: () -> Unit) -> Unit = {},
     naoLidas: Int = 0,
+    /** Veio da notificação de uma mensagem. */
+    abrirNoChat: Boolean = false,
+    aoAbrirNoChat: () -> Unit = {},
     /** A conversa; [voltarAoRanking] para quando a pessoa sai da galera com ela aberta. */
     chat: @Composable (cat: CatalogoGalera, toques: ToquesDoChat, voltarAoRanking: () -> Unit) -> Unit = { _, _, _ -> },
 ) {
@@ -142,6 +145,16 @@ internal fun GaleraTela(
     // Partida tocada na conversa: id, RR e de quem é (o placar abre do lado dessa pessoa).
     var partidaDoChat by remember { mutableStateOf<Triple<String, Int?, String>?>(null) }
     var solicitacoesAbertas by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(abrirNoChat) {
+        if (abrirNoChat) {
+            aberto = null
+            partidaDoChat = null
+            solicitacoesAbertas = false
+            hallAberto = false
+            noChat = true
+            aoAbrirNoChat()
+        }
+    }
     // Fica aqui (sempre na composição, salvável): a rolagem volta igual do membro.
     val estadoLista = rememberLazyListState()
 

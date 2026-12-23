@@ -52,7 +52,19 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import br.lojavava.galera.marcados
+import br.lojavava.galera.marcar
+import br.lojavava.galera.nomeParaMarcar
+import br.lojavava.galera.sugestoes
+import br.lojavava.push.conversaNaTela
+import br.lojavava.push.tirarAvisoDoChat
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
@@ -98,9 +110,17 @@ internal fun ChatTela(
     aoAnexar: () -> Unit,
 ) {
     val dono = LocalLifecycleOwner.current
+    val ctx = LocalContext.current
     LaunchedEffect(vm, galera) {
         dono.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            vm.acompanhar(galera)
+            val esta = galera.orEmpty()
+            conversaNaTela = esta
+            tirarAvisoDoChat(ctx, galera)
+            try {
+                vm.acompanhar(galera)
+            } finally {
+                if (conversaNaTela == esta) conversaNaTela = null
+            }
             aoSair()
         }
     }
@@ -126,8 +146,9 @@ internal fun ChatTela(
     // Quem está lendo o fim acompanha as novas; quem rolou para cima fica onde está. A própria mensagem sempre aparece.
     LaunchedEffect(ultima?.id, lido.envios.size) { if (noFim || lido.envios.isNotEmpty()) lista.scrollToItem(0) }
     val escopo = rememberCoroutineScope()
-    val ctx = LocalContext.current
     val cards = remember(membros) { membros.associateBy { it.id } }
+    val nomes = remember(membros) { membros.map(::nomeParaMarcar) }
+    val outros = remember(membros) { membros.filter { !it.voce }.map(::nomeParaMarcar) }
 
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -143,7 +164,7 @@ internal fun ChatTela(
                         if (m.tipo == "sistema") {
                             LinhaDoMeio("${m.nome} ${m.texto} · ${horaDaMensagem(m.em)}")
                         } else {
-                            LinhaMensagem(m, abreBloco(anterior, m), cards[m.conta]?.let { cat.card(it) }, cat, toques, podeApagar = m.voce || lido.modera) {
+                            LinhaMensagem(m, abreBloco(anterior, m), cards[m.conta]?.let { cat.card(it) }, nomes, cat, toques, podeApagar = m.voce || lido.modera) {
                                 escopo.launch { vm.apagar(m.id)?.let { Toast.makeText(ctx, it, Toast.LENGTH_LONG).show() } }
                             }
                         }
@@ -164,7 +185,7 @@ internal fun ChatTela(
         val prefs = remember { ctx.getSharedPreferences("chat", Context.MODE_PRIVATE) }
         var avisoVisto by remember { mutableStateOf(prefs.getBoolean("aviso_visto", false)) }
         if (avisoVisto) {
-            CampoMensagem(vm.rascunho, { vm.rascunho = limitarMensagem(it) }, aoAnexar) {
+            CampoMensagem(vm.rascunho, outros, { vm.rascunho = limitarMensagem(it) }, aoAnexar) {
                 vm.enviar(vm.rascunho)
                 vm.rascunho = ""
             }
@@ -192,14 +213,32 @@ private fun AvisoDePrivacidade(aoAceitar: () -> Unit) {
 }
 
 @Composable
-private fun CampoMensagem(texto: String, aoMudar: (String) -> Unit, aoAnexar: () -> Unit, aoEnviar: () -> Unit) {
+private fun CampoMensagem(texto: String, nomes: List<String>, aoMudar: (String) -> Unit, aoAnexar: () -> Unit, aoEnviar: () -> Unit) {
+    var campo by remember { mutableStateOf(TextFieldValue(texto, TextRange(texto.length))) }
+    // Enviou, trocou de galera ou passou do limite: quem manda é o rascunho.
+    if (campo.text != texto) campo = TextFieldValue(texto, TextRange(minOf(campo.selection.end, texto.length)))
+    val sugeridos = if (campo.selection.collapsed) sugestoes(texto, campo.selection.end, nomes) else emptyList()
+    if (sugeridos.isNotEmpty()) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            sugeridos.forEach { nome ->
+                ChipCortado("@$nome", false) {
+                    val (novo, cursor) = marcar(texto, campo.selection.end, nome)
+                    campo = TextFieldValue(novo, TextRange(cursor))
+                    aoMudar(novo)
+                }
+            }
+        }
+    }
     val pode = texto.isNotBlank()
     val letras = texto.codePointCount(0, texto.length)
     Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.Bottom) {
         IconButton(onClick = aoAnexar) { Icon(Icons.Outlined.Add, contentDescription = "Compartilhar partida, números, maestria ou loja", tint = Destaque) }
         BasicTextField(
-            value = texto,
-            onValueChange = aoMudar,
+            value = campo,
+            onValueChange = {
+                campo = it
+                aoMudar(it.text)
+            },
             maxLines = 5,
             textStyle = TextStyle(color = Texto, fontSize = 15.sp),
             cursorBrush = SolidColor(AcentoVal),
@@ -231,7 +270,7 @@ private val LarguraFala = 280.dp
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun LinhaMensagem(m: Mensagem, abre: Boolean, card: String?, cat: CatalogoGalera, toques: ToquesDoChat, podeApagar: Boolean, aoApagar: () -> Unit) {
+private fun LinhaMensagem(m: Mensagem, abre: Boolean, card: String?, nomes: List<String>, cat: CatalogoGalera, toques: ToquesDoChat, podeApagar: Boolean, aoApagar: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().padding(top = if (abre) 10.dp else 3.dp),
@@ -257,7 +296,7 @@ private fun LinhaMensagem(m: Mensagem, abre: Boolean, card: String?, cat: Catalo
                         onClick = tocar ?: {},
                     ),
                 ) {
-                    if (m.tipo == "texto") Fala(m.texto.orEmpty(), horaDaMensagem(m.em)) else CartaoDoChat(m, cat)
+                    if (m.tipo == "texto") Fala(m.texto.orEmpty(), horaDaMensagem(m.em), nomes) else CartaoDoChat(m, cat)
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = CartaoAlto) {
                     DropdownMenuItem(text = { Text("Apagar para todos", color = Perigo) }, onClick = { menu = false; aoApagar() })
@@ -268,9 +307,16 @@ private fun LinhaMensagem(m: Mensagem, abre: Boolean, card: String?, cat: Catalo
 }
 
 @Composable
-private fun Fala(texto: String, rodape: String) {
+private fun Fala(texto: String, rodape: String, nomes: List<String> = emptyList()) {
+    val cor = Destaque
+    val comMarcados = remember(texto, nomes, cor) {
+        buildAnnotatedString {
+            append(texto)
+            marcados(texto, nomes).forEach { addStyle(SpanStyle(color = cor, fontWeight = FontWeight.Bold), it.first, it.last + 1) }
+        }
+    }
     Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-        Text(texto, color = Texto, fontSize = 15.sp)
+        Text(comMarcados, color = Texto, fontSize = 15.sp)
         Text(rodape, color = TextoFraco, fontSize = 11.sp, modifier = Modifier.align(Alignment.End))
     }
 }

@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type CartaoPronto, type Mensagem, type Opcao, type Pagina, abreBloco, horaDe, juntar, outroDia, rotuloDoDia } from "@/lib/chat-lista";
+import { marcar, pedacos, sugestoes } from "@/lib/mencao";
 import { useGuardado } from "../../guardado";
 
-export type Pessoa = { card: string | null; puuid: string | null; href: string };
+export type Pessoa = { nome: string; voce: boolean; card: string | null; puuid: string | null; href: string };
 type Campos = Record<string, string | number>;
 /** O que foi mandado e ainda não voltou do servidor. `entregue`: ele já aceitou. */
 type Envio = { chave: string; campos: Campos; erro?: string; entregue?: boolean };
@@ -28,6 +29,8 @@ export function Conversa({ galera, pessoas }: { galera: string | null; pessoas: 
   const atual = useRef<{ ultima?: number; entregues: Set<string>; movimento: number }>({ entregues: new Set(), movimento: 0 });
   const fila = useRef<Promise<unknown>>(Promise.resolve()), fim = useRef<HTMLDivElement>(null);
   const router = useRouter();
+  const nomes = useMemo(() => Object.values(pessoas).map((p) => p.nome), [pessoas]);
+  const outros = useMemo(() => Object.values(pessoas).filter((p) => !p.voce).map((p) => p.nome), [pessoas]);
 
   const pedir = useCallback(async <T,>(campos: object): Promise<T> => {
     const r = await fetch("/api/site/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...(galera && { galera }), ...campos }) });
@@ -131,7 +134,7 @@ export function Conversa({ galera, pessoas }: { galera: string | null; pessoas: 
                 <Fragment key={m.id}>
                   {outroDia(antes, m) && <li className="fraco conversa-meio">{rotuloDoDia(m.em)}</li>}
                   {m.tipo === "sistema" ? <li className="fraco conversa-meio">{m.nome} {m.texto} às {horaDe(m.em)}</li>
-                    : <Fala m={m} abre={abreBloco(antes, m)} de={pessoas[m.conta]} aoApagar={m.voce || modera ? () => apagar(m) : undefined} />}
+                    : <Fala m={m} nomes={nomes} abre={abreBloco(antes, m)} de={pessoas[m.conta]} aoApagar={m.voce || modera ? () => apagar(m) : undefined} />}
                 </Fragment>
               );
             })}
@@ -155,7 +158,7 @@ export function Conversa({ galera, pessoas }: { galera: string | null; pessoas: 
       </div>
       <p className="so-leitor" role="status">{aviso}</p>
       {semConexao && mensagens && <p className="ruim conversa-queda" role="status">Sem conexão. Tentando de novo…</p>}
-      {aceito && (aceito.length ? <Escrever aoEnviar={enviar} pedir={pedir} /> : (
+      {aceito && (aceito.length ? <Escrever nomes={outros} aoEnviar={enviar} pedir={pedir} /> : (
         <div className="conversa-aviso">
           <strong>Antes de escrever</strong>
           <p>Todos da galera leem o que você mandar, e quem entrar depois também. As mensagens ficam 30 dias no servidor do HavenHub e não são cifradas de ponta a ponta: quem cuida do HavenHub consegue ler. Não mande senhas.</p>
@@ -166,14 +169,14 @@ export function Conversa({ galera, pessoas }: { galera: string | null; pessoas: 
   );
 }
 
-function Fala({ m, abre, de, aoApagar }: { m: Mensagem; abre: boolean; de?: Pessoa; aoApagar?: () => void }) {
+function Fala({ m, nomes, abre, de, aoApagar }: { m: Mensagem; nomes: string[]; abre: boolean; de?: Pessoa; aoApagar?: () => void }) {
   const foto = de?.card ? <img src={de.card} alt="" className="card-membro" /> : <span className="card-membro" />;
   return (
     <li className={`fala${m.voce ? " minha" : ""}${abre ? " abre" : ""}`}>
       {!m.voce && abre && foto}
       {abre && (m.voce ? <span className="so-leitor">Você:</span> : de ? <Link href={de.href} className="fala-nome">{m.nome}</Link> : <span className="fala-nome">{m.nome}</span>)}
       <div className="fala-corpo">
-        {m.tipo === "texto" ? <p>{m.texto}</p> : m.cartao ? <Cartao c={m.cartao} de={m.voce ? null : de?.puuid} /> : <p className="fraco">Atualize a página para ver esta mensagem.</p>}
+        {m.tipo === "texto" ? <p>{pedacos(m.texto ?? "", nomes).map((t, i) => (i % 2 ? <strong key={i} className="marcado">{t}</strong> : t))}</p> : m.cartao ? <Cartao c={m.cartao} de={m.voce ? null : de?.puuid} /> : <p className="fraco">Atualize a página para ver esta mensagem.</p>}
         <span className="fala-hora">{horaDe(m.em)}</span>
       </div>
       {aoApagar && <button type="button" className="fala-apagar" onClick={aoApagar}>Apagar</button>}
@@ -200,12 +203,20 @@ function Cartao({ c, de }: { c: CartaoPronto; de?: string | null }) {
 const TIPOS = [["partida", "Partida", "Uma das suas últimas"], ["numeros", "Meus números", "K/D, HS, vitórias e elo da semana"], ["maestria", "Maestria", "O nível de um agente"], ["loja", "Loja", "Uma skin da sua loja de hoje"]] as const;
 const VAZIO: Record<string, string> = { partida: "Nenhuma partida sua chegou ao HavenHub ainda.", maestria: "A Riot não mostrou a sua maestria agora.", loja: "A sua loja de hoje ainda não chegou ao HavenHub." };
 
-function Escrever({ aoEnviar, pedir }: { aoEnviar: (campos: Campos) => void; pedir: <T>(campos: object) => Promise<T> }) {
+function Escrever({ nomes, aoEnviar, pedir }: { nomes: string[]; aoEnviar: (campos: Campos) => void; pedir: <T>(campos: object) => Promise<T> }) {
   const [texto, setTexto] = useState("");
+  const [cursor, setCursor] = useState(0);
+  const campo = useRef<HTMLTextAreaElement>(null);
   const [tipo, setTipo] = useState<string | null>(null);
   const [opcoes, setOpcoes] = useState<Opcao[] | string | null>(null);
   const janela = useRef<HTMLDialogElement>(null), pedido = useRef("");
   const n = letras(texto).length;
+  const sugeridos = sugestoes(texto, cursor, nomes);
+  const marcarPessoa = (nome: string) => {
+    const [novo, onde] = marcar(texto, cursor, nome);
+    setTexto(letras(novo).slice(0, MAXIMO).join("")); setCursor(onde);
+    requestAnimationFrame(() => { campo.current?.focus(); campo.current?.setSelectionRange(onde, onde); });
+  };
   const mandar = () => {
     if (!texto.trim()) return;
     aoEnviar({ texto });
@@ -221,12 +232,13 @@ function Escrever({ aoEnviar, pedir }: { aoEnviar: (campos: Campos) => void; ped
   };
   return (
     <form className="escrever" onSubmit={(e) => { e.preventDefault(); mandar(); }}>
+      {sugeridos.length > 0 && <div className="marcar" role="group" aria-label="Marcar alguém">{sugeridos.map((nome) => <button key={nome} type="button" className="botao-quieto" onClick={() => marcarPessoa(nome)}>@{nome}</button>)}</div>}
       <button type="button" className="botao-quieto escrever-mais" aria-label="Mandar partida, números, maestria ou loja" onClick={() => { setTipo(null); janela.current?.showModal(); }}>
         <svg className="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
       </button>
       <label>
         <span className="so-leitor">Mensagem</span>
-        <textarea value={texto} rows={1} placeholder="Mensagem" onChange={(e) => setTexto(letras(e.target.value).slice(0, MAXIMO).join(""))}
+        <textarea ref={campo} onSelect={(e) => setCursor(e.currentTarget.selectionEnd)} value={texto} rows={1} placeholder="Mensagem" onChange={(e) => setTexto(letras(e.target.value).slice(0, MAXIMO).join(""))}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); mandar(); } }} />
         {n > MAXIMO - 50 && <span className="fraco">{n}/{MAXIMO}</span>}
       </label>

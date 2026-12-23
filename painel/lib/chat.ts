@@ -70,6 +70,7 @@ async function montarCartao(conta: string, tipo: unknown, p: Record<string, unkn
 /** Tudo o que se faz no chat de uma galera. Quem está nela é conferido no banco, dentro da mesma operação. */
 export async function chat(conta: string, entrada: unknown): Promise<Resposta> {
   const p = (entrada ?? {}) as Record<string, unknown>;
+  if (p.acao === "avisos") return { status: 200, corpo: { galeras: (await funcao("avisos_chat", { p_conta: conta })) ?? [] } };
   const galera = p.galera === undefined ? null : uuid(p.galera);
   if (p.galera !== undefined && !galera) return INVALIDO;
   const quem = { p_conta: conta, p_galera: galera };

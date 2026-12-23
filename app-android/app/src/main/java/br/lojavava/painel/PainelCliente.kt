@@ -10,6 +10,8 @@ import br.lojavava.galera.ResumoChat
 import br.lojavava.galera.PaginaChat
 import br.lojavava.galera.FonteChat
 import br.lojavava.galera.parsePaginaChat
+import br.lojavava.galera.AvisoChat
+import br.lojavava.galera.parseAvisosChat
 import br.lojavava.galera.Membro
 import br.lojavava.galera.PartidaMembro
 import br.lojavava.galera.parseGrupo
@@ -219,6 +221,9 @@ class PainelCliente(
         val desde = listOfNotNull(depois?.let { "depois" to it }, antes?.let { "antes" to it }).toTypedArray()
         return parsePaginaChat(postar("chat", *daGalera(galera), *desde, "chave" to chave, "acao" to "ler"))
     }
+
+    /** As não lidas de todas as galeras, para a notificação; não marca como lidas. */
+    suspend fun avisosDoChat(chave: String): List<AvisoChat> = parseAvisosChat(postar("chat", "chave" to chave, "acao" to "avisos"))
 
     override suspend fun enviarNoChat(chave: String, galera: String?, envio: String, campos: Map<String, Any>): Long =
         postar("chat", *campos.toList().toTypedArray(), *daGalera(galera), "chave" to chave, "acao" to "enviar", "envio" to envio)

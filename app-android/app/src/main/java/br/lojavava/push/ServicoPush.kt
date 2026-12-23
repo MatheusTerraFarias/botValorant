@@ -18,8 +18,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.OkHttpClient
+import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 
 /**
@@ -29,7 +31,9 @@ import kotlin.coroutines.resume
 class ServicoPush : FirebaseMessagingService() {
     override fun onMessageReceived(mensagem: RemoteMessage) {
         when (val tipo = mensagem.data["tipo"]) {
-            AVISO_LOJA, AVISO_ATUALIZACAO, AVISO_LOGIN, AVISO_CONTA_NOVA, AVISO_GALERA_ENTROU, AVISO_CHAT -> enfileirarAvisoAgora(applicationContext, tipo)
+            AVISO_LOJA, AVISO_ATUALIZACAO, AVISO_LOGIN, AVISO_CONTA_NOVA, AVISO_GALERA_ENTROU -> enfileirarAvisoAgora(applicationContext, tipo)
+            // Aqui mesmo, sem fila: conversa tem pressa, e o Android dá uns 10 segundos para isto.
+            AVISO_CHAT -> runBlocking { avisarConversas(applicationContext, PainelCliente(OkHttpClient.Builder().callTimeout(8, TimeUnit.SECONDS).build())) }
         }
     }
 

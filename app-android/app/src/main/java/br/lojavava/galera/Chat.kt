@@ -50,7 +50,22 @@ data class Mensagem(
     val cartao: JsonObject?,
     /** Hora do servidor, em ms. */
     val em: Long,
+    /** Marca você com "@"; só vem preenchido nos avisos. */
+    val cita: Boolean = false,
 )
+
+/** As não lidas de uma galera ([galera] null = a principal, sem [nome]), para a notificação. */
+data class AvisoChat(val galera: String?, val nome: String?, val mensagens: List<Mensagem>)
+
+/** O que a notificação mostra no lugar de um cartão. */
+fun textoDoAviso(m: Mensagem): String = when (m.tipo) {
+    "texto" -> m.texto.orEmpty()
+    "partida" -> "Mandou uma partida"
+    "numeros" -> "Mandou os números da semana"
+    "maestria" -> "Mandou uma maestria"
+    "loja" -> "Mandou uma skin da loja"
+    else -> "Mandou uma mensagem"
+}
 
 data class PaginaChat(val mensagens: List<Mensagem>, val apagadas: Set<Long>, val modera: Boolean)
 
@@ -69,10 +84,18 @@ interface FonteChat {
 
 /** Mensagem que não dá para ler (formato novo) é pulada, sem derrubar a conversa. */
 fun parsePaginaChat(o: JsonObject): PaginaChat = PaginaChat(
-    mensagens = (o["mensagens"] as? JsonArray).orEmpty().mapNotNull { runCatching { it.jsonObject.mensagem() }.getOrNull() },
+    mensagens = o.mensagens(),
     apagadas = (o["apagadas"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.longOrNull }.toSet(),
     modera = (o["modera"] as? JsonPrimitive)?.booleanOrNull == true,
 )
+
+/** Galera sem nenhuma mensagem que dê para ler fica de fora. */
+fun parseAvisosChat(o: JsonObject): List<AvisoChat> = (o["galeras"] as? JsonArray).orEmpty().mapNotNull { g ->
+    val galera = g as? JsonObject ?: return@mapNotNull null
+    AvisoChat(galera.textoDe("galera"), galera.textoDe("nome"), galera.mensagens()).takeIf { it.mensagens.isNotEmpty() }
+}
+
+private fun JsonObject.mensagens() = (this["mensagens"] as? JsonArray).orEmpty().mapNotNull { runCatching { it.jsonObject.mensagem() }.getOrNull() }
 
 private fun JsonObject.mensagem() = Mensagem(
     id = getValue("id").jsonPrimitive.long,
@@ -83,6 +106,7 @@ private fun JsonObject.mensagem() = Mensagem(
     texto = (this["texto"] as? JsonPrimitive)?.contentOrNull,
     cartao = this["cartao"] as? JsonObject,
     em = OffsetDateTime.parse(getValue("em").jsonPrimitive.content).toInstant().toEpochMilli(),
+    cita = simDe("cita") == true,
 )
 
 /** Corta no limite do servidor, que conta letras (um emoji é uma), sem partir um emoji ao meio. */
@@ -105,6 +129,13 @@ data class EstadoChat(
     /** Saiu ou foi removida com o chat aberto. */
     val fora: Boolean = false,
 )
+
+fun motivoDaFalha(e: Exception): String = when (e) {
+    is Recusado -> e.message ?: "Não enviada."
+    is MuitosPedidos -> "Muitas mensagens seguidas. Espere meio minuto."
+    is SemPermissao -> "Você não está mais nesta galera."
+    else -> "Não enviada. Confira a internet."
+}
 
 /** A conversa da galera aberta. Só pergunta ao servidor enquanto [acompanhar] roda, isto é, com o chat na tela. */
 class ChatViewModel(
@@ -219,7 +250,7 @@ class ChatViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            motivo(e)
+            motivoDaFalha(e)
         }
     }
 
@@ -243,7 +274,7 @@ class ChatViewModel(
                 } catch (ex: CancellationException) {
                     throw ex
                 } catch (ex: Exception) {
-                    trocar(e.chave) { it.copy(erro = motivo(ex)) }
+                    trocar(e.chave) { it.copy(erro = motivoDaFalha(ex)) }
                 }
             }
         }
@@ -262,13 +293,6 @@ class ChatViewModel(
         } catch (_: Exception) {
             "Não deu para apagar agora. Tente de novo."
         }
-    }
-
-    private fun motivo(e: Exception): String = when (e) {
-        is Recusado -> e.message ?: "Não enviada."
-        is MuitosPedidos -> "Muitas mensagens seguidas. Espere meio minuto."
-        is SemPermissao -> "Você não está mais nesta galera."
-        else -> "Não enviada. Confira a internet."
     }
 
     /** Muda o estado só se a galera aberta ainda é a mesma de quando o pedido saiu. */

@@ -10,7 +10,7 @@ import requests
 from valorant_bot.config import carregar, configurar_logging
 from valorant_bot.historico import RepoHistorico
 from valorant_bot.main import rodar
-from valorant_bot.push import TIPO_ATUALIZACAO, TIPO_CHAT, TIPO_CONTA_NOVA, TIPO_GALERA_ENTROU, criar_push
+from valorant_bot.push import TIPO_ATUALIZACAO, TIPO_CONTA_NOVA, TIPO_GALERA_ENTROU, criar_push
 from valorant_bot.stats import RepoStats
 
 log = logging.getLogger(__name__)
@@ -117,22 +117,6 @@ def avisar_donos(repo_pedidos, push) -> None:
         log.warning("Falha ao avisar quem criou a galera: %s", type(e).__name__)
 
 
-def avisar_chat(url: str, key: str, push) -> None:
-    """Apaga as mensagens com mais de 30 dias e avisa quem tem conversa nova (o banco escolhe quem e já marca). Nunca levanta."""
-    try:
-        r = requests.post(
-            url.rstrip("/") + "/rest/v1/rpc/rodar_chat",
-            json={},
-            headers={"apikey": key, "Authorization": f"Bearer {key}"},
-            timeout=TIMEOUT,
-        )
-        r.raise_for_status()
-        for conta_id in r.json():
-            push.empurrar(TIPO_CHAT, conta_id)
-    except Exception as e:
-        log.warning("Falha ao cuidar do chat: %s", type(e).__name__)
-
-
 def main() -> int:
     configurar_logging()
     cfg = carregar()
@@ -150,7 +134,6 @@ def main() -> int:
         for tipo in (TIPO_ATUALIZACAO, TIPO_CONTA_NOVA):
             processar(RepoPedidos(cfg.sb_url, cfg.sb_key, "pedidos_push", tipo), lambda: executar_push(push, tipo))
         avisar_donos(RepoPedidos(cfg.sb_url, cfg.sb_key, "pedidos_push", TIPO_GALERA_ENTROU), push)
-        avisar_chat(cfg.sb_url, cfg.sb_key, push)
     return 0
 
 

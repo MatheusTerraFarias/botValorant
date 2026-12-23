@@ -78,6 +78,9 @@
             </intent-filter>
         </service>
 
+        <!-- A resposta escrita na notificação do chat -->
+        <receiver android:name=".push.RespostaChat" android:exported="false" />
+
         <!-- Entrega o APK da atualização ao instalador do Android -->
         <provider
             android:name="androidx.core.content.FileProvider"

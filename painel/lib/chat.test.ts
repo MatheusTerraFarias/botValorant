@@ -127,5 +127,11 @@ describe("apagar e silenciar", () => {
     banco["rpc/silenciar_chat"] = false;
     expect((await chat(EU, { acao: "silenciar" })).status).toBe(403);
   });
+  it("avisos: as não lidas de todas as galeras, sem marcar como lidas", async () => {
+    banco["rpc/avisos_chat"] = [{ galera: null, nome: null, mensagens: [] }];
+    expect(await chat(EU, { acao: "avisos" })).toEqual({ status: 200, corpo: { galeras: banco["rpc/avisos_chat"] } });
+    expect(pedido("rpc/avisos_chat")![2].body).toEqual({ p_conta: EU });
+    expect(pedido("rpc/ler_chat")).toBeUndefined();
+  });
   it("ação desconhecida dá 400", async () => expect((await chat(EU, { acao: "x" })).status).toBe(400));
 });

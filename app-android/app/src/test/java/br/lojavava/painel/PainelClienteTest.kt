@@ -3,6 +3,7 @@ package br.lojavava.painel
 import br.lojavava.historico.DiaHistorico
 import br.lojavava.loja.Oferta
 import br.lojavava.galera.ResumoChat
+import br.lojavava.galera.textoDoAviso
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -462,6 +463,19 @@ class PainelClienteTest {
         assertTrue(runCatching { cliente.lerChat("K", "g") }.exceptionOrNull() is SemPermissao)
         servidor.enqueue(MockResponse().setResponseCode(409).setBody("""{"erro":"explica"}"""))
         assertEquals("explica", runCatching { cliente.enviarNoChat("K", null, "e", emptyMap()) }.exceptionOrNull()?.message)
+    }
+
+    @Test
+    fun avisosDoChatTrazemAsNaoLidasDeCadaGalera() = runTest {
+        servidor.enqueue(MockResponse().setBody("""{"galeras":[
+            {"galera":null,"nome":null,"mensagens":[{"id":7,"conta":"a","voce":false,"tipo":"texto","texto":"oi @Eu","cartao":null,"em":"2026-12-23T12:00:00+00:00","nome":"Ana","cita":true}]},
+            {"galera":"g","nome":"Turma","mensagens":[{"id":8,"conta":"b","voce":false,"tipo":"partida","texto":null,"cartao":{},"em":"2026-12-23T12:00:01+00:00","nome":"Bia","cita":false}, {"id":"torta"}]},
+            {"galera":"h","nome":"Vazia","mensagens":[]}]}"""))
+        val avisos = cliente.avisosDoChat("K")
+        assertEquals("""{"chave":"K","acao":"avisos"}""", servidor.takeRequest().body.readUtf8())
+        assertEquals(listOf(null to null, "g" to "Turma"), avisos.map { it.galera to it.nome })
+        assertEquals(listOf(true, false), avisos.map { a -> a.mensagens.single().cita })
+        assertEquals(listOf("oi @Eu", "Mandou uma partida"), avisos.map { textoDoAviso(it.mensagens.single()) })
     }
 
     @Test
