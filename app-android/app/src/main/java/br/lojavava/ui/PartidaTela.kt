@@ -24,6 +24,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -56,12 +57,20 @@ import coil.compose.AsyncImage
 @Composable
 fun PartidaTela(partida: Partida, aoVoltar: () -> Unit, meuNick: String? = null, nicksBot: Map<String, String> = emptyMap()) {
     val grupos = gruposPartida(partida)
+    var aba by rememberSaveable(partida.id) { mutableIntStateOf(0) }
     LazyColumn(
         Modifier.fillMaxSize().background(Fundo),
         contentPadding = PaddingValues(bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         item(key = "cabecalho") { Cabecalho(partida, aoVoltar) }
+        partida.replay?.let { replay ->
+            item(key = "abas") { BarraAbas(listOf("Placar", "Replay no mapa"), aba) { aba = it } }
+            if (aba == 1) {
+                item(key = "replay") { ReplayNoMapa(partida, replay, meuNick, nicksBot) }
+                return@LazyColumn
+            }
+        }
         for (g in grupos) {
             item(key = "titulo-${g.titulo}") {
                 Text(

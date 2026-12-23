@@ -1,8 +1,9 @@
 import "server-only";
 import { type J, lista, num, obj, txt } from "./perfil/json";
+import type { MiniMapa } from "./perfil/replay";
 import { type Contrato, parseContratosAgente } from "./perfil/maestria";
 
-export type MapaInfo = { nome: string; splash: string | null; faixa: string | null };
+export type MapaInfo = { nome: string; splash: string | null; faixa: string | null; mini?: MiniMapa | null };
 export type AgenteInfo = { nome: string; icone: string | null; classe: string | null };
 export type Imagem = { nome: string; imagem: string | null };
 export type Variacao = { id: string; nome: string; imagem: string | null; video: string | null };
@@ -46,9 +47,15 @@ const data = (o: J, k: string) => {
   return Number.isNaN(t) ? null : t;
 };
 
+/** Mapa sem desenho ou sem escala (treino, duelos, Mata-mata em equipe) não tem replay. */
+const miniDe = (m: J): MiniMapa | null => {
+  const imagem = txt(m, "displayIcon"), xm = num(m, "xMultiplier"), ym = num(m, "yMultiplier");
+  return imagem && xm && ym ? { imagem, xm, ym, xs: num(m, "xScalarToAdd") ?? 0, ys: num(m, "yScalarToAdd") ?? 0 } : null;
+};
+
 export const mapas = () =>
   catalogo<Record<string, MapaInfo>>("maps", {}, (ds) =>
-    Object.fromEntries(ds.map((m) => [(txt(m, "mapUrl") ?? "").toLowerCase(), { nome: nome(m), splash: txt(m, "splash"), faixa: txt(m, "listViewIcon") }])));
+    Object.fromEntries(ds.map((m) => [(txt(m, "mapUrl") ?? "").toLowerCase(), { nome: nome(m), splash: txt(m, "splash"), faixa: txt(m, "listViewIcon"), mini: miniDe(m) }])));
 
 export const agentes = () =>
   catalogo<Record<string, AgenteInfo>>("agents", {}, (ds) =>

@@ -1,0 +1,25 @@
+{
+  "matchInfo": {"mapId": "/Game/Maps/Ascent/Ascent", "queueID": "competitive"},
+  "players": [
+    {"subject": "EU", "gameName": "Eu", "teamId": "Blue", "characterId": "add6443a-41bd-e414-f6ad-e58d267f4e95"},
+    {"subject": "rival", "gameName": "Rival", "teamId": "Red", "characterId": "a3bfb853-43b2-7238-a4f1-ad90e9e46bcc"}
+  ],
+  "teams": [{"teamId": "Blue", "won": false, "roundsWon": 1, "roundsPlayed": 2}, {"teamId": "Red", "won": false, "roundsWon": 1, "roundsPlayed": 2}],
+  "roundResults": [
+    {
+      "roundNum": 0, "winningTeam": "Blue", "winningTeamRole": "Attacker", "roundResultCode": "Defuse",
+      "bombPlanter": "rival", "plantRoundTime": 20000, "plantSite": "B", "plantLocation": {"x": 1000, "y": 2000, "z": 0},
+      "plantPlayerLocations": [{"subject": "EU", "viewRadians": 0, "location": {"x": 0, "y": 0}}],
+      "bombDefuser": "EU", "defuseRoundTime": 50000, "defuseLocation": {"x": 0, "y": 0}, "defusePlayerLocations": null
+    },
+    {"roundNum": 1, "winningTeam": "Red", "winningTeamRole": "Attacker", "roundResultCode": "", "bombPlanter": null, "plantRoundTime": 0, "plantSite": "", "plantLocation": {"x": 0, "y": 0}}
+  ],
+  "kills": [
+    {"round": 0, "roundTime": 30000, "killer": "EU", "victim": "rival", "victimLocation": {"x": -1000, "y": 0},
+      "playerLocations": [{"subject": "EU", "viewRadians": 1, "location": {"x": 1000, "y": 2000}}],
+      "finishingDamage": {"damageType": "Weapon", "damageItem": "9C82E19D-4575-0200-1A81-3EACF00CF872"}},
+    {"round": 0, "roundTime": 10000, "killer": "", "victim": "EU", "victimLocation": {"x": 0, "y": 1000}, "playerLocations": [],
+      "finishingDamage": {"damageType": "Ability", "damageItem": "Ultimate"}},
+    {"round": 0, "roundTime": 15000, "killer": "EU", "victim": "rival", "playerLocations": [], "finishingDamage": null}
+  ]
+}

@@ -280,7 +280,7 @@ class Catalogo(
     /** Chave = `mapUrl` em minúsculas (é o `matchInfo.mapId` das partidas). */
     override suspend fun mapas(): Map<String, MapaInfo> = withContext(Dispatchers.IO) {
         dados("maps").mapNotNull { m ->
-            m.texto("mapUrl")?.let { it.lowercase() to MapaInfo(m.nome(), m.texto("splash"), m.texto("listViewIcon")) }
+            m.texto("mapUrl")?.let { it.lowercase() to MapaInfo(m.nome(), m.texto("splash"), m.texto("listViewIcon"), br.lojavava.perfil.miniMapaDe(m)) }
         }.toMap()
     }
 

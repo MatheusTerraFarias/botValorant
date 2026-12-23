@@ -305,7 +305,63 @@ th.coluna-elo, td.coluna-elo { text-align: center; }
 .equipada { max-width: 32rem; }
 .equipada .item-imagem, .equipada .item-imagem img { height: 10rem; }
 /* Como brilhoRaridade no app: faixas na cor da raridade. Andam um período exato (a largura do cartão; 90.63 = 100 × sen 115°), então o laço não tem salto. */
+.replay { margin-top: 1rem; }
+.replay .nosso { --time: var(--destaque); }
+.replay .deles { --time: var(--perigo); }
+.replay button { font: inherit; color: inherit; border: 0; background: var(--cartao); cursor: pointer; }
+.replay-rounds { display: flex; gap: 0.25rem; overflow-x: auto; margin-bottom: 1rem; scrollbar-width: none; }
+.replay .replay-rounds button { flex: 1 0 2.4rem; height: 2.75rem; padding: 0; color: var(--time); font-weight: 600; font-variant-numeric: tabular-nums; border-bottom: 3px solid var(--time); }
+.replay .replay-rounds button:hover { background: var(--cartao-alto); }
+.replay .replay-rounds [aria-pressed="true"] { background: var(--texto); color: var(--fundo); }
+.replay button:focus-visible { outline-offset: -3px; }
+.replay-colunas { display: grid; grid-template-columns: minmax(0, 35rem) minmax(0, 1fr); gap: 1.75rem; align-items: start; }
+.replay h2 { margin: 0; }
+.replay-mapa { position: relative; container-type: size; aspect-ratio: 1; overflow: hidden; background: var(--cartao); clip-path: var(--corte); }
+.replay-mapa > img, .replay-mapa > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.replay-mapa > img { opacity: 0.75; }
+.replay-mapa line { stroke: var(--ouro); stroke-width: 0.8; stroke-dasharray: 1.6 1; }
+.replay-mapa > span { position: absolute; top: 0; left: 0; transform: translate(calc(var(--px) * 1cqw - 50%), calc(var(--py) * 1cqh - 50%)); }
+.replay-pino { width: 2rem; height: 2rem; overflow: hidden; border: 3px solid var(--time); border-radius: 50%; background: var(--fundo); }
+.replay-pino.voce { z-index: 1; width: 2.4rem; height: 2.4rem; outline: 2px solid var(--texto); }
+.replay-pino img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.replay-morto { width: 1rem; height: 1rem; background: var(--time); clip-path: polygon(18% 0, 50% 32%, 82% 0, 100% 18%, 68% 50%, 100% 82%, 82% 100%, 50% 68%, 18% 100%, 0 82%, 32% 50%, 0 18%); }
+.replay-spike { width: 1.4rem; height: 1.4rem; background: var(--ouro); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.replay-controles { display: flex; align-items: center; gap: 0.4rem; margin-top: 0.75rem; }
+.replay-controles button { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; }
+.replay-controles button:hover { background: var(--cartao-alto); }
+.replay-controles button:disabled { cursor: default; color: var(--borda); }
+.replay .replay-controles .tocar { background: var(--destaque); color: var(--fundo); }
+.replay-controles svg { width: 22px; height: 22px; fill: currentColor; }
+.replay time { color: var(--texto-fraco); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.replay-linha { position: relative; flex: 1; height: 44px; margin: 0 0.6rem; background: linear-gradient(var(--borda), var(--borda)) center / 100% 4px no-repeat; }
+.replay-linha i { position: absolute; top: calc(50% - 6px); left: calc((100% - 12px) * var(--i)); width: 12px; height: 12px; border-radius: 50%; background: var(--time); }
+.replay-linha .spike { background: var(--ouro); border-radius: 0; transform: rotate(45deg); }
+.replay-linha [data-atual] { outline: 3px solid var(--texto); }
+.replay-linha input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.replay-linha:has(:focus-visible) { outline: 2px solid var(--destaque); outline-offset: 2px; }
+.replay-lista { margin: 0.75rem 0 1rem; }
+.replay-lista li { border-bottom: 1px solid var(--borda); }
+.replay .replay-lista button { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr) 4.75rem minmax(0, 1fr); align-items: center; gap: 0.4rem; width: 100%; min-height: 3.1rem; padding: 0 0.6rem; text-align: left; background: transparent; }
+.replay .replay-lista button:hover { background: var(--cartao); }
+.replay .replay-lista [aria-current] { background: var(--cartao-alto); box-shadow: inset 3px 0 var(--ouro); }
+.replay-lista [data-futuro] { opacity: 0.55; }
+.replay-lista span { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.replay-lista b { overflow: hidden; color: var(--time); font-weight: 600; font-size: 0.95rem; text-overflow: ellipsis; white-space: nowrap; }
+.replay-lista span > img { width: 30px; height: 30px; flex: none; background: var(--cartao-alto); }
+.replay-lista .fraco { justify-content: center; }
+.replay .replay-lista .replay-arma { width: 100%; height: 1.15rem; object-fit: contain; transform: scaleX(-1); }
+.replay-lista .replay-acao { grid-column: 2 / -1; color: var(--ouro); }
+.replay-legenda { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; }
+.replay-legenda span { display: inline-flex; align-items: center; gap: 0.5rem; }
+.replay-legenda span::before { content: ""; width: 14px; height: 14px; border: 3px solid var(--time); border-radius: 50%; }
+@media (max-width: 56rem) {
+  .replay-colunas { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+  .replay-pino { width: 1.7rem; height: 1.7rem; }
+  .replay-pino.voce { width: 2.1rem; height: 2.1rem; }
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  .replay-pino { transition: transform 0.45s var(--suave); }
   .rara { position: relative; overflow: hidden; container-type: inline-size; }
   .rara::after { content: ""; position: absolute; inset: 0 0 0 -100%; pointer-events: none; background: repeating-linear-gradient(115deg, transparent 0 calc(0.32 * 90.63cqw), color-mix(in srgb, var(--raridade) 42%, transparent) calc(0.5 * 90.63cqw), transparent calc(0.68 * 90.63cqw) 90.63cqw); animation: brilho 2.6s linear infinite; }
 }

@@ -1,4 +1,5 @@
 import { type J, lista, num, obj, txt } from "./json";
+import { type Momento, parseReplay } from "./replay";
 import type { AgenteInfo, MapaInfo } from "../catalogo";
 
 export type UsoArma = { abates: number; rounds: number; roundsGanhos: number };
@@ -46,7 +47,7 @@ export type Jogador = {
   time: string;
   voce: boolean;
 };
-export type Round = { numero: number; seu: boolean; fim: string };
+export type Round = { numero: number; seu: boolean; fim: string; atacando: boolean | null };
 export type Placar = {
   stat: PartidaStat;
   mapa: string;
@@ -54,6 +55,8 @@ export type Placar = {
   meuTime: string | null;
   jogadores: Jogador[];
   rounds: Round[];
+  /** Replay no mapa; null = modo sem rounds, mapa sem escala ou jogador fora da partida. */
+  replay: { imagem: string; rounds: Momento[][] } | null;
 };
 
 const MODOS: Record<string, string> = {
@@ -199,7 +202,9 @@ export function parsePartida(
       numero: i + 1,
       seu: meuTime !== null && txt(r, "winningTeam") === meuTime,
       fim: FIM_ROUND[(txt(r, "roundResultCode") ?? "").trim().toLowerCase()] ?? "Tempo esgotado",
+      atacando: txt(r, "winningTeamRole") ? (txt(r, "winningTeamRole") === "Attacker") === (txt(r, "winningTeam") === meuTime) : null,
     })),
+    replay: infoMapa?.mini && meuTime !== null && resultados.length > 1 ? { imagem: infoMapa.mini.imagem, rounds: parseReplay(json, infoMapa.mini) } : null,
   };
 }
 

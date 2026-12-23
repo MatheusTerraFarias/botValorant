@@ -16,6 +16,16 @@ data class Novidade(
  */
 val NOVIDADES: List<Novidade> = listOf(
     Novidade(
+        codigo = 32,
+        versao = "1.14.0",
+        titulo = "Replay no mapa",
+        secoes = listOf(
+            "Novo" to listOf(
+                "Ao abrir uma partida, toque em Replay no mapa: dá para rever cada round visto de cima, abate por abate, com quem matou quem, de onde, com qual arma e onde a spike foi plantada.",
+            ),
+        ),
+    ),
+    Novidade(
         codigo = 31,
         versao = "1.13.1",
         titulo = "Aviso de login vencido",

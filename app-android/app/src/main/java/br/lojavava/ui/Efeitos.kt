@@ -107,6 +107,19 @@ data class FormaParalelogramo(val inclinacao: Dp) : Shape {
     }
 }
 
+/** Losango (a spike no replay). */
+object FormaLosango : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline = Outline.Generic(
+        Path().apply {
+            moveTo(size.width / 2f, 0f)
+            lineTo(size.width, size.height / 2f)
+            lineTo(size.width / 2f, size.height)
+            lineTo(0f, size.height / 2f)
+            close()
+        },
+    )
+}
+
 /** Hexágono (ícones de agente). */
 object FormaHexagono : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {

@@ -9,7 +9,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 /** Mapa do catálogo: nome, arte grande (`splash`, topo do placar) e faixa (`listViewIcon`, lista). */
-data class MapaInfo(val nome: String, val splash: String?, val faixa: String?)
+data class MapaInfo(val nome: String, val splash: String?, val faixa: String?, val mini: MiniMapa? = null)
 
 /** Agente do catálogo: nome, ícone (`displayIcon`) e função pt-BR (`role.displayName`; null = sem função). */
 data class AgenteInfo(val nome: String, val icone: String?, val classe: String? = null)
@@ -97,6 +97,8 @@ data class Partida(
     val temporada: String? = null,
     /** Armas e aliados; null = fora da partida. */
     val extra: ExtraPartida? = null,
+    /** Replay no mapa; null = modo sem rounds, mapa sem escala ou jogador fora da partida. */
+    val replay: ReplayPartida? = null,
 ) {
     /** % de tiros na cabeça; null se não houve tiro. */
     val hs: Int? get() = hsPercentual(tirosCabeca, tirosTotal)
@@ -116,6 +118,8 @@ data class RoundInfo(
     val plantou: Boolean,
     val desarmou: Boolean,
     val abates: List<AbateInfo>,
+    /** Se o seu time atacava; null = sem dado. */
+    val atacando: Boolean? = null,
 )
 
 /** `roundResultCode` da Riot → texto pt-BR; vazio/desconhecido = "Tempo esgotado". */
@@ -286,11 +290,12 @@ fun parsePartida(
         tirosPerna = corpoEPernas?.second ?: 0,
         mapaId = caminhoMapa.lowercase(),
         agenteId = jogador?.texto("characterId")?.lowercase() ?: "",
-        detalhesRounds = parseRounds(json, porSubject),
+        detalhesRounds = parseRounds(json, porSubject, meuTimeId),
         dano = jogador?.let { danoDe(json, puuid) },
         duracaoMs = info?.let { (it["gameLengthMillis"] as? JsonPrimitive)?.content?.toLongOrNull() },
         temporada = info?.texto("seasonId")?.lowercase(),
         extra = jogador?.let { extraDe(json, puuid, meuTimeId, todos) },
+        replay = infoMapa?.mini?.takeIf { meuTimeId != null && json.lista("roundResults").size > 1 }?.let { ReplayPartida(it.imagem, parseReplay(json, it)) },
     )
 }
 
@@ -357,7 +362,7 @@ private fun extraDe(json: JsonObject, puuid: String, meuTime: String?, todos: Li
 }
 
 /** Abates de [json]: `kills[]` da raiz ou, sem ele, os de `roundResults[].playerStats[].kills[]`. */
-private fun parseRounds(json: JsonObject, jogadores: Map<String, JogadorPartida>): List<RoundInfo> {
+private fun parseRounds(json: JsonObject, jogadores: Map<String, JogadorPartida>, meuTime: String?): List<RoundInfo> {
     val resultados = (json["roundResults"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
     if (resultados.isEmpty()) return emptyList()
     fun abate(o: JsonObject) = AbateInfo(
@@ -382,6 +387,7 @@ private fun parseRounds(json: JsonObject, jogadores: Map<String, JogadorPartida>
             plantou = !r.texto("bombPlanter").isNullOrBlank(),
             desarmou = !r.texto("bombDefuser").isNullOrBlank(),
             abates = kills.sortedBy(::tempo).map(::abate),
+            atacando = r.texto("winningTeamRole")?.let { (it == "Attacker") == (r.texto("winningTeam") == meuTime) },
         )
     }
 }

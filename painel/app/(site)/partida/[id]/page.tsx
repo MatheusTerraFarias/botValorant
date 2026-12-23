@@ -2,11 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { tiers } from "@/lib/catalogo";
+import { armas, tiers } from "@/lib/catalogo";
 import { exigirConta } from "@/lib/exigir-conta";
 import { elosDaPartida, placarDe } from "@/lib/perfil/dados";
 import { type Placar, gruposPartida, nomeModo } from "@/lib/perfil/partidas";
 import { LoginExpirado, RiotHttp, UUID } from "@/lib/riot-cliente";
+import { Abas } from "../../abas";
+import { Replay } from "../../replay";
 import { Aviso, comSinal, porcento, tomRr } from "../../partes";
 import { Rodape } from "../../rodape";
 import { Topo } from "../../topo";
@@ -16,11 +18,11 @@ export const metadata: Metadata = { title: "Partida no HavenHub" };
 
 const quando = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "long", timeStyle: "short" });
 
-export default async function Partida({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ de?: string | string[] }> }) {
+export default async function Partida({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ de?: string | string[]; ver?: string | string[] }> }) {
   const conta = await exigirConta();
   const id = (await params).id.toLowerCase();
   if (!UUID.test(id)) notFound();
-  const busca = (await searchParams).de;
+  const { de: busca, ver } = await searchParams;
   const de = typeof busca === "string" && UUID.test(busca) && busca !== conta.puuid?.toLowerCase() ? busca : undefined;
   let placar: Placar | null = null;
   let aviso = "";
@@ -37,7 +39,7 @@ export default async function Partida({ params, searchParams }: { params: Promis
       <Topo conta={conta} />
       <main className="conteudo">
         <Link href={de ? `/jogador/${de}` : "/"} className="voltar">Voltar ao perfil</Link>
-        {placar ? <Conteudo p={placar} elos={elosDaPartida(conta.id, placar)} deOutro={de !== undefined} /> : <Aviso><p>{aviso}</p></Aviso>}
+        {placar ? <Conteudo p={placar} contaId={conta.id} de={de} verReplay={ver === "replay" && placar.replay !== null} /> : <Aviso><p>{aviso}</p></Aviso>}
       </main>
       <Rodape />
     </>
@@ -52,8 +54,8 @@ async function EloJogador({ elos, puuid }: { elos: Promise<Map<string, number>>;
   return t?.imagem ? <img src={t.imagem} alt={nome} title={nome} className="mini-elo" /> : <>{nome}</>;
 }
 
-function Conteudo({ p, elos, deOutro }: { p: Placar; elos: Promise<Map<string, number>>; deOutro: boolean }) {
-  const dono = deOutro ? (p.jogadores.find((j) => j.voce)?.nome || "outro jogador") : null;
+function Conteudo({ p, contaId, de, verReplay }: { p: Placar; contaId: string; de?: string; verReplay: boolean }) {
+  const dono = de ? (p.jogadores.find((j) => j.voce)?.nome || "outro jogador") : null;
   const s = p.stat;
   return (
     <>
@@ -70,6 +72,32 @@ function Conteudo({ p, elos, deOutro }: { p: Placar; elos: Promise<Map<string, n
           </div>
         </div>
       </section>
+      {p.replay && (
+        <Abas rotulo="Partes da partida" atual={verReplay ? "replay" : "placar"} itens={[
+          { id: "placar", nome: "Placar", href: `?${new URLSearchParams(de ? { de } : {})}` },
+          { id: "replay", nome: "Replay no mapa", href: `?${new URLSearchParams({ ...(de && { de }), ver: "replay" })}` },
+        ]} />
+      )}
+      <div className="troca">
+        {verReplay ? <ReplayDaPartida p={p} dono={dono} /> : <PlacarDaPartida p={p} elos={elosDaPartida(contaId, p)} dono={dono} />}
+      </div>
+    </>
+  );
+}
+
+async function ReplayDaPartida({ p, dono }: { p: Placar; dono: string | null }) {
+  const usadas = new Set(p.replay!.rounds.flat().map((m) => m.arma)), todas = await armas();
+  return (
+    <Replay imagem={p.replay!.imagem} momentos={p.replay!.rounds} mapa={p.mapa} time={dono ? `Time de ${dono}` : "Seu time"} rounds={p.rounds}
+      pessoas={Object.fromEntries(p.jogadores.map((j) => [j.puuid, { nome: j.voce && !dono ? "Você" : j.nome || j.agente, icone: j.icone, nosso: j.time === p.meuTime, voce: j.voce }]))}
+      armas={Object.fromEntries(Object.entries(todas).filter(([id]) => usadas.has(id)).map(([id, a]) => [id, { nome: a.nome, imagem: a.imagem }]))} />
+  );
+}
+
+function PlacarDaPartida({ p, elos, dono }: { p: Placar; elos: Promise<Map<string, number>>; dono: string | null }) {
+  const s = p.stat;
+  return (
+    <>
       {gruposPartida(p, dono).map((g) => (
         <section key={g.titulo}>
           <h2>{g.titulo}</h2>
@@ -82,7 +110,7 @@ function Conteudo({ p, elos, deOutro }: { p: Placar; elos: Promise<Map<string, n
                     <th scope="row">
                       <span className="nome">
                         {j.icone && <img src={j.icone} alt={j.agente} className="mini" />}
-                        {j.voce && !deOutro ? (
+                        {j.voce && !dono ? (
                           <span>{j.nome || j.agente}<span className="fraco"> (você)</span></span>
                         ) : (
                           <Link href={`/jogador/${j.puuid}`} prefetch={false}>{j.nome || j.agente}{j.tag && <span className="fraco">#{j.tag}</span>}</Link>
