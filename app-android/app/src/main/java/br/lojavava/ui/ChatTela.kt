@@ -49,6 +49,9 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -194,22 +197,24 @@ private fun CampoMensagem(texto: String, aoMudar: (String) -> Unit, aoAnexar: ()
     val letras = texto.codePointCount(0, texto.length)
     Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.Bottom) {
         IconButton(onClick = aoAnexar) { Icon(Icons.Outlined.Add, contentDescription = "Compartilhar partida, números, maestria ou loja", tint = Destaque) }
-        Column(
-            Modifier.weight(1f).heightIn(min = 48.dp).clip(FormaCartaoPequeno).background(CartaoAlto).border(1.dp, Borda, FormaCartaoPequeno).padding(horizontal = 12.dp, vertical = 13.dp),
-        ) {
-            Box {
-                if (texto.isEmpty()) Text("Mensagem", color = TextoFraco, fontSize = 15.sp)
-                BasicTextField(
-                    value = texto,
-                    onValueChange = aoMudar,
-                    maxLines = 5,
-                    textStyle = TextStyle(color = Texto, fontSize = 15.sp),
-                    cursorBrush = SolidColor(AcentoVal),
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    modifier = Modifier.fillMaxWidth(),
-                )
+        BasicTextField(
+            value = texto,
+            onValueChange = aoMudar,
+            maxLines = 5,
+            textStyle = TextStyle(color = Texto, fontSize = 15.sp),
+            cursorBrush = SolidColor(AcentoVal),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            modifier = Modifier.weight(1f).semantics { contentDescription = "Mensagem" },
+        ) { campo ->
+            Column(
+                Modifier.heightIn(min = 48.dp).clip(FormaCartaoPequeno).background(CartaoAlto).border(1.dp, Borda, FormaCartaoPequeno).padding(horizontal = 12.dp, vertical = 13.dp),
+            ) {
+                Box(Modifier.fillMaxWidth()) {
+                    if (texto.isEmpty()) Text("Mensagem", color = TextoFraco, fontSize = 15.sp, modifier = Modifier.clearAndSetSemantics {})
+                    campo()
+                }
+                if (letras > MAX_MENSAGEM - 50) Text("$letras/$MAX_MENSAGEM", color = TextoFraco, fontSize = 11.sp, modifier = Modifier.align(Alignment.End))
             }
-            if (letras > MAX_MENSAGEM - 50) Text("$letras/$MAX_MENSAGEM", color = TextoFraco, fontSize = 11.sp, modifier = Modifier.align(Alignment.End))
         }
         IconButton(onClick = aoEnviar, enabled = pode) {
             Icon(Icons.AutoMirrored.Outlined.Send, contentDescription = "Enviar", tint = if (pode) Destaque else TextoFraco)
