@@ -16,6 +16,19 @@ data class Novidade(
  */
 val NOVIDADES: List<Novidade> = listOf(
     Novidade(
+        codigo = 38,
+        versao = "1.18.0",
+        titulo = "Chat da galera",
+        secoes = listOf(
+            "Novo" to listOf(
+                "Cada galera tem o seu chat: abra a Galera e toque em Chat.",
+                "No + do chat, mande uma partida, os seus números da semana, a maestria de um agente ou uma skin da sua loja.",
+                "A partida, a maestria e a loja também têm o Mandar no chat.",
+                "Um aviso chega quando há mensagem nova. Para desligar, use Silenciar o chat, em ⋮ na Galera.",
+            ),
+        ),
+    ),
+    Novidade(
         codigo = 37,
         versao = "1.17.1",
         titulo = "Abertura no lugar certo",

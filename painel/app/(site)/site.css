@@ -653,6 +653,6 @@ a.fala-nome:hover { text-decoration: underline; }
 .anexar li img { width: 64px; height: 40px; object-fit: contain; }
 .anexar li span > * { display: block; }
 @media (max-width: 48rem) {
-  .conversa { height: max(22rem, calc(100dvh - 19rem)); margin-inline: -0.5rem; }
+  .conversa { height: max(22rem, calc(100dvh - 17.5rem)); margin-inline: -0.5rem; }
   .fala-corpo { max-width: 100%; }
 }
