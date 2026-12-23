@@ -664,6 +664,9 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         // Voltou depois de um tempo fora (mais de 30 s): a abertura toca de novo.
         if (saiuEm != 0L && SystemClock.elapsedRealtime() - saiuEm > 30_000L) pedirAbertura()
+        // Ao voltar, o Android mostra uma foto da última tela antes de o app desenhar; sem ela, usa o fundo escuro do tema,
+        // igual ao da abertura. shortcut: só do Android 13 em diante, antes disso não há como desligar a foto.
+        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!efeitosLigados)
     }
 
     override fun onStop() {
@@ -689,6 +692,8 @@ class MainActivity : ComponentActivity() {
             TemaLoja(fluxo.modoTema) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     Box(Modifier.safeDrawingPadding()) { App(fluxo) }
+                    // Na mesma janela e por cima: numa janela separada (Dialog), as telas apareciam antes da animação.
+                    if (aberturaPedida.value) AberturaAoAbrir { aberturaPedida.value = false }
                 }
             }
         }
@@ -698,8 +703,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun App(fluxo: Fluxo) {
     // Notas da versão: aparecem uma vez para quem acabou de atualizar.
-    // Abertura animada a cada vez que o app abre (só com os efeitos ligados); a nota de novidades espera ela acabar.
-    if (aberturaPedida.value) AberturaAoAbrir { aberturaPedida.value = false }
+    // A nota de novidades espera a abertura animada acabar.
     NovidadesAoAbrir(liberado = !aberturaPedida.value)
     // Os view models das abas vivem na Activity; criados aqui (fora do `when`) para o
     // "esquecer a conta" conseguir pará-los de qualquer tela.

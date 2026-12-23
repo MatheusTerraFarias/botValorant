@@ -3,5 +3,9 @@
     <!-- Janela escura (a cor da logo) enquanto o app abre: combina com a abertura animada. -->
     <style name="Tema.HavenHub" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">@drawable/ic_launcher_background</item>
+        <!-- O Android pinta com estas ao voltar para o app, antes da abertura (ver onStart). -->
+        <item name="android:colorBackground">#0F1923</item>
+        <item name="android:statusBarColor">#0F1923</item>
+        <item name="android:navigationBarColor">#0F1923</item>
     </style>
 </resources>

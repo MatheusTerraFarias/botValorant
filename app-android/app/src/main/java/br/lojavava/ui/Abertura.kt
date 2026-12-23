@@ -1,5 +1,6 @@
 package br.lojavava.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -30,8 +31,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -61,7 +60,7 @@ private fun suave(t: Float) = 1f - (1f - t.coerceIn(0f, 1f)).let { it * it * it 
 
 /**
  * Abertura: o contorno do hexágono da logo é traçado, o H cresce de baixo para cima, a barra do meio abre, a logo
- * dá um brilho e o nome aparece letra por letra. Um toque pula. [aoTerminar] é chamado no fim ou no toque.
+ * dá um brilho e o nome aparece letra por letra. Um toque (ou voltar) pula. [aoTerminar] é chamado no fim ou no toque.
  */
 @Composable
 fun AberturaAoAbrir(aoTerminar: () -> Unit) {
@@ -70,52 +69,43 @@ fun AberturaAoAbrir(aoTerminar: () -> Unit) {
         relogio.animateTo(DURACAO, tween((DURACAO * 1000).toInt(), easing = LinearEasing))
         aoTerminar()
     }
-    Dialog(
-        onDismissRequest = {},
-        properties = DialogProperties(
-            dismissOnBackPress = false,
-            dismissOnClickOutside = false,
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-        ),
+    BackHandler { aoTerminar() }
+    BoxWithConstraints(
+        Modifier
+            .fillMaxSize()
+            // Some no último pedaço, deixando a Loja aparecer por baixo.
+            .graphicsLayer { alpha = 1f - seg(relogio.value, 2.5f, DURACAO) }
+            .background(FundoAbertura)
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { aoTerminar() },
     ) {
-        BoxWithConstraints(
-            Modifier
-                .fillMaxSize()
-                .background(FundoAbertura)
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { aoTerminar() }
-                // Some no último pedaço, deixando a Loja aparecer por baixo.
-                .graphicsLayer { alpha = 1f - seg(relogio.value, 2.5f, DURACAO) },
-        ) {
-            val largura = maxWidth
-            val altura = maxHeight
-            Canvas(Modifier.fillMaxSize()) { desenharLogo(relogio.value) }
-            Row(Modifier.align(Alignment.Center).offset(y = altura * -0.06f + largura * 0.36f)) {
-                NOME.forEachIndexed { i, letra ->
-                    Text(
-                        letra.toString(),
-                        color = CremeLogo,
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Medium,
-                        letterSpacing = 6.sp,
-                        modifier = Modifier.graphicsLayer {
-                            val t = relogio.value
-                            alpha = suave(seg(t, 1.5f + i * 0.07f, 1.5f + i * 0.07f + 0.25f))
-                        },
-                    )
-                }
+        val largura = maxWidth
+        val altura = maxHeight
+        Canvas(Modifier.fillMaxSize()) { desenharLogo(relogio.value) }
+        Row(Modifier.align(Alignment.Center).offset(y = altura * -0.06f + largura * 0.36f)) {
+            NOME.forEachIndexed { i, letra ->
+                Text(
+                    letra.toString(),
+                    color = CremeLogo,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = 6.sp,
+                    modifier = Modifier.graphicsLayer {
+                        val t = relogio.value
+                        alpha = suave(seg(t, 1.5f + i * 0.07f, 1.5f + i * 0.07f + 0.25f))
+                    },
+                )
             }
-            Text(
-                "loja · miras · coleção",
-                color = Color(0xFF96A0AA),
-                fontSize = 12.sp,
-                letterSpacing = 1.sp,
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .offset(y = altura * -0.06f + largura * 0.36f + largura * 0.095f)
-                    .graphicsLayer { alpha = suave(seg(relogio.value, 1.9f, 2.3f)) },
-            )
         }
+        Text(
+            "loja · miras · coleção",
+            color = Color(0xFF96A0AA),
+            fontSize = 12.sp,
+            letterSpacing = 1.sp,
+            modifier = Modifier
+                .align(Alignment.Center)
+                .offset(y = altura * -0.06f + largura * 0.36f + largura * 0.095f)
+                .graphicsLayer { alpha = suave(seg(relogio.value, 1.9f, 2.3f)) },
+        )
     }
 }
 
