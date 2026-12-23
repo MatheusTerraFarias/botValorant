@@ -91,7 +91,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import kotlinx.coroutines.delay
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.material.icons.automirrored.outlined.Reply
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import kotlinx.coroutines.launch
@@ -295,6 +307,36 @@ private fun CampoMensagem(texto: String, respondendo: Long?, nomes: List<String>
     }
 }
 
+/** Arrastar a mensagem para a direita responde, como no WhatsApp. */
+@Composable
+private fun ArrastarParaResponder(aoResponder: () -> Unit, mensagem: @Composable () -> Unit) {
+    val limite = with(LocalDensity.current) { 56.dp.toPx() }
+    val vibrar = LocalHapticFeedback.current
+    var puxada by remember { mutableFloatStateOf(0f) }
+    val x = animateFloatAsState(puxada, if (puxada > 0f) snap() else spring(), label = "arrastar")
+    Box(
+        Modifier.fillMaxWidth().draggable(
+            rememberDraggableState { d ->
+                val antes = puxada
+                puxada = (antes + d).coerceIn(0f, limite * 1.3f)
+                if (antes < limite && puxada >= limite) vibrar.performHapticFeedback(HapticFeedbackType.LongPress)
+            },
+            Orientation.Horizontal,
+            onDragStopped = {
+                if (puxada >= limite) aoResponder()
+                puxada = 0f
+            },
+        ),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Icon(
+            Icons.AutoMirrored.Outlined.Reply, contentDescription = null, tint = Destaque,
+            modifier = Modifier.padding(start = 8.dp).size(24.dp).graphicsLayer { alpha = (x.value / limite).coerceIn(0f, 1f) },
+        )
+        Box(Modifier.graphicsLayer { translationX = x.value }) { mensagem() }
+    }
+}
+
 /** Dia, "Fulano entrou" e "Fulano saiu". */
 @Composable
 private fun LinhaDoMeio(texto: String) =
@@ -309,7 +351,7 @@ private fun LinhaMensagem(
     acesa: Boolean, aoIr: (() -> Unit)?, aoResponder: () -> Unit, podeApagar: Boolean, aoApagar: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
-    Row(
+    ArrastarParaResponder(aoResponder) { Row(
         Modifier.fillMaxWidth().padding(top = if (abre) 10.dp else 3.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, if (m.voce) Alignment.End else Alignment.Start),
     ) {
@@ -348,7 +390,7 @@ private fun LinhaMensagem(
                 }
             }
         }
-    }
+    } }
 }
 
 /** A mensagem respondida, dentro da resposta; tocar leva até ela. */

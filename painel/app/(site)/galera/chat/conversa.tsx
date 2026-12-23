@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { type CartaoPronto, type Mensagem, type Opcao, type Pagina, type Resposta, abreBloco, horaDe, juntar, outroDia, rotuloDoDia, trecho } from "@/lib/chat-lista";
+import { LIMITE_PUXADA, puxada, type CartaoPronto, type Mensagem, type Opcao, type Pagina, type Resposta, abreBloco, horaDe, juntar, outroDia, rotuloDoDia, trecho } from "@/lib/chat-lista";
 import { marcar, pedacos, sugestoes } from "@/lib/mencao";
 import { useGuardado } from "../../guardado";
 
@@ -188,8 +188,23 @@ function Citada({ r, aoIr }: { r: Resposta; aoIr?: () => void }) {
 
 function Fala({ m, nomes, abre, de, citada, aoResponder, aoApagar }: { m: Mensagem; nomes: string[]; abre: boolean; de?: Pessoa; citada: React.ReactNode; aoResponder: () => void; aoApagar?: () => void }) {
   const foto = de?.card ? <img src={de.card} alt="" className="card-membro" /> : <span className="card-membro" />;
+  const toque = useRef<number | null>(null); // onde o dedo encostou
+  const soltar = (e: React.PointerEvent<HTMLLIElement>) => {
+    if (e.type === "pointerup" && toque.current !== null && puxada(e.clientX - toque.current) >= LIMITE_PUXADA) aoResponder();
+    toque.current = null;
+    e.currentTarget.style.removeProperty("--puxada");
+    delete e.currentTarget.dataset.puxada;
+  };
   return (
     <li id={`fala-${m.id}`} className={`fala${m.voce ? " minha" : ""}${abre ? " abre" : ""}`}
+      onPointerDown={(e) => { if (e.pointerType === "touch" && e.isPrimary) toque.current = e.clientX; }}
+      onPointerMove={(e) => {
+        if (toque.current === null || !e.isPrimary) return;
+        const x = puxada(e.clientX - toque.current);
+        e.currentTarget.style.setProperty("--puxada", `${x}px`);
+        e.currentTarget.dataset.puxada = x >= LIMITE_PUXADA ? "responde" : "";
+      }}
+      onPointerUp={soltar} onPointerCancel={soltar}
       onMouseDown={(e) => { if (e.detail > 1) e.preventDefault(); /* o segundo clique não seleciona a palavra */ }}
       onDoubleClick={(e) => { if (!(e.target as Element).closest("a, button")) aoResponder(); }}>
       {!m.voce && abre && foto}

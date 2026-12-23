@@ -31,3 +31,8 @@ export const outroDia = (antes: Mensagem | undefined, m: Mensagem) => !antes || 
 /** Mostra o nome e a foto: outra pessoa, outro dia ou mais de 5 minutos desde a anterior. */
 export const abreBloco = (antes: Mensagem | undefined, m: Mensagem) =>
   !antes || antes.tipo === "sistema" || antes.conta !== m.conta || Date.parse(m.em) - Date.parse(antes.em) > 3e5 || outroDia(antes, m);
+
+/** Quanto a mensagem precisa andar para responder, em px. */
+export const LIMITE_PUXADA = 56;
+/** Quanto ela anda com o dedo a [dx] px de onde tocou. */
+export const puxada = (dx: number) => Math.min(Math.max(0, dx - 10), LIMITE_PUXADA + 16);

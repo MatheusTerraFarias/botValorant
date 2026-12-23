@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Mensagem, abreBloco, horaDe, juntar, rotuloDoDia, trecho } from "./chat-lista";
+import { LIMITE_PUXADA, puxada, type Mensagem, abreBloco, horaDe, juntar, rotuloDoDia, trecho } from "./chat-lista";
 
 const m = (id: number, extra: Partial<Mensagem> = {}): Mensagem => ({ id, conta: "a", nome: "Ana", voce: false, tipo: "texto", texto: "oi", cartao: null, em: "2026-12-23T13:00:00Z", ...extra });
 const pagina = (mensagens: Mensagem[], apagadas: number[] = []) => ({ mensagens, apagadas, modera: false, silenciada: false });
@@ -36,4 +36,12 @@ describe("dia, hora e blocos no fuso de Brasília", () => {
     expect(abreBloco(m(1), m(2, { conta: "b" }))).toBe(true);
     expect(abreBloco(m(1, { tipo: "sistema" }), m(2))).toBe(true);
   });
+});
+
+it("arrastar para responder: só para a direita, com folga no começo e um fim", () => {
+  expect(puxada(-80)).toBe(0);
+  expect(puxada(8)).toBe(0); // o dedo treme ao tocar
+  expect(puxada(40)).toBeLessThan(LIMITE_PUXADA);
+  expect(puxada(70)).toBeGreaterThanOrEqual(LIMITE_PUXADA);
+  expect(puxada(900)).toBe(puxada(500));
 });
