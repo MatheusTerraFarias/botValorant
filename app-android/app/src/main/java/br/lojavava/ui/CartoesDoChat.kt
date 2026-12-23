@@ -53,12 +53,15 @@ import kotlinx.serialization.json.JsonObject
 
 private val LARGURA = 260.dp
 
+/** O catálogo guarda os ids em minúsculas; os do servidor vêm como a Riot mandou. */
+private fun JsonObject.idDe(chave: String): String? = textoDe(chave)?.lowercase()
+
 /** Tocar na partida abre o placar; na skin, a skin. Os outros cartões não abrem nada. */
 internal fun toqueDoCartao(m: Mensagem, toques: ToquesDoChat): (() -> Unit)? {
     val c = m.cartao ?: return null
     return when (m.tipo) {
         "partida" -> c.textoDe("partida")?.let { id -> { toques.partida(id, c.inteiroDe("rr"), m.conta) } }
-        "loja" -> c.textoDe("skin")?.let { id -> { toques.skin(id) } }
+        "loja" -> c.idDe("skin")?.let { id -> { toques.skin(id) } }
         else -> null
     }
 }
@@ -71,7 +74,7 @@ internal fun CartaoDoChat(m: Mensagem, cat: CatalogoGalera) {
         c == null -> Text("Mensagem indisponível", color = TextoFraco, fontSize = 13.sp, modifier = Modifier.padding(12.dp))
         m.tipo == "partida" -> CartaoPartida(c, cat, hora)
         m.tipo == "numeros" -> CartaoNumeros(c, cat, hora)
-        m.tipo == "maestria" -> CartaoComImagem(cat.agentes[c.textoDe("agente")]?.icone, 48.dp, nomeAgente(cat.agentes[c.textoDe("agente")]), "Maestria ${c.inteiroDe("nivel") ?: "—"}", hora)
+        m.tipo == "maestria" -> CartaoComImagem(cat.agentes[c.idDe("agente")]?.icone, 48.dp, nomeAgente(cat.agentes[c.idDe("agente")]), "Maestria ${c.inteiroDe("nivel") ?: "—"}", hora)
         m.tipo == "loja" -> CartaoLoja(c, cat, hora)
         else -> Text("Atualize o app para ver esta mensagem", color = TextoFraco, fontSize = 13.sp, modifier = Modifier.padding(12.dp))
     }
@@ -93,9 +96,9 @@ private fun Icone(url: String?, tamanho: Dp) = Box(Modifier.size(tamanho).clip(F
 @Composable
 private fun CartaoPartida(c: JsonObject, cat: CatalogoGalera, hora: String) {
     val venceu = c.simDe("venceu")
-    val mapa = c.textoDe("mapa")
+    val mapa = c.idDe("mapa")
     val info = mapa?.let { cat.mapas[it] }
-    val agente = cat.agentes[c.textoDe("agente")]
+    val agente = cat.agentes[c.idDe("agente")]
     Column(Modifier.width(LARGURA)) {
         Box(Modifier.fillMaxWidth().height(84.dp).background(CartaoAlto)) {
             (info?.faixa ?: info?.splash)?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
@@ -160,7 +163,7 @@ private fun CartaoComImagem(imagem: String?, tamanho: Dp, titulo: String, detalh
 
 @Composable
 private fun CartaoLoja(c: JsonObject, cat: CatalogoGalera, hora: String) {
-    val skin = cat.skins[c.textoDe("skin")]
+    val skin = cat.skins[c.idDe("skin")]
     Column(Modifier.width(LARGURA).padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         AsyncImage(skin?.imagem, null, Modifier.fillMaxWidth().height(80.dp), contentScale = ContentScale.Fit)
         Text(skin?.nome ?: "Skin nova", color = Texto, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
