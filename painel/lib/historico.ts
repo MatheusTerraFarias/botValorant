@@ -13,7 +13,7 @@ export type DiaHistorico = {
 };
 
 /** Lojas gravadas pelo bot para a conta, do dia mais recente ao mais antigo. */
-export async function historicoDaConta(contaId: string, dias = 90): Promise<DiaHistorico[]> {
+export async function historicoDaConta(contaId: string, dias = 365): Promise<DiaHistorico[]> {
   const res = await chamar(
     "historico_loja",
     `?conta_id=eq.${encodeURIComponent(contaId)}&select=data,diaria,mercado,acessorios&order=data.desc&limit=${dias}`,

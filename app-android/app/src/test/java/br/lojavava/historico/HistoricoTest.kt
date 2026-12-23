@@ -94,6 +94,30 @@ class HistoricoTest {
     }
 
     @Test
+    fun vezAnteriorIgnoraALojaAbertaAgora() {
+        val dias = listOf(
+            dia("2026-12-23", listOf("a"), mercado = listOf("x")),
+            dia("2026-12-22", listOf("b"), mercado = listOf("x")),
+            dia("2026-12-02", listOf("a")),
+            dia("2026-11-30", listOf("b"), mercado = listOf("x")),
+        )
+        fun diz(id: String) = vezAnterior(dias, id, "2026-12-23")
+        assertEquals("Última vez há 21 dias", diz("a"))
+        assertEquals("Última vez há 23 dias", diz("x"))
+        assertEquals("Última vez ontem", diz("b")) // a loja nova ainda não foi guardada
+        assertEquals("Primeira vez desde 30/11", diz("z"))
+        assertNull(vezAnterior(emptyList(), "z", "2026-12-23"))
+    }
+
+    @Test
+    fun jaVieramTrazVezesEUltimaDataDaMaisRecenteParaAMaisAntiga() {
+        val dias = listOf(dia("2026-12-03", listOf("a")), dia("2026-12-02", listOf("b")), dia("2026-12-01", listOf("a")))
+        assertEquals(listOf(JaVeio("a", 2, "2026-12-03"), JaVeio("b", 1, "2026-12-02")), jaVieram(dias))
+        assertEquals("01/12, há 22 dias", quandoFoi("2026-12-01", "2026-12-23"))
+        assertEquals("23/12, hoje", quandoFoi("2026-12-23", "2026-12-23"))
+    }
+
+    @Test
     fun dataCurtaViraDiaMes() {
         assertEquals("02/12", dataCurta("2026-12-02"))
         assertEquals("algo", dataCurta("algo"))

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { montarArmamento, type Skin } from "./catalogo";
 import { montarColecao, montarLinhas, parseLoadout, parsePosse, porRaridade } from "./colecao";
-import { maisApareceram, parseCarteira, parseLoja, precoEstimado, quantasCabem, reais, VP } from "./loja";
+import { maisApareceram, parseCarteira, parseLoja, precoEstimado, quantasCabem, reais, VP, jaVieram, quandoFoi, vezAnterior } from "./loja";
 
 // Mesmos arquivos dos testes do app: a loja do site tem de bater com a de lá.
 const fixture = (n: string) => JSON.parse(readFileSync(`../app-android/app/src/test/resources/${n}.json`, "utf8"));
@@ -54,6 +54,25 @@ describe("loja", () => {
     const m = [{ id: "x", preco: 1, preco_original: 2, desconto: 50 }];
     const dia = (data: string, d: string) => ({ data, diaria: [{ id: d, preco: 1 }], mercado: m, acessorios: null });
     expect(maisApareceram([dia("2", "a"), dia("1", "a")])).toEqual([["a", 2], ["x", 1]]);
+  });
+  it("última vez que veio: a loja aberta agora não conta como a vez anterior", () => {
+    const m = [{ id: "x", preco: 1, preco_original: 2, desconto: 50 }];
+    const dia = (data: string, d: string, mercado: typeof m | null = null) => ({ data, diaria: [{ id: d, preco: 1 }], mercado, acessorios: null });
+    const dias = [dia("2026-12-23", "a", m), dia("2026-12-22", "b", m), dia("2026-12-02", "a"), dia("2026-11-30", "b", m)];
+    const diz = (id: string, ds = dias) => vezAnterior(ds, id, "2026-12-23");
+    expect(diz("a")).toBe("Última vez há 21 dias");
+    expect(diz("x")).toBe("Última vez há 23 dias");
+    expect(diz("b")).toBe("Última vez ontem"); // a loja nova ainda não foi guardada
+    expect(diz("z")).toBe("Primeira vez desde 30/11");
+    expect(diz("z", [])).toBeNull();
+  });
+  it("tudo o que já veio, com a última data, da mais recente para a mais antiga", () => {
+    const dia = (data: string, d: string) => ({ data, diaria: [{ id: d, preco: 1 }], mercado: null, acessorios: null });
+    expect(jaVieram([dia("2026-12-03", "a"), dia("2026-12-02", "b"), dia("2026-12-01", "a")])).toEqual([
+      { id: "a", vezes: 2, ultima: "2026-12-03" }, { id: "b", vezes: 1, ultima: "2026-12-02" },
+    ]);
+    expect(quandoFoi("2026-12-01", "2026-12-23")).toBe("01/12, há 22 dias");
+    expect(quandoFoi("2026-12-23", "2026-12-23")).toBe("23/12, hoje");
   });
 });
 

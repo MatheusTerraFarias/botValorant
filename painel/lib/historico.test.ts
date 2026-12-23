@@ -11,7 +11,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("historicoDaConta", () => {
-  it("busca os últimos 90 dias da conta, do mais novo ao mais velho", async () => {
+  it("busca os últimos 365 dias da conta, do mais novo ao mais velho", async () => {
     const linhas = [
       { data: "2026-12-02", diaria: [{ id: "s1", preco: 875 }], mercado: null, acessorios: null },
     ];
@@ -20,7 +20,7 @@ describe("historicoDaConta", () => {
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe(
       "https://abc.supabase.co/rest/v1/historico_loja" +
-        "?conta_id=eq.c1&select=data,diaria,mercado,acessorios&order=data.desc&limit=90",
+        "?conta_id=eq.c1&select=data,diaria,mercado,acessorios&order=data.desc&limit=365",
     );
     expect(init.method).toBe("GET");
     expect(init.headers.apikey).toBe("chave-secreta");

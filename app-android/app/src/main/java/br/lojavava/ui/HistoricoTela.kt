@@ -27,8 +27,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
@@ -38,15 +41,20 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import br.lojavava.dados.FonteCatalogo
+import br.lojavava.desejos.normalizar
 import br.lojavava.historico.DiaHistorico
 import br.lojavava.historico.EstadoHistorico
 import br.lojavava.historico.MSG_ERRO_HISTORICO
 import br.lojavava.historico.MSG_HISTORICO_VAZIO
 import br.lojavava.historico.dataCurta
+import br.lojavava.historico.jaVieram
 import br.lojavava.historico.maisApareceram
+import br.lojavava.historico.quandoFoi
 import br.lojavava.loja.SkinDetalhe
+import br.lojavava.perfil.FUSO_GRUPO
 import coil.compose.AsyncImage
 import kotlinx.coroutines.CancellationException
+import java.time.LocalDate
 
 /** Uma skin pequena do dia: id do nível 1 e o texto do preço. */
 private data class Miniatura(val id: String, val preco: String)
@@ -120,6 +128,27 @@ fun HistoricoTela(
 @Composable
 private fun ListaHistorico(dias: List<DiaHistorico>, skins: Map<String, SkinDetalhe>, aoAbrirSkin: (String) -> Unit) {
     val top = remember(dias) { maisApareceram(dias) }
+    val vistas = remember(dias) { jaVieram(dias) }
+    var termo by rememberSaveable { mutableStateOf("") }
+    val hoje = LocalDate.now(FUSO_GRUPO).toString()
+    CampoBusca(termo, { termo = it }, "Buscar skin que já veio")
+    if (termo.isNotBlank()) {
+        val alvo = normalizar(termo)
+        val achadas = remember(vistas, skins, alvo) { vistas.filter { normalizar(nomeSkin(skins[it.id])).contains(alvo) } }
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (achadas.isEmpty()) {
+                item(key = "nada") { Text("Nenhuma skin com esse nome veio desde ${dataCurta(dias.last().data)}", color = TextoFraco, fontSize = 14.sp) }
+            }
+            items(achadas, key = { it.id }) { v ->
+                LinhaTop(skins[v.id], v.vezes, "Última vez: ${quandoFoi(v.ultima, hoje)}") { aoAbrirSkin(v.id) }
+            }
+        }
+        return
+    }
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
@@ -128,7 +157,7 @@ private fun ListaHistorico(dias: List<DiaHistorico>, skins: Map<String, SkinDeta
         if (top.isNotEmpty()) {
             item(key = "titulo-top") { Subtitulo("Mais apareceram") }
             items(top, key = { "top-${it.first}" }) { (id, vezes) ->
-                LinhaTop(skins[id], vezes) { aoAbrirSkin(id) }
+                LinhaTop(skins[id], vezes, "Última vez: ${quandoFoi(vistas.first { it.id == id }.ultima, hoje)}") { aoAbrirSkin(id) }
             }
             item(key = "titulo-dias") { Subtitulo("Últimos dias") }
         }
@@ -150,7 +179,7 @@ private fun Subtitulo(texto: String) {
 }
 
 @Composable
-private fun LinhaTop(skin: SkinDetalhe?, vezes: Int, aoTocar: () -> Unit) {
+private fun LinhaTop(skin: SkinDetalhe?, vezes: Int, quando: String, aoTocar: () -> Unit) {
     Surface(color = Cartao, shape = FormaCartaoPequeno) {
         Row(
             Modifier.fillMaxWidth().clickable(onClick = aoTocar).padding(8.dp),
@@ -160,14 +189,10 @@ private fun LinhaTop(skin: SkinDetalhe?, vezes: Int, aoTocar: () -> Unit) {
             Box(Modifier.size(width = 88.dp, height = 44.dp), contentAlignment = Alignment.Center) {
                 Imagem(skin)
             }
-            Text(
-                nomeSkin(skin),
-                color = Texto,
-                fontSize = 14.sp,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
+            Column(Modifier.weight(1f)) {
+                Text(nomeSkin(skin), color = Texto, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(quando, color = TextoFraco, fontSize = 13.sp)
+            }
             Text(if (vezes == 1) "1 vez" else "$vezes vezes", color = TextoFraco, fontSize = 13.sp)
         }
     }

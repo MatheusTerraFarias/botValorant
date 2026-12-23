@@ -62,7 +62,11 @@ import br.lojavava.compartilhar.textoCompartilhar
 import br.lojavava.loja.Item
 import br.lojavava.loja.textoReais
 import kotlinx.coroutines.launch
+import br.lojavava.historico.DiaHistorico
+import br.lojavava.historico.vezAnterior
+import br.lojavava.perfil.FUSO_GRUPO
 import coil.compose.AsyncImage
+import java.time.LocalDate
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -96,6 +100,8 @@ fun LojaTela(
     aoConfiguracoes: () -> Unit = {},
     /** Raridade de cada skin (id do nível 1 → cor; as raras ganham brilho); vazio → sem brilho. */
     raridades: Map<String, Raridade> = emptyMap(),
+    /** Lojas guardadas pelo bot, para dizer a última vez que cada skin veio; vazio → não diz nada. */
+    historico: List<DiaHistorico> = emptyList(),
 ) {
     LaunchedEffect(sessao) { vm.carregar(sessao) }
     val estado by vm.estado.collectAsState()
@@ -164,7 +170,7 @@ fun LojaTela(
             modifier = Modifier.fillMaxSize(),
         ) {
             when {
-                mostrada != null -> Conteudo(mostrada, desejos, colecao, taxaVp, aoAbrirSkin, aoAbrirAcessorio, raridades)
+                mostrada != null -> Conteudo(mostrada, desejos, colecao, taxaVp, aoAbrirSkin, aoAbrirAcessorio, raridades, historico)
                 estado is EstadoLoja.LoginExpirou -> Aviso(
                     titulo = "Seu login expirou",
                     texto = "A Riot pediu para você entrar de novo.",
@@ -351,9 +357,11 @@ private fun Conteudo(
     taxaVp: Double?,
     aoAbrirSkin: (String) -> Unit,
     aoAbrirAcessorio: (String, String, Int) -> Unit,
-    raridades: Map<String, Raridade> = emptyMap(),
+    raridades: Map<String, Raridade>,
+    historico: List<DiaHistorico>,
 ) {
     val loja = p.loja
+    val hoje = LocalDate.now(FUSO_GRUPO).toString()
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
@@ -375,7 +383,8 @@ private fun Conteudo(
                 aoTocar = { aoAbrirSkin(o.id) },
             ) {
                 Preco(precoVp(o.preco))
-                Reais(textoReais(o.preco, taxaVp))
+                Detalhe(textoReais(o.preco, taxaVp))
+                Detalhe(vezAnterior(historico, o.id, hoje))
             }
         }
 
@@ -403,7 +412,8 @@ private fun Conteudo(
                         Spacer(Modifier.width(6.dp))
                         Preco(precoVp(o.preco))
                     }
-                    Reais(textoReais(o.preco, taxaVp))
+                    Detalhe(textoReais(o.preco, taxaVp))
+                    Detalhe(vezAnterior(historico, o.id, hoje))
                 }
             }
         }
@@ -483,9 +493,9 @@ private fun Preco(texto: String) {
     Text(texto, color = Texto, fontWeight = FontWeight.Bold, fontSize = 14.sp)
 }
 
-/** "≈ R$ 66,32" abaixo do VP; null (taxa vazia/zero) não mostra nada. */
+/** Linha fraca abaixo do VP ("≈ R$ 66,32", "Última vez há 21 dias"); null não mostra nada. */
 @Composable
-private fun Reais(texto: String?) {
+private fun Detalhe(texto: String?) {
     if (texto != null) Text(texto, color = TextoFraco, fontSize = 12.sp)
 }
 

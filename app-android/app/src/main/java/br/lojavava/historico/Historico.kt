@@ -20,6 +20,8 @@ import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
 const val MSG_ERRO_HISTORICO = "Não deu para carregar o histórico"
 const val MSG_HISTORICO_VAZIO = "O histórico começa a aparecer a partir do próximo envio do bot"
@@ -72,6 +74,30 @@ fun maisApareceram(dias: List<DiaHistorico>, n: Int = 5): List<Pair<String, Int>
         .toList()
         .sortedWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first })
         .take(n)
+
+private fun DiaHistorico.veio(id: String) = diaria.any { it.id == id } || mercado.orEmpty().any { it.id == id }
+
+private fun haQuanto(data: String, hoje: String): String {
+    val n = ChronoUnit.DAYS.between(LocalDate.parse(data), LocalDate.parse(hoje))
+    return if (n <= 0) "hoje" else if (n == 1L) "ontem" else "há $n dias"
+}
+
+/** "01/12, há 22 dias" */
+fun quandoFoi(data: String, hoje: String): String = "${dataCurta(data)}, ${haQuanto(data, hoje)}"
+
+/** A vez anterior de uma skin que está na loja agora: os dias seguidos até hoje com ela são esta mesma vez. */
+fun vezAnterior(dias: List<DiaHistorico>, id: String, hoje: String): String? {
+    if (dias.isEmpty()) return null
+    val antes = dias.dropWhile { it.veio(id) }.firstOrNull { it.veio(id) }
+    return if (antes != null) "Última vez ${haQuanto(antes.data, hoje)}" else "Primeira vez desde ${dataCurta(dias.last().data)}"
+}
+
+data class JaVeio(val id: String, val vezes: Int, val ultima: String)
+
+/** Toda skin que já veio, da vista mais recentemente à mais antiga. */
+fun jaVieram(dias: List<DiaHistorico>): List<JaVeio> =
+    maisApareceram(dias, Int.MAX_VALUE).map { (id, vezes) -> JaVeio(id, vezes, dias.first { it.veio(id) }.data) }
+        .sortedByDescending { it.ultima }
 
 /** `2026-12-02` → `02/12`; outro formato volta como veio. */
 fun dataCurta(data: String): String {

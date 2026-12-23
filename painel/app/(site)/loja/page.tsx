@@ -4,8 +4,9 @@ import { Suspense } from "react";
 import { type Imagem, armamento, cards, chaveiros, raridades, sprays, titulos } from "@/lib/catalogo";
 import { temSkin } from "@/lib/colecao";
 import { exigirConta } from "@/lib/exigir-conta";
+import { hojeBrasilia } from "@/lib/grupo";
 import { type ItemDiaria, historicoDaConta } from "@/lib/historico";
-import { TIPOS, maisApareceram, milhar, quantasCabem, reais } from "@/lib/loja";
+import { TIPOS, dataCurta, jaVieram, maisApareceram, milhar, quandoFoi, quantasCabem, reais, vezAnterior } from "@/lib/loja";
 import { lojaDe } from "@/lib/loja-dados";
 import { LoginExpirado, ehVisita } from "@/lib/riot-cliente";
 import { Abas } from "../abas";
@@ -15,6 +16,7 @@ import { Aviso } from "../partes";
 import { Rodape } from "../rodape";
 import { Topo } from "../topo";
 import { Contagem } from "./contagem";
+import { Pesquisa } from "./pesquisa";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -42,6 +44,8 @@ export default async function Loja({ searchParams }: { searchParams: Promise<{ v
 }
 
 async function Hoje({ contaId }: { contaId: string }) {
+  // O histórico é extra: sem ele, a loja aparece igual.
+  const guardadas = ehVisita(contaId) ? [] : historicoDaConta(contaId).catch(() => []);
   let dados;
   try {
     dados = await lojaDe(contaId);
@@ -50,6 +54,11 @@ async function Hoje({ contaId }: { contaId: string }) {
   }
   const { loja, carteira, posse } = dados;
   const [{ skins }, rs, ch, sp, ca, ti] = await Promise.all([armamento(), raridades(), chaveiros(), sprays(), cards(), titulos()]);
+  const dias = await guardadas;
+  const Antes = ({ id }: { id: string }) => {
+    const texto = vezAnterior(dias, id, hojeBrasilia());
+    return texto && <span className="cabe fraco">{texto}</span>;
+  };
   const acessorio = (id: string): Imagem | undefined => ch[id] ?? sp[id] ?? (ca[id] && { nome: ca[id].nome, imagem: ca[id].largo }) ?? ti[id];
   const daSkin = (id: string) => ({
     href: `/skin/${id}`, nome: skins[id]?.nome || "Skin nova", imagem: skins[id]?.imagem, raridade: rs[skins[id]?.tier], tem: skins[id] ? temSkin(posse, skins[id]) : posse.has(id),
@@ -71,7 +80,7 @@ async function Hoje({ contaId }: { contaId: string }) {
         <Titulo nome="Loja diária" fim={loja.diaria.fim} />
         <ul className="itens surge">
           {loja.diaria.itens.map((o) => (
-            <CartaoItem key={o.id} {...daSkin(o.id)}><Preco vp={o.preco} saldo={daSkin(o.id).tem ? undefined : carteira?.vp} /></CartaoItem>
+            <CartaoItem key={o.id} {...daSkin(o.id)}><Preco vp={o.preco} saldo={daSkin(o.id).tem ? undefined : carteira?.vp} /><Antes id={o.id} /></CartaoItem>
           ))}
         </ul>
       </section>
@@ -81,7 +90,7 @@ async function Hoje({ contaId }: { contaId: string }) {
           <Titulo nome="Mercado noturno" fim={loja.mercado.fim} />
           <ul className="itens surge">
             {loja.mercado.itens.map((o) => (
-              <CartaoItem key={o.id} {...daSkin(o.id)} desconto={o.desconto}><Preco vp={o.preco} original={o.original} saldo={daSkin(o.id).tem ? undefined : carteira?.vp} /></CartaoItem>
+              <CartaoItem key={o.id} {...daSkin(o.id)} desconto={o.desconto}><Preco vp={o.preco} original={o.original} saldo={daSkin(o.id).tem ? undefined : carteira?.vp} /><Antes id={o.id} /></CartaoItem>
             ))}
           </ul>
         </section>
@@ -118,7 +127,6 @@ const Preco = ({ vp, original, saldo }: { vp: number; original?: number; saldo?:
 );
 
 const DIAS_NA_TELA = 30;
-const dataCurta = (d: string) => d.split("-").reverse().slice(0, 2).join("/");
 
 async function Historico({ contaId }: { contaId: string }) {
   const [dias, { skins }, rs] = await Promise.all([historicoDaConta(contaId).catch(() => null), armamento(), raridades()]);
@@ -137,16 +145,25 @@ async function Historico({ contaId }: { contaId: string }) {
       ))}
     </ul>
   );
+  const hoje = hojeBrasilia();
+  const vistas = jaVieram(dias).map(({ id, vezes, ultima }) => {
+    const nome = skins[id]?.nome || "Skin nova";
+    return {
+      id, nome, cartao: (
+        <CartaoItem key={id} href={`/skin/${id}`} nome={nome} imagem={skins[id]?.imagem} raridade={rs[skins[id]?.tier]}>
+          <span>Última vez: {quandoFoi(ultima, hoje)}</span>
+          <span className="fraco">{vezes === 1 ? "Apareceu 1 vez" : `Apareceu ${vezes} vezes`}</span>
+        </CartaoItem>
+      ),
+    };
+  });
   return (
     <div className="surge">
+      <Pesquisa vistas={vistas} desde={dataCurta(dias.at(-1)!.data)}>
       <section>
         <h2>Mais apareceram</h2>
         <ol className="itens">
-          {maisApareceram(dias).map(([id, vezes]) => (
-            <CartaoItem key={id} href={`/skin/${id}`} nome={skins[id]?.nome || "Skin nova"} imagem={skins[id]?.imagem} raridade={rs[skins[id]?.tier]}>
-              <span className="fraco">{vezes === 1 ? "Apareceu 1 vez" : `Apareceu ${vezes} vezes`}</span>
-            </CartaoItem>
-          ))}
+          {maisApareceram(dias).map(([id]) => vistas.find((v) => v.id === id)!.cartao)}
         </ol>
       </section>
       <section>
@@ -163,6 +180,7 @@ async function Historico({ contaId }: { contaId: string }) {
           ))}
         </ul>
       </section>
+      </Pesquisa>
     </div>
   );
 }

@@ -88,3 +88,26 @@ export function maisApareceram(dias: DiaHistorico[], n = 5): [string, number][] 
   });
   return [...vezes].sort(([a, x], [b, y]) => y - x || (a < b ? -1 : 1)).slice(0, n);
 }
+
+/** "02/12" */
+export const dataCurta = (d: string) => d.split("-").reverse().slice(0, 2).join("/");
+const haQuanto = (data: string, hoje: string) => {
+  const n = Math.round((Date.parse(hoje) - Date.parse(data)) / 86_400_000);
+  return n <= 0 ? "hoje" : n === 1 ? "ontem" : `há ${n} dias`;
+};
+export const quandoFoi = (data: string, hoje: string) => `${dataCurta(data)}, ${haQuanto(data, hoje)}`;
+
+const veio = (d: DiaHistorico, id: string) => d.diaria.some((o) => o.id === id) || !!d.mercado?.some((o) => o.id === id);
+
+/** A vez anterior de uma skin que está na loja agora: os dias seguidos até hoje com ela são esta mesma vez. */
+export function vezAnterior(dias: DiaHistorico[], id: string, hoje: string): string | null {
+  if (!dias.length) return null;
+  const semEla = dias.findIndex((d) => !veio(d, id));
+  const antes = dias.find((d, i) => semEla >= 0 && i > semEla && veio(d, id));
+  return antes ? `Última vez ${haQuanto(antes.data, hoje)}` : `Primeira vez desde ${dataCurta(dias.at(-1)!.data)}`;
+}
+
+/** Toda skin que já veio, da vista mais recentemente à mais antiga. */
+export const jaVieram = (dias: DiaHistorico[]) =>
+  maisApareceram(dias, Infinity).map(([id, vezes]) => ({ id, vezes, ultima: dias.find((d) => veio(d, id))!.data }))
+    .sort((a, b) => (a.ultima < b.ultima ? 1 : a.ultima > b.ultima ? -1 : 0));

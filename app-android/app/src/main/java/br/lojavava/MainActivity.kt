@@ -87,6 +87,7 @@ import br.lojavava.ui.Abas
 import br.lojavava.ui.ColecaoTela
 import br.lojavava.ui.DesejosTela
 import br.lojavava.ui.HistoricoTela
+import br.lojavava.historico.EstadoHistorico
 import br.lojavava.historico.HistoricoViewModel
 import br.lojavava.galera.ConviteGalera
 import br.lojavava.galera.EstadoGalera
@@ -916,6 +917,8 @@ fun App(fluxo: Fluxo) {
                                     emptyMap()
                                 }
                             }
+                            LaunchedEffect(fluxo.sessaoLoja) { historico.carregar(fluxo.sessaoLoja) }
+                            val lojasGuardadas by historico.estado.collectAsState()
                             LojaTela(
                                 t.nome,
                                 loja,
@@ -933,6 +936,7 @@ fun App(fluxo: Fluxo) {
                                 taxaVp = fluxo.taxaVp,
                                 aoConfiguracoes = fluxo::abrirConfiguracoes,
                                 raridades = raridadesLoja,
+                                historico = (lojasGuardadas as? EstadoHistorico.Pronto)?.dias.orEmpty(),
                             )
                         }
                         Aba.Miras -> {
