@@ -10,7 +10,7 @@ import requests
 from valorant_bot.config import carregar, configurar_logging
 from valorant_bot.historico import RepoHistorico
 from valorant_bot.main import rodar
-from valorant_bot.push import TIPO_ATUALIZACAO, criar_push
+from valorant_bot.push import TIPO_ATUALIZACAO, TIPO_CONTA_NOVA, criar_push
 from valorant_bot.stats import RepoStats
 
 log = logging.getLogger(__name__)
@@ -26,7 +26,8 @@ def _agora() -> str:
 
 
 class RepoPedidos:
-    def __init__(self, url: str, key: str, tabela: str = "pedidos_envio"):
+    def __init__(self, url: str, key: str, tabela: str = "pedidos_envio", tipo: str | None = None):
+        self._tipo = {"tipo": f"eq.{tipo}"} if tipo else {}
         self._base = url.rstrip("/") + f"/rest/v1/{tabela}"
         self._s = requests.Session()
         self._s.headers.update({
@@ -39,7 +40,7 @@ class RepoPedidos:
         """Marca como erro os pedidos pendentes criados antes do limite."""
         r = self._s.patch(
             self._base,
-            params={"status": "eq.pendente", "criado_em": f"lt.{limite_iso}"},
+            params={"status": "eq.pendente", "criado_em": f"lt.{limite_iso}", **self._tipo},
             json={"status": "erro", "terminado_em": _agora(), "msg": MSG_EXPIROU},
             headers={"Prefer": "return=minimal"},
             timeout=TIMEOUT,
@@ -50,7 +51,7 @@ class RepoPedidos:
         """Marca todos os pendentes como rodando (atômico) e devolve os ids."""
         r = self._s.patch(
             self._base,
-            params={"status": "eq.pendente"},
+            params={"status": "eq.pendente", **self._tipo},
             json={"status": "rodando", "iniciado_em": _agora()},
             headers={"Prefer": "return=representation"},
             timeout=TIMEOUT,
@@ -94,9 +95,9 @@ def processar(repo_pedidos, executar: Callable[[], int]) -> bool:
     return True
 
 
-def executar_push(push) -> int:
-    """Empurra o aviso de atualização para os celulares; 0 se pelo menos um recebeu (ou não há celular)."""
-    enviados, _ = push.empurrar(TIPO_ATUALIZACAO)
+def executar_push(push, tipo: str = TIPO_ATUALIZACAO) -> int:
+    """Empurra o aviso para os celulares; 0 se pelo menos um recebeu (ou não há celular)."""
+    enviados, _ = push.empurrar(tipo)
     return 0 if enviados > 0 or not push.dispositivos.tokens() else 1
 
 
@@ -111,10 +112,11 @@ def main() -> int:
         RepoPedidos(cfg.sb_url, cfg.sb_key),
         lambda: rodar(cfg.repo, cfg.wpp, cfg.grupo, forcar_acessorios=True, historico=historico, stats=repo_stats),
     )
-    # Pedidos de aviso de atualização (botão do app, só contas com permissão).
+    # Avisos pedidos pelo app: versão nova (para todos) e conta nova esperando aprovação (só quem administra).
     push = criar_push(Path(__file__).resolve().parent.parent, cfg.sb_url, cfg.sb_key)
     if push is not None:
-        processar(RepoPedidos(cfg.sb_url, cfg.sb_key, "pedidos_push"), lambda: executar_push(push))
+        for tipo in (TIPO_ATUALIZACAO, TIPO_CONTA_NOVA):
+            processar(RepoPedidos(cfg.sb_url, cfg.sb_key, "pedidos_push", tipo), lambda: executar_push(push, tipo))
     return 0
 
 

@@ -16,6 +16,17 @@ data class Novidade(
  */
 val NOVIDADES: List<Novidade> = listOf(
     Novidade(
+        codigo = 33,
+        versao = "1.15.0",
+        titulo = "Aprovar conta nova pelo app",
+        secoes = listOf(
+            "Novo" to listOf(
+                "Quando alguém entra pela primeira vez, os administradores recebem uma notificação e aprovam ou recusam no próprio app.",
+                "Quem foi aprovado vê a Galera assim que voltar ao app.",
+            ),
+        ),
+    ),
+    Novidade(
         codigo = 32,
         versao = "1.14.0",
         titulo = "Replay no mapa",

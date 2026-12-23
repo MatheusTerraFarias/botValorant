@@ -185,3 +185,30 @@ def test_executar_push_erro_quando_ninguem_recebeu_mas_havia_celulares():
             return 0, 0
 
     assert pedidos.executar_push(Push) == 1
+
+
+@responses.activate
+def test_fila_com_tipo_so_mexe_nos_pedidos_dele():
+    responses.add(responses.PATCH, BASE, json=[])
+    repo = RepoPedidos(URL, KEY, tipo="conta_nova")
+    repo.expirar_antigos("2026-01-01T00:00:00+00:00")
+    repo.reivindicar_todos()
+    for c in responses.calls:
+        assert parse_qs(urlparse(c.request.url).query)["tipo"] == ["eq.conta_nova"]
+
+
+def test_main_empurra_cada_tipo_para_a_sua_fila(monkeypatch):
+    from types import SimpleNamespace
+
+    cfg = SimpleNamespace(sb_url=URL, sb_key=KEY, repo="repo", wpp="wpp", grupo="g")
+    enviados = []
+    push = SimpleNamespace(empurrar=lambda tipo: enviados.append(tipo) or (1, 0))
+    filas = []
+    monkeypatch.setattr(pedidos, "configurar_logging", lambda: None)
+    monkeypatch.setattr(pedidos, "carregar", lambda: cfg)
+    monkeypatch.setattr(pedidos, "rodar", lambda *a, **kw: 0)
+    monkeypatch.setattr(pedidos, "criar_push", lambda *a: push)
+    monkeypatch.setattr(pedidos, "processar", lambda repo, executar: filas.append(repo._tipo) or executar())
+    assert pedidos.main() == 0
+    assert filas == [{}, {"tipo": "eq.atualizacao"}, {"tipo": "eq.conta_nova"}]
+    assert enviados == ["atualizacao", "conta_nova"]

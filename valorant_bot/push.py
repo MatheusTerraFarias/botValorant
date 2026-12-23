@@ -12,6 +12,7 @@ ESCOPO = "https://www.googleapis.com/auth/firebase.messaging"
 TIPO_LOJA = "loja"
 TIPO_ATUALIZACAO = "atualizacao"
 TIPO_LOGIN = "login"
+TIPO_CONTA_NOVA = "conta_nova"
 
 OK = "ok"
 INVALIDO = "invalido"  # o token não existe mais (app desinstalado): sai da tabela
@@ -75,11 +76,13 @@ class RepoDispositivos:
         self._s = requests.Session()
         self._s.headers.update({"apikey": key, "Authorization": f"Bearer {key}"})
 
-    def tokens(self, conta_id: str | None = None) -> list[str]:
-        """Tokens dos celulares de contas ativas (conta nova, pausada ou aguardando aprovação não recebe); com [conta_id], só dela."""
+    def tokens(self, conta_id: str | None = None, so_admins: bool = False) -> list[str]:
+        """Tokens dos celulares de contas ativas (conta nova, pausada ou aguardando aprovação não recebe); com [conta_id], só dela; [so_admins], só de quem administra."""
         params = {"select": "token,contas!inner(ativo)", "contas.ativo": "eq.true"}
         if conta_id:
             params["conta_id"] = f"eq.{conta_id}"
+        if so_admins:
+            params["contas.pode_notificar"] = "eq.true"
         r = self._s.get(
             self._base,
             params=params,
@@ -94,9 +97,9 @@ class RepoDispositivos:
 
 
 def empurrar(fcm, dispositivos, tipo: str, conta_id: str | None = None) -> tuple[int, int]:
-    """Avisa todos os celulares (ou só os de [conta_id]); apaga os tokens mortos. Devolve (enviados, removidos). Nunca levanta."""
+    """Avisa todos os celulares (ou só os de [conta_id]; "conta_nova", só quem administra); apaga os tokens mortos. Devolve (enviados, removidos). Nunca levanta."""
     try:
-        tokens = dispositivos.tokens(conta_id)
+        tokens = dispositivos.tokens(conta_id, so_admins=tipo == TIPO_CONTA_NOVA)
     except Exception as e:
         log.warning("Não consegui ler os celulares: %s", type(e).__name__)
         return 0, 0

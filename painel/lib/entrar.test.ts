@@ -65,8 +65,17 @@ describe("entrar", () => {
       ssid: SSID,
       status: "novo",
       ativo: false, // conta nova espera aprovação
+      esperando: true,
       chave_app_hash: hashChave(corpo.chave),
     });
+  });
+  it("conta nova avisa quem administra; se o aviso falhar, o login segue", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    montar(riotOk("Zeus"), (c) =>
+      c.url.includes("/pedidos_push") ? json({}, 500) : c.method === "PATCH" ? json([]) : json([], 201),
+    );
+    expect((await entrar({ ssid: SSID })).status).toBe(200);
+    expect(chamadas.at(-1)).toMatchObject({ method: "POST", body: { tipo: "conta_nova", conta_id: null } });
   });
   it("sem nick usa Jogador", async () => {
     montar(riotOk(null), (c) => (c.method === "PATCH" ? json([]) : json([{ id: "c9" }], 201)));

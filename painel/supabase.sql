@@ -201,3 +201,9 @@ revoke execute on function public.contar_tentativa(text, integer) from public, a
 grant execute on function public.contar_tentativa(text, integer) to service_role;
 create index if not exists sessoes_site_conta_idx on public.sessoes_site (conta_id);
 notify pgrst, 'reload schema';
+
+-- Aprovar conta nova pelo app: a conta nasce esperando, e o aviso "conta_nova" vai só para quem administra.
+alter table public.contas add column if not exists esperando boolean not null default false;
+alter table public.pedidos_push drop constraint if exists pedidos_push_tipo_check;
+alter table public.pedidos_push add constraint pedidos_push_tipo_check check (tipo in ('atualizacao','conta_nova'));
+notify pgrst, 'reload schema';

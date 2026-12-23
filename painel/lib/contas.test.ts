@@ -7,6 +7,9 @@ import {
   assumirConta,
   atualizarSsidDaMesmaConta,
   inserirContaApp,
+  alternarAtivo,
+  contasEsperando,
+  decidirConta,
 } from "./contas";
 
 const fetchMock = vi.fn();
@@ -59,6 +62,27 @@ describe("contas", () => {
 });
 
 const DONA = { id: "c1", nome: "Ana", status: "ok", ativo: true };
+
+describe("aprovação de conta nova", () => {
+  it("lista só quem espera, sem dados do login", async () => {
+    fetchMock.mockResolvedValue(new Response('[{"id":"c9","nome":"Zeus"}]', { status: 200 }));
+    expect(await contasEsperando()).toEqual([{ id: "c9", nome: "Zeus" }]);
+    expect(fetchMock.mock.calls[0][0]).toContain("?esperando=eq.true&select=id,nome&");
+  });
+  it("decidir só pega conta que ainda espera", async () => {
+    fetchMock.mockResolvedValueOnce(new Response('[{"id":"c9"}]', { status: 200 }));
+    expect(await decidirConta("c9", true)).toBe(true);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toContain("id=eq.c9&esperando=eq.true");
+    expect(JSON.parse(init.body)).toEqual({ ativo: true, esperando: false });
+    fetchMock.mockResolvedValueOnce(new Response("[]", { status: 200 }));
+    expect(await decidirConta("c9", false)).toBe(false);
+  });
+  it("ativar ou pausar no painel também tira da espera", async () => {
+    await alternarAtivo("c9", false);
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ ativo: false, esperando: false });
+  });
+});
 
 describe("contas do app", () => {
   it("contaPorChave filtra pelo hash e devolve null sem linhas", async () => {

@@ -11,7 +11,9 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
@@ -122,6 +124,30 @@ class PainelClienteTest {
     fun estadoTrazAPermissaoDeAvisar() = runTest {
         servidor.enqueue(MockResponse().setBody("""{"nome":"Wallaf","status":"ok","ativo":true,"podeNotificar":true}"""))
         assertEquals(Estado("Wallaf", "ok", true, podeNotificar = true), cliente.estado("CHAVE"))
+    }
+
+    @Test
+    fun estadoTrazQuemEstaEsperandoAprovacao() = runTest {
+        servidor.enqueue(MockResponse().setBody("""{"nome":"W","status":"ok","ativo":true,"podeNotificar":true,"esperando":[{"id":"c9","nome":"Zeus"}]}"""))
+        assertEquals(listOf(ContaNova("c9", "Zeus")), cliente.estado("CHAVE")!!.esperando)
+    }
+
+    @Test
+    fun decidirContaMandaADecisaoEDizSeValeu() = runTest {
+        servidor.enqueue(MockResponse().setBody("""{"ok":true}"""))
+        assertTrue(cliente.decidirConta("CHAVE", "c9", aprovar = true))
+        val r = servidor.takeRequest()
+        assertEquals("/api/app/decidir-conta", r.path)
+        assertEquals("""{"chave":"CHAVE","conta":"c9","decisao":"aprovar"}""", r.body.readUtf8())
+        servidor.enqueue(MockResponse().setBody("""{"ok":false}"""))
+        assertFalse(cliente.decidirConta("CHAVE", "c9", aprovar = false))
+        assertTrue("recusar" in servidor.takeRequest().body.readUtf8())
+        servidor.enqueue(MockResponse().setResponseCode(403).setBody("""{"erro":"sem permissão"}"""))
+        try {
+            cliente.decidirConta("CHAVE", "c9", aprovar = true)
+            fail("deveria lançar SemPermissao")
+        } catch (_: SemPermissao) {
+        }
     }
 
     @Test

@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import br.lojavava.atualizacao.AtualizacaoCliente
@@ -113,9 +114,11 @@ import br.lojavava.dados.CacheDaLojaPrefs
 import br.lojavava.dados.Diagnostico
 import br.lojavava.ui.AberturaAoAbrir
 import br.lojavava.painel.MuitosPedidos
+import br.lojavava.painel.ContaNova
 import br.lojavava.painel.SemPermissao
 import br.lojavava.push.registrarDispositivo
 import br.lojavava.ui.AguardandoAprovacao
+import br.lojavava.ui.AprovarConta
 import br.lojavava.ui.SecaoAvisarGrupo
 import br.lojavava.ui.SecaoEntrarNoSite
 import br.lojavava.ui.SecaoDiagnostico
@@ -274,7 +277,36 @@ class Fluxo(app: Application) : AndroidViewModel(app) {
     var contaAtiva by mutableStateOf(true)
         private set
 
-    /** Depois do login: registra este celular no painel (para receber os avisos empurrados) e vê se a conta pode avisar. */
+    /** Contas novas esperando a decisão de quem administra (vazio para os outros). */
+    var esperando by mutableStateOf(emptyList<ContaNova>())
+        private set
+
+    fun decidirDepois() {
+        esperando = emptyList()
+    }
+
+    /** Aprova ou recusa [conta]; devolve o texto para mostrar. Se falhar, ela continua na lista. */
+    suspend fun decidir(conta: ContaNova, aprovar: Boolean): String {
+        val chave = guardado.chave ?: return "Entre na sua conta primeiro."
+        return try {
+            val valeu = painel.decidirConta(chave, conta.id, aprovar)
+            esperando = esperando - conta
+            when {
+                !valeu -> "Já tinham decidido sobre ${conta.nome}."
+                aprovar -> "${conta.nome} entrou na Galera."
+                else -> "${conta.nome} ficou de fora."
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: SemPermissao) {
+            esperando = emptyList()
+            "Sua conta não pode aprovar."
+        } catch (_: Exception) {
+            "Não deu para salvar agora. Tente de novo."
+        }
+    }
+
+    /** Depois do login e a cada volta ao app: registra este celular no painel (para receber os avisos empurrados) e vê se a conta pode avisar. */
     fun prepararAvisos() {
         val chave = guardado.chave ?: return
         viewModelScope.launch {
@@ -287,7 +319,10 @@ class Fluxo(app: Application) : AndroidViewModel(app) {
                 null
             }
             podeNotificar = estado?.podeNotificar == true
-            if (estado != null) contaAtiva = estado.ativo
+            if (estado != null) {
+                contaAtiva = estado.ativo
+                esperando = estado.esperando
+            }
         }
     }
 
@@ -380,6 +415,7 @@ class Fluxo(app: Application) : AndroidViewModel(app) {
     private fun esquecerConta(motivo: String) {
         diagnostico.registrar("login apagado: $motivo")
         podeNotificar = false
+        esperando = emptyList()
         contaAtiva = true
         pararAbas()
         guardado.limpar()
@@ -632,8 +668,20 @@ fun App(fluxo: Fluxo) {
         }
         is Tela.Loja -> {
             LaunchedEffect(Unit) { fluxo.verificarAtualizacao() }
-            // Registra o celular para os avisos empurrados e vê se esta conta pode avisar o grupo.
-            LaunchedEffect(fluxo.sessaoLoja) { fluxo.prepararAvisos() }
+            // Registra o celular para os avisos empurrados e vê o que mudou na conta (aprovada, ou com gente para aprovar).
+            LifecycleResumeEffect(fluxo.sessaoLoja) {
+                fluxo.prepararAvisos()
+                onPauseOrDispose {}
+            }
+            if (!fluxo.contaAtiva) {
+                // Acabou de ser aprovada: a Galera, recusada até agora, carrega sozinha.
+                DisposableEffect(Unit) {
+                    onDispose { if (fluxo.contaAtiva && fluxo.guardado.chave != null) galera.recarregar() }
+                }
+            }
+            fluxo.esperando.firstOrNull()?.let { conta ->
+                AprovarConta(conta.nome, fluxo::decidirDepois) { aprovar -> fluxo.decidir(conta, aprovar) }
+            }
             val pedirAviso = lembrarPedidoDeAviso(fluxo)
             // Os avisos (loja, mercado, login, atualização) precisam da permissão: pede uma vez ao abrir a loja.
             LaunchedEffect(Unit) { pedirAviso() }

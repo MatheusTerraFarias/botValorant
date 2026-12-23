@@ -7,6 +7,8 @@ import {
   atualizarSsidDaMesmaConta,
   assumirContaPorPuuid,
   inserirContaPuuid,
+  contasEsperando,
+  decidirConta,
 } from "./contas";
 import { entrarNaRiot } from "./riot";
 import { gerarChaveApp, hashChave } from "./chave-app";
@@ -84,9 +86,13 @@ export async function entrar(entrada: unknown): Promise<Resposta> {
     if (nome === null) {
       const novo = riot.nome ?? "Jogador";
       // Outro pedido pode ter criado a conta agora (unique do puuid): relê e assume.
-      nome = (await inserirContaPuuid(novo, riot.puuid, riot.ssid, hash))
-        ? novo
-        : await assumirContaPorPuuid(riot.puuid, riot.ssid, hash);
+      if (await inserirContaPuuid(novo, riot.puuid, riot.ssid, hash)) {
+        nome = novo;
+        // O aviso é extra: sem ele, a conta ainda aparece para quem administra ao abrir o app.
+        await criarPedidoPush("conta_nova", null).catch(falha);
+      } else {
+        nome = await assumirContaPorPuuid(riot.puuid, riot.ssid, hash);
+      }
     }
     if (nome === null) return FALHA;
     return { status: 200, corpo: { nome, chave } };
@@ -119,6 +125,9 @@ export async function atualizar(entrada: unknown): Promise<Resposta> {
   }
 }
 
+/** Quem aprova conta nova: as mesmas contas que podem avisar o grupo, enquanto ativas. */
+const administra = (c: { ativo: boolean; pode_notificar: boolean }) => c.ativo && c.pode_notificar === true;
+
 export async function estado(entrada: unknown): Promise<Resposta> {
   const chave = lerChave(entrada);
   if (!chave) return INVALIDO;
@@ -127,7 +136,10 @@ export async function estado(entrada: unknown): Promise<Resposta> {
     if (!conta) return NAO_ENCONTRADA;
     return {
       status: 200,
-      corpo: { nome: conta.nome, status: conta.status, ativo: conta.ativo, podeNotificar: conta.pode_notificar === true },
+      corpo: {
+        nome: conta.nome, status: conta.status, ativo: conta.ativo, podeNotificar: conta.pode_notificar === true,
+        ...(administra(conta) && { esperando: await contasEsperando() }),
+      },
     };
   } catch (e) {
     return falha(e);
@@ -219,6 +231,22 @@ export async function loginSite(entrada: unknown): Promise<Resposta> {
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Aprova ou recusa uma conta nova. `ok: false` = o outro administrador já decidiu. */
+export async function decidirContaNova(entrada: unknown): Promise<Resposta> {
+  const chave = lerChave(entrada);
+  const alvo = campo(entrada, "conta");
+  const decisao = campo(entrada, "decisao");
+  if (!chave || alvo === null || !UUID.test(alvo) || (decisao !== "aprovar" && decisao !== "recusar")) return INVALIDO;
+  try {
+    const conta = await contaPorChave(hashChave(chave));
+    if (!conta) return NAO_ENCONTRADA;
+    if (!administra(conta)) return SEM_PERMISSAO;
+    return { status: 200, corpo: { ok: await decidirConta(alvo, decisao === "aprovar") } };
+  } catch (e) {
+    return falha(e);
+  }
+}
 
 /** `dias` opcional (padrão 30), inteiro entre 1 e 120. */
 function lerDias(entrada: unknown): number {

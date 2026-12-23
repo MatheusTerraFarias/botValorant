@@ -15,6 +15,8 @@ const m = vi.hoisted(() => ({
   pedidoPushRecente: vi.fn(),
   aprovar: vi.fn(),
   dentroDoLimite: vi.fn(async () => true),
+  contasEsperando: vi.fn(),
+  decidirConta: vi.fn(),
 }));
 vi.mock("./convites", async () => {
   const real = await vi.importActual<typeof import("./convites")>("./convites");
@@ -27,6 +29,8 @@ vi.mock("./contas", () => ({
   atualizarSsidDaMesmaConta: m.atualizarSsidPorChave,
   assumirContaPorPuuid: vi.fn(),
   inserirContaPuuid: vi.fn(),
+  contasEsperando: m.contasEsperando,
+  decidirConta: m.decidirConta,
 }));
 vi.mock("./push", () => ({
   registrarDispositivo: m.registrarDispositivo,
@@ -38,7 +42,7 @@ vi.mock("./limite", () => ({ MUITAS: "calma", dentroDoLimite: m.dentroDoLimite }
 vi.mock("./historico", () => ({ historicoDaConta: m.historicoDaConta }));
 vi.mock("./grupo", () => ({ grupoDoBot: m.grupoDoBot, partidasDoMembro: m.partidasDoMembro }));
 
-import { conectar, atualizar, estado, historico, grupo, partidasMembro, dispositivo, avisarAtualizacao, loginSite } from "./app-api";
+import { conectar, atualizar, estado, historico, grupo, partidasMembro, dispositivo, avisarAtualizacao, loginSite, decidirContaNova } from "./app-api";
 import { hashChave } from "./chave-app";
 
 const ssid = "x".repeat(40);
@@ -123,9 +127,16 @@ describe("estado", () => {
       corpo: { nome: "Ana", status: "expirado", ativo: false, podeNotificar: false },
     });
   });
-  it("diz se a conta pode avisar", async () => {
+  it("quem administra sabe que pode avisar e quem está esperando", async () => {
     m.contaPorChave.mockResolvedValue({ id: "c1", nome: "Ana", status: "ok", ativo: true, pode_notificar: true });
-    expect(((await estado({ chave })).corpo as { podeNotificar: boolean }).podeNotificar).toBe(true);
+    m.contasEsperando.mockResolvedValue([{ id: "c9", nome: "Zeus" }]);
+    expect((await estado({ chave })).corpo).toMatchObject({ podeNotificar: true, esperando: [{ id: "c9", nome: "Zeus" }] });
+  });
+  it("os outros não recebem a lista de espera, nem quem administra e foi pausado", async () => {
+    m.contaPorChave.mockResolvedValueOnce({ id: "c1", nome: "Ana", status: "ok", ativo: true, pode_notificar: false });
+    m.contaPorChave.mockResolvedValueOnce({ id: "c1", nome: "Ana", status: "ok", ativo: false, pode_notificar: true });
+    for (let i = 0; i < 2; i++) expect((await estado({ chave })).corpo).not.toHaveProperty("esperando");
+    expect(m.contasEsperando).not.toHaveBeenCalled();
   });
   it("desconhecida dá 404", async () => {
     m.contaPorChave.mockResolvedValue(null);
@@ -296,6 +307,32 @@ describe("avisarAtualizacao", () => {
   it("chave desconhecida dá 404", async () => {
     m.contaPorChave.mockResolvedValue(null);
     expect((await avisarAtualizacao({ chave })).status).toBe(404);
+  });
+});
+
+describe("decidirContaNova", () => {
+  const chave = "k".repeat(43);
+  const conta = "11111111-2222-4333-8444-555555555555";
+  const quem = (pode_notificar: boolean, ativo = true) => ({ id: "c1", nome: "Ana", status: "ok", ativo, pode_notificar });
+  it("aprova ou recusa; ok false se já tinham decidido", async () => {
+    m.contaPorChave.mockResolvedValue(quem(true));
+    m.decidirConta.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    expect(await decidirContaNova({ chave, conta, decisao: "aprovar" })).toEqual({ status: 200, corpo: { ok: true } });
+    expect(await decidirContaNova({ chave, conta, decisao: "recusar" })).toEqual({ status: 200, corpo: { ok: false } });
+    expect(m.decidirConta.mock.calls).toEqual([[conta, true], [conta, false]]);
+  });
+  it("sem permissão, pausada, chave desconhecida ou entrada torta: não decide nada", async () => {
+    const pedido = { chave, conta, decisao: "aprovar" };
+    m.contaPorChave.mockResolvedValue(quem(false));
+    expect((await decidirContaNova(pedido)).status).toBe(403);
+    m.contaPorChave.mockResolvedValue(quem(true, false));
+    expect((await decidirContaNova(pedido)).status).toBe(403);
+    m.contaPorChave.mockResolvedValue(null);
+    expect((await decidirContaNova(pedido)).status).toBe(404);
+    m.contaPorChave.mockResolvedValue(quem(true));
+    for (const torta of [{ conta: "x" }, { decisao: "talvez" }, { chave: "curta" }])
+      expect((await decidirContaNova({ ...pedido, ...torta })).status).toBe(400);
+    expect(m.decidirConta).not.toHaveBeenCalled();
   });
 });
 

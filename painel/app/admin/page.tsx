@@ -137,7 +137,7 @@ export default async function Home({
             <div className="linha">
               <strong>{c.nome}</strong>
               <span className={`selo ${c.status}`}>{SELOS[c.status] ?? c.status}</span>
-              {!c.ativo && <span className="selo pausada">⏸ pausada</span>}
+              {!c.ativo && <span className="selo pausada">{c.esperando ? "🕓 esperando aprovação" : "⏸ pausada"}</span>}
             </div>
             {c.status_msg && <p className="msg">{c.status_msg}</p>}
             <p className="meta">Último envio: {formatarEnvio(c.ultimo_envio)}</p>

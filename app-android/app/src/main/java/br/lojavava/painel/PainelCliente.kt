@@ -14,6 +14,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
@@ -28,7 +29,13 @@ import java.io.IOException
 
 data class Conectado(val nome: String, val chave: String)
 
-data class Estado(val nome: String, val status: String, val ativo: Boolean, val podeNotificar: Boolean = false)
+data class Estado(
+    val nome: String, val status: String, val ativo: Boolean, val podeNotificar: Boolean = false,
+    /** Contas novas para aprovar; o servidor só manda para quem administra. */
+    val esperando: List<ContaNova> = emptyList(),
+)
+
+data class ContaNova(val id: String, val nome: String)
 
 /** O painel não aceitou o login na Riot (403 em `entrar`). */
 class LoginInvalido : Exception("Login inválido")
@@ -36,7 +43,7 @@ class LoginInvalido : Exception("Login inválido")
 /** Reconexão com uma conta Riot diferente da conta da chave (403 em `atualizar`); [nome] = conta certa. */
 class OutraContaRiot(val nome: String) : Exception("Outra conta Riot")
 
-/** A conta não tem permissão para mandar o aviso de atualização (403 em `avisar-atualizacao`). */
+/** A conta não administra o grupo (403 em `avisar-atualizacao` e `decidir-conta`). */
 class SemPermissao : Exception("Sem permissão")
 
 /** Tentativas demais em pouco tempo (429). */
@@ -81,6 +88,7 @@ class PainelCliente(
         Estado(
             r.texto("nome"), r.texto("status"), r.getValue("ativo").jsonPrimitive.boolean,
             podeNotificar = (r["podeNotificar"] as? JsonPrimitive)?.booleanOrNull == true,
+            esperando = (r["esperando"] as? JsonArray).orEmpty().map { it.jsonObject.run { ContaNova(texto("id"), texto("nome")) } },
         )
     } catch (e: CancellationException) {
         throw e
@@ -102,6 +110,11 @@ class PainelCliente(
     suspend fun avisarAtualizacao(chave: String) {
         postar("avisar-atualizacao", "chave" to chave)
     }
+
+    /** Aprova ou recusa uma conta nova; false se alguém já decidiu. Lança [SemPermissao] (403); outras falhas viram exceção. */
+    suspend fun decidirConta(chave: String, conta: String, aprovar: Boolean): Boolean =
+        postar("decidir-conta", "chave" to chave, "conta" to conta, "decisao" to if (aprovar) "aprovar" else "recusar")
+            .getValue("ok").jsonPrimitive.boolean
 
     /**
      * Libera o site, que mostra o [codigo], nesta conta. Lança [CodigoVencido] (410), [MuitosPedidos] (429) e [ContaNaoEncontrada] (404);
@@ -157,7 +170,7 @@ class PainelCliente(
                 val texto = resp.body?.string()
                 when {
                     resp.code == 403 && (rota == "entrar" || rota == "atualizar") -> throw erro403(texto)
-                    resp.code == 403 && rota == "avisar-atualizacao" -> throw SemPermissao()
+                    resp.code == 403 && (rota == "avisar-atualizacao" || rota == "decidir-conta") -> throw SemPermissao()
                     resp.code == 429 -> throw MuitosPedidos()
                     resp.code == 410 && rota == "login-site" -> throw CodigoVencido()
                     resp.code == 404 && ehContaNaoEncontrada(texto) -> throw ContaNaoEncontrada()

@@ -5,6 +5,7 @@ export type Conta = {
   id: string;
   nome: string;
   ativo: boolean;
+  esperando: boolean;
   status: "novo" | "ok" | "expirado" | "erro";
   status_msg: string | null;
   ultimo_envio: string | null;
@@ -17,7 +18,7 @@ const filtroId = (id: string) => `?id=eq.${encodeURIComponent(id)}`;
 
 export async function listarContas(): Promise<Conta[]> {
   const res = await chamar(
-    "?select=id,nome,ativo,status,status_msg,ultimo_envio&order=criado_em.asc",
+    "?select=id,nome,ativo,esperando,status,status_msg,ultimo_envio&order=criado_em.asc",
   );
   return (await res.json()) as Conta[];
 }
@@ -35,7 +36,22 @@ export async function trocarCookie(id: string, ssid: string): Promise<void> {
 }
 
 export async function alternarAtivo(id: string, ativo: boolean): Promise<void> {
-  await chamar(filtroId(id), { method: "PATCH", body: { ativo }, minimal: true });
+  await chamar(filtroId(id), { method: "PATCH", body: { ativo, esperando: false }, minimal: true });
+}
+
+/** Contas novas que ninguém aprovou nem recusou ainda. */
+export async function contasEsperando(): Promise<{ id: string; nome: string }[]> {
+  return (await chamar("?esperando=eq.true&select=id,nome&order=criado_em.asc")).json();
+}
+
+/** Aprova ou recusa uma conta nova; false se alguém já decidiu (ou ela não existe mais). */
+export async function decidirConta(id: string, aprovar: boolean): Promise<boolean> {
+  const res = await chamar(`${filtroId(id)}&esperando=eq.true&select=id`, {
+    method: "PATCH",
+    body: { ativo: aprovar, esperando: false },
+    representation: true,
+  });
+  return ((await res.json()) as unknown[]).length > 0;
 }
 
 export async function removerConta(id: string): Promise<void> {
@@ -78,7 +94,7 @@ export async function assumirContaPorPuuid(
 
 /**
  * Cria a conta do puuid. false se outro pedido criou antes (409 do unique). A conta nasce **inativa**: só entra no
- * grupo (ranking, loja no WhatsApp, dados dos outros) depois que alguém a ativa no painel.
+ * grupo (ranking, loja no WhatsApp, dados dos outros) depois que alguém a aprova no app ou a ativa no painel.
  */
 export async function inserirContaPuuid(
   nome: string,
@@ -88,7 +104,7 @@ export async function inserirContaPuuid(
 ): Promise<boolean> {
   const res = await chamar("", {
     method: "POST",
-    body: { nome, puuid, ssid, status: "novo", ativo: false, chave_app_hash: hash },
+    body: { nome, puuid, ssid, status: "novo", ativo: false, esperando: true, chave_app_hash: hash },
     minimal: true,
     aceitar: [409],
   });

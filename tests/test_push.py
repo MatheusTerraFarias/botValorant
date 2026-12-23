@@ -74,7 +74,8 @@ class FakeDispositivos:
         self.removidos = []
         self.quebra = quebra
 
-    def tokens(self, conta_id=None):
+    def tokens(self, conta_id=None, so_admins=False):
+        self.so_admins = so_admins
         if self.quebra:
             raise RuntimeError("segredo-do-banco")
         return list(self._tokens)
@@ -89,6 +90,14 @@ def test_empurrar_conta_enviados_e_apaga_so_os_mortos():
     assert p.empurrar(f, d, "loja") == (1, 1)
     assert d.removidos == ["b"]
     assert [t for t, _ in f.enviados] == ["a", "b", "c"]
+
+
+def test_conta_nova_vai_so_para_quem_administra():
+    d = FakeDispositivos(["a"])
+    p.empurrar(FakeFcm({"a": p.OK}), d, "conta_nova")
+    assert d.so_admins is True
+    p.empurrar(FakeFcm({"a": p.OK}), d, "loja")
+    assert d.so_admins is False
 
 
 def test_empurrar_sem_conseguir_ler_os_tokens_nao_levanta_nem_vaza(caplog):
@@ -116,3 +125,7 @@ def test_tokens_vem_so_de_contas_ativas():
     assert "conta_id" not in consulta
     repo.tokens("c1")
     assert "conta_id=eq.c1" in responses.calls[1].request.url and "contas.ativo=eq.true" in responses.calls[1].request.url
+    assert "pode_notificar" not in consulta
+    repo.tokens(so_admins=True)
+    q = responses.calls[2].request.url
+    assert "contas.pode_notificar=eq.true" in q and "contas.ativo=eq.true" in q
