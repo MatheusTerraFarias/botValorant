@@ -16,6 +16,18 @@ data class Novidade(
  */
 val NOVIDADES: List<Novidade> = listOf(
     Novidade(
+        codigo = 35,
+        versao = "1.16.0",
+        titulo = "Crie a sua galera",
+        secoes = listOf(
+            "Novo" to listOf(
+                "Na aba Galera, em ⋮, dá para criar a sua própria galera e convidar até 9 amigos por link ou código.",
+                "Quem está em mais de uma galera troca tocando no nome dela, no topo.",
+                "As outras galeras não vão para o grupo do WhatsApp.",
+            ),
+        ),
+    ),
+    Novidade(
         codigo = 33,
         versao = "1.15.0",
         titulo = "Pedir para entrar na Galera",

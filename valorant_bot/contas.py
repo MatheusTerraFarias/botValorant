@@ -1,4 +1,6 @@
 """Repositório de contas no Supabase (PostgREST, chave service_role)."""
+from datetime import datetime
+
 import requests
 
 TIMEOUT = 15
@@ -18,6 +20,28 @@ class RepoContas:
         r = self._s.get(
             self._base,
             params={"select": "id,nome,ssid,acessorios_enviados,puuid", "ativo": "eq.true", "order": "criado_em.asc"},
+            timeout=TIMEOUT,
+        )
+        r.raise_for_status()
+        return r.json()
+
+    def para_coletar(self, virada: datetime, ha_uma_hora: datetime, limite: int) -> list[dict]:
+        """Quem está em alguma galera própria, fora da principal, e ainda não foi buscado desde a [virada] da loja.
+
+        Login novo entra na hora; erro espera uma hora; login vencido espera a pessoa entrar de novo."""
+        r = self._s.get(
+            self._base,
+            params={
+                "select": "id,nome,ssid,puuid,galera_membros!inner(galera_id)",
+                "ativo": "eq.false",
+                "status": "neq.expirado",
+                "or": (
+                    f'(status.eq.novo,coletada_em.is.null,coletada_em.lt."{virada.isoformat()}",'
+                    f'and(status.eq.erro,coletada_em.lt."{ha_uma_hora.isoformat()}"))'
+                ),
+                "order": "coletada_em.asc.nullsfirst",
+                "limit": str(limite),
+            },
             timeout=TIMEOUT,
         )
         r.raise_for_status()

@@ -4,6 +4,8 @@ import br.lojavava.BuildConfig
 import br.lojavava.dados.FonteEstado
 import br.lojavava.dados.FonteGrupo
 import br.lojavava.dados.FonteHistorico
+import br.lojavava.galera.ConviteGalera
+import br.lojavava.galera.Galera
 import br.lojavava.galera.Membro
 import br.lojavava.galera.PartidaMembro
 import br.lojavava.galera.parseGrupo
@@ -19,6 +21,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.MediaType.Companion.toMediaType
@@ -35,6 +38,8 @@ data class Estado(
     val pediu: Boolean = false,
     /** Quem pediu para entrar; o servidor só manda para quem administra. */
     val esperando: List<ContaNova> = emptyList(),
+    /** As galeras próprias em que a pessoa está (a principal é [ativo]). */
+    val galeras: List<Galera> = emptyList(),
 )
 
 data class ContaNova(val id: String, val nome: String)
@@ -45,10 +50,13 @@ class LoginInvalido : Exception("Login inválido")
 /** Reconexão com uma conta Riot diferente da conta da chave (403 em `atualizar`); [nome] = conta certa. */
 class OutraContaRiot(val nome: String) : Exception("Outra conta Riot")
 
-private val ROTAS_COM_PERMISSAO = setOf("avisar-atualizacao", "decidir-conta", "login-site")
+private val ROTAS_COM_PERMISSAO = setOf("avisar-atualizacao", "decidir-conta", "login-site", "galera")
 
 /** A conta não administra o grupo ou, em `login-site`, ainda não entrou na Galera (403 em [ROTAS_COM_PERMISSAO]). */
 class SemPermissao : Exception("Sem permissão")
+
+/** O servidor não aceitou por uma regra (409, ex.: galera cheia); a mensagem já vem pronta para mostrar. */
+class Recusado(message: String) : Exception(message)
 
 /** Tentativas demais em pouco tempo (429). */
 class MuitosPedidos : Exception("Aguarde um minuto")
@@ -94,6 +102,7 @@ class PainelCliente(
             podeNotificar = (r["podeNotificar"] as? JsonPrimitive)?.booleanOrNull == true,
             pediu = (r["pediu"] as? JsonPrimitive)?.booleanOrNull == true,
             esperando = (r["esperando"] as? JsonArray).orEmpty().map { it.jsonObject.run { ContaNova(texto("id"), texto("nome")) } },
+            galeras = (r["galeras"] as? JsonArray).orEmpty().map { it.jsonObject.galera() },
         )
     } catch (e: CancellationException) {
         throw e
@@ -126,6 +135,28 @@ class PainelCliente(
         postar("decidir-conta", "chave" to chave, "conta" to conta, "decisao" to if (aprovar) "aprovar" else "recusar")
             .getValue("ok").jsonPrimitive.boolean
 
+    /** Cria uma galera. Como todas as ações de galera, lança [Recusado] (409), [SemPermissao] (403) e [MuitosPedidos] (429). */
+    suspend fun criarGalera(chave: String, nome: String): Galera =
+        postar("galera", "chave" to chave, "acao" to "criar", "nome" to nome).galera()
+
+    suspend fun verConvite(chave: String, codigo: String): ConviteGalera =
+        postar("galera", "chave" to chave, "acao" to "ver", "codigo" to codigo).run {
+            ConviteGalera(codigo, texto("nome"), texto("dono"), getValue("pessoas").jsonPrimitive.int, getValue("jaEsta").jsonPrimitive.boolean)
+        }
+
+    /** Aceita o convite; devolve o id da galera. */
+    suspend fun entrarGalera(chave: String, codigo: String): String =
+        postar("galera", "chave" to chave, "acao" to "entrar", "codigo" to codigo).texto("id")
+
+    /** [acao]: "sair", "apagar" ou "trocar" (o código). */
+    suspend fun mudarGalera(chave: String, acao: String, galera: String) {
+        postar("galera", "chave" to chave, "acao" to acao, "galera" to galera)
+    }
+
+    suspend fun removerDaGalera(chave: String, galera: String, conta: String) {
+        postar("galera", "chave" to chave, "acao" to "remover", "galera" to galera, "conta" to conta)
+    }
+
     /**
      * Libera o site, que mostra o [codigo], nesta conta. Lança [CodigoVencido] (410), [SemPermissao] (403), [MuitosPedidos] (429) e
      * [ContaNaoEncontrada] (404);     * outras falhas viram IOException.
@@ -146,8 +177,8 @@ class PainelCliente(
     }
 
     /** Ranking da galera; null em qualquer falha, 404 lança [ContaNaoEncontrada]. */
-    override suspend fun grupo(chave: String): List<Membro>? = try {
-        parseGrupo(postar("grupo", "chave" to chave))
+    override suspend fun grupo(chave: String, galera: String?): List<Membro>? = try {
+        parseGrupo(postar("grupo", *daGalera(galera), "chave" to chave))
     } catch (e: CancellationException) {
         throw e
     } catch (e: ContaNaoEncontrada) {
@@ -160,13 +191,16 @@ class PainelCliente(
      * Últimas partidas de um membro; null em qualquer falha. Aqui o 404 também vira null:
      * o painel usa o mesmo 404 para "membro não está mais ativo", e isso não pode deslogar ninguém.
      */
-    override suspend fun partidasMembro(chave: String, conta: String, dias: Int): List<PartidaMembro>? = try {
-        parsePartidasMembro(postar("partidas-membro", "chave" to chave, "conta" to conta, "dias" to dias))
+    override suspend fun partidasMembro(chave: String, conta: String, dias: Int, galera: String?): List<PartidaMembro>? = try {
+        parsePartidasMembro(postar("partidas-membro", *daGalera(galera), "chave" to chave, "conta" to conta, "dias" to dias))
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
         null
     }
+
+    /** Sem o campo, o servidor responde pela principal. */
+    private fun daGalera(id: String?): Array<Pair<String, Any>> = if (id == null) emptyArray() else arrayOf("galera" to id)
 
     /** Valores [Int] vão como número no JSON; o resto como texto. */
     private suspend fun postar(rota: String, vararg campos: Pair<String, Any>): JsonObject =
@@ -181,6 +215,7 @@ class PainelCliente(
                 when {
                     resp.code == 403 && (rota == "entrar" || rota == "atualizar") -> throw erro403(texto)
                     resp.code == 403 && rota in ROTAS_COM_PERMISSAO -> throw SemPermissao()
+                    resp.code == 409 && rota == "galera" -> throw Recusado(textoDoErro(texto))
                     resp.code == 429 -> throw MuitosPedidos()
                     resp.code == 410 && rota == "login-site" -> throw CodigoVencido()
                     resp.code == 404 && ehContaNaoEncontrada(texto) -> throw ContaNaoEncontrada()
@@ -215,6 +250,15 @@ class PainelCliente(
     } catch (_: Exception) {
         false
     }
+
+    private fun textoDoErro(corpo: String?): String = try {
+        Json.parseToJsonElement(corpo ?: "").jsonObject.texto("erro")
+    } catch (_: Exception) {
+        "Não deu certo. Tente de novo."
+    }
+
+    private fun JsonObject.galera() =
+        Galera(texto("id"), texto("nome"), getValue("minha").jsonPrimitive.boolean, (this["codigo"] as? JsonPrimitive)?.content)
 
     private fun JsonObject.texto(chave: String): String = getValue(chave).jsonPrimitive.content
 }

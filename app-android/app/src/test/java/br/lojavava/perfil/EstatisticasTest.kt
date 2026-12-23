@@ -185,14 +185,14 @@ private class FonteFalsa(
 ) : FonteGrupo {
     var chamadasGrupo = 0
     var contaPedida: String? = null
-    override suspend fun grupo(chave: String): List<Membro>? {
+    override suspend fun grupo(chave: String, galera: String?): List<Membro>? {
         chamadasGrupo++
         return membros
     }
 
     var diasPedidos: Int? = null
 
-    override suspend fun partidasMembro(chave: String, conta: String, dias: Int): List<PartidaMembro>? {
+    override suspend fun partidasMembro(chave: String, conta: String, dias: Int, galera: String?): List<PartidaMembro>? {
         contaPedida = conta
         diasPedidos = dias
         return partidas

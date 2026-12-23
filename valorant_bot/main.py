@@ -113,7 +113,7 @@ def _secao_acessorios(
         return None
 
 
-def _gravar_historico(historico, conta: dict, ofertas: list, storefront: dict) -> None:
+def _gravar_historico(historico, conta: dict, ofertas: list, storefront: dict, data: str | None = None) -> None:
     """Grava a loja do dia no historico. Nunca propaga erro (o envio no grupo segue)."""
     if historico is None:
         return
@@ -138,7 +138,7 @@ def _gravar_historico(historico, conta: dict, ofertas: list, storefront: dict) -
         acessorios = (
             [{"id": o.item_id, "tipo": o.tipo_id, "preco": o.preco} for o in a[0]] if a is not None else None
         )
-        data = datetime.now(BRASILIA).strftime("%Y-%m-%d")
+        data = data or datetime.now(BRASILIA).strftime("%Y-%m-%d")
         historico.gravar(conta["id"], data, diaria, mercado, acessorios)
     except Exception as e:
         # So o tipo: a mensagem pode trazer URL/chave do Supabase.

@@ -200,6 +200,7 @@ class EstatisticasViewModel(
     private val fonte: FonteGrupo,
     private val lerChave: () -> String?,
     private val membrosConhecidos: () -> List<Membro>?,
+    private val lerGalera: () -> String? = { null },
 ) : ViewModel() {
     private val _estado = MutableStateFlow<EstadoEstatisticas>(EstadoEstatisticas.Carregando)
     val estado: StateFlow<EstadoEstatisticas> = _estado.asStateFlow()
@@ -227,7 +228,7 @@ class EstatisticasViewModel(
             var membros = emptyList<Membro>()
             val partidas = try {
                 val chave = lerChave()
-                if (chave != null) membros = membrosConhecidos() ?: fonte.grupo(chave).orEmpty()
+                if (chave != null) membros = membrosConhecidos() ?: fonte.grupo(chave, lerGalera()).orEmpty()
                 val conta = eu(membros)?.id
                 if (chave == null || conta == null) emptyList() else fonte.partidasMembro(chave, conta, DIAS_TEMPORADA).orEmpty()
             } catch (e: CancellationException) {

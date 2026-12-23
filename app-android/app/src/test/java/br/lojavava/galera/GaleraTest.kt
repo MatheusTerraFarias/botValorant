@@ -144,12 +144,14 @@ class GaleraTest {
 
 private class FonteGrupoFalsa(val respostas: MutableList<() -> List<Membro>?>) : FonteGrupo {
     var chamadas = 0
-    override suspend fun grupo(chave: String): List<Membro>? {
+    val pedidas = mutableListOf<String?>()
+    override suspend fun grupo(chave: String, galera: String?): List<Membro>? {
         chamadas++
+        pedidas += galera
         return respostas.removeAt(0)()
     }
 
-    override suspend fun partidasMembro(chave: String, conta: String, dias: Int): List<PartidaMembro>? = null
+    override suspend fun partidasMembro(chave: String, conta: String, dias: Int, galera: String?): List<PartidaMembro>? = null
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -174,6 +176,32 @@ class GaleraViewModelTest {
         vm.carregar(1)
         advanceUntilIdle()
         assertEquals(EstadoGalera.Pronto(emptyList()), vm.estado.value)
+    }
+
+    @Test
+    fun trocarDeGaleraLeDeNovo() = runTest {
+        var aberta: String? = null
+        val fonte = FonteGrupoFalsa(mutableListOf({ emptyList() }, { listOf(membro("c1")) }))
+        val vm = GaleraViewModel(fonte, { "CHAVE" }, {}, { aberta })
+        vm.carregar(0)
+        advanceUntilIdle()
+        aberta = "g1"
+        vm.carregar(0)
+        advanceUntilIdle()
+        assertEquals(listOf(null, "g1"), fonte.pedidas)
+        assertEquals(EstadoGalera.Pronto(listOf(membro("c1"))), vm.estado.value)
+    }
+
+    @Test
+    fun atualizarSilenciosoNaoApagaATelaSeFalhar() = runTest {
+        val fonte = FonteGrupoFalsa(mutableListOf({ listOf(membro("c1")) }, { null }))
+        val vm = GaleraViewModel(fonte, { "CHAVE" }, {})
+        vm.carregar(0)
+        advanceUntilIdle()
+        vm.recarregar(silencioso = true)
+        advanceUntilIdle()
+        assertEquals(2, fonte.chamadas)
+        assertEquals(EstadoGalera.Pronto(listOf(membro("c1"))), vm.estado.value)
     }
 
     @Test

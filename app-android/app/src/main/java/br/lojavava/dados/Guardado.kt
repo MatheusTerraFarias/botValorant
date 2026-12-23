@@ -28,6 +28,11 @@ class Guardado(context: Context) : Cofre {
         get() = prefs.getString("nome", null)
         set(v) = gravar("nome", v)
 
+    /** Id da última galera aberta; null = a principal. */
+    var galera: String?
+        get() = prefs.getString("galera", null)
+        set(v) = gravar("galera", v)
+
     override fun limpar() {
         prefs.edit().clear().apply()
     }

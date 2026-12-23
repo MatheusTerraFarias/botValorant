@@ -124,7 +124,7 @@ def test_tokens_vem_so_de_contas_ativas():
     assert "contas%21inner" in consulta or "contas!inner" in consulta
     assert "conta_id" not in consulta
     repo.tokens("c1")
-    assert "conta_id=eq.c1" in responses.calls[1].request.url and "contas.ativo=eq.true" in responses.calls[1].request.url
+    assert "conta_id=eq.c1" in responses.calls[1].request.url and "ativo" not in responses.calls[1].request.url
     assert "pode_notificar" not in consulta
     repo.tokens(so_admins=True)
     q = responses.calls[2].request.url

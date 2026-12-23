@@ -414,4 +414,38 @@ class PainelClienteTest {
         servidor.enqueue(MockResponse().setResponseCode(404).setBody("""{"erro":"conta não encontrada"}"""))
         assertNull(cliente.partidasMembro("CHAVE", "c2"))
     }
+
+    @Test
+    fun grupoSoLevaAGaleraQuandoNaoEAPrincipal() = runTest {
+        repeat(2) { servidor.enqueue(MockResponse().setBody("""{"membros":[]}""")) }
+        cliente.grupo("CHAVE")
+        cliente.grupo("CHAVE", "g1")
+        fun corpo() = Json.parseToJsonElement(servidor.takeRequest().body.readUtf8()).jsonObject
+        assertEquals(setOf("chave"), corpo().keys)
+        assertEquals("g1", corpo()["galera"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun galeraRecusadaTrazOTextoDoServidor() = runTest {
+        servidor.enqueue(MockResponse().setResponseCode(409).setBody("""{"erro":"Essa galera já está cheia (10 pessoas)."}"""))
+        try {
+            cliente.entrarGalera("CHAVE", "ABCD2345")
+            fail("deveria lançar Recusado")
+        } catch (e: Recusado) {
+            assertEquals("Essa galera já está cheia (10 pessoas).", e.message)
+        }
+    }
+
+    @Test
+    fun estadoTrazAsGaleras() = runTest {
+        servidor.enqueue(
+            MockResponse().setBody(
+                """{"nome":"Zeus","status":"ok","ativo":false,"galeras":[{"id":"g1","nome":"Turma","minha":true,"codigo":"ABCD2345"},{"id":"g2","nome":"Dele","minha":false}]}""",
+            ),
+        )
+        assertEquals(
+            listOf(br.lojavava.galera.Galera("g1", "Turma", true, "ABCD2345"), br.lojavava.galera.Galera("g2", "Dele", false)),
+            cliente.estado("CHAVE")!!.galeras,
+        )
+    }
 }

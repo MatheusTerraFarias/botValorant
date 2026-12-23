@@ -59,6 +59,8 @@ data class Membro(
     val voce: Boolean,
     /** puuid da Riot (minúsculo); null = o painel não sabe. */
     val puuid: String? = null,
+    /** Entrou agora e o servidor ainda não buscou os dados. */
+    val buscando: Boolean = false,
 )
 
 /** Partida resumida de um membro (`/api/app/partidas-membro`). */
@@ -112,6 +114,7 @@ fun parseGrupo(json: JsonObject): List<Membro> =
             loginExpirou = o.opcional("loginExpirou")?.boolean ?: false,
             voce = o.opcional("voce")?.boolean ?: false,
             puuid = o.idOuNull("puuid"),
+            buscando = o.opcional("buscando")?.boolean ?: false,
         )
     }
 
@@ -296,23 +299,26 @@ sealed interface EstadoGalera {
 }
 
 /**
- * Lê o ranking do painel uma vez por login, quando a aba Galera abre. Falha fica só
+ * Lê o ranking da galera escolhida ([lerGalera]; null = a principal) uma vez por login, quando a aba Galera abre. Falha fica só
  * nesta aba (com "Tentar de novo"); 404 da chave chama [aoContaRemovida].
  */
 class GaleraViewModel(
     private val fonte: FonteGrupo,
     private val lerChave: () -> String?,
     private val aoContaRemovida: () -> Unit,
+    private val lerGalera: () -> String? = { null },
 ) : ViewModel() {
     private val _estado = MutableStateFlow<EstadoGalera>(EstadoGalera.Carregando)
     val estado: StateFlow<EstadoGalera> = _estado.asStateFlow()
 
-    private var sessaoCarregada: Int? = null
+    private var carregada: Pair<Int, String?>? = null
+    private var lidaEm = 0L
     private var trabalho: Job? = null
 
     fun carregar(sessao: Int) {
-        if (sessao == sessaoCarregada) return
-        sessaoCarregada = sessao
+        val pedida = sessao to lerGalera()
+        if (pedida == carregada) return
+        carregada = pedida
         recarregar()
     }
 
@@ -320,7 +326,7 @@ class GaleraViewModel(
     fun parar() {
         trabalho?.cancel()
         trabalho = null
-        sessaoCarregada = null
+        carregada = null
         _estado.value = EstadoGalera.Carregando
     }
 
@@ -328,7 +334,7 @@ class GaleraViewModel(
     suspend fun partidasDe(conta: String): List<PartidaMembro>? {
         val chave = lerChave() ?: return null
         return try {
-            fonte.partidasMembro(chave, conta, 120)
+            fonte.partidasMembro(chave, conta, 120, lerGalera())
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -336,13 +342,19 @@ class GaleraViewModel(
         }
     }
 
-    fun recarregar() {
+    /** Ao voltar para a aba: vê quem entrou ou saiu sem apagar a tela, no máximo uma vez por minuto. */
+    fun atualizar() {
+        if (_estado.value is EstadoGalera.Pronto && System.currentTimeMillis() - lidaEm > 60_000) recarregar(silencioso = true)
+    }
+
+    fun recarregar(silencioso: Boolean = false) {
         trabalho?.cancel()
-        _estado.value = EstadoGalera.Carregando
+        if (!silencioso) _estado.value = EstadoGalera.Carregando
         trabalho = viewModelScope.launch {
             val chave = lerChave()
-            _estado.value = if (chave == null) EstadoGalera.Erro else try {
-                fonte.grupo(chave)?.let { EstadoGalera.Pronto(it) } ?: EstadoGalera.Erro
+            lidaEm = System.currentTimeMillis()
+            val novo = if (chave == null) EstadoGalera.Erro else try {
+                fonte.grupo(chave, lerGalera())?.let { EstadoGalera.Pronto(it) } ?: EstadoGalera.Erro
             } catch (e: CancellationException) {
                 throw e
             } catch (_: ContaNaoEncontrada) {
@@ -351,6 +363,7 @@ class GaleraViewModel(
             } catch (_: Exception) {
                 EstadoGalera.Erro
             }
+            if (!silencioso || novo is EstadoGalera.Pronto) _estado.value = novo
         }
     }
 }

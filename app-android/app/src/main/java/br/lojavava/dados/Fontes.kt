@@ -118,11 +118,11 @@ interface FonteHistorico {
 
 /** Ranking e partidas da galera do bot ([br.lojavava.painel.PainelCliente]). */
 interface FonteGrupo {
-    /** Membros ordenados por elo; null em falha. Lança [br.lojavava.painel.ContaNaoEncontrada] no 404. */
-    suspend fun grupo(chave: String): List<br.lojavava.galera.Membro>?
+    /** Membros da [galera] (null = a principal) ordenados por elo; null em falha. Lança [br.lojavava.painel.ContaNaoEncontrada] no 404. */
+    suspend fun grupo(chave: String, galera: String? = null): List<br.lojavava.galera.Membro>?
 
     /** Partidas de [conta] nos últimos [dias] (1–120); null em qualquer falha (404 incluso: pode ser só o membro inativo). */
-    suspend fun partidasMembro(chave: String, conta: String, dias: Int = 30): List<br.lojavava.galera.PartidaMembro>?
+    suspend fun partidasMembro(chave: String, conta: String, dias: Int = 30, galera: String? = null): List<br.lojavava.galera.PartidaMembro>?
 }
 
 /** O que fica guardado no aparelho ([br.lojavava.dados.Guardado]). */

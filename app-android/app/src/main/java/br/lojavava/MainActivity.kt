@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Application
 import android.content.pm.PackageManager
 import android.content.Context
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
@@ -12,6 +13,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
+import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -72,7 +74,11 @@ import br.lojavava.ui.ColecaoTela
 import br.lojavava.ui.DesejosTela
 import br.lojavava.ui.HistoricoTela
 import br.lojavava.historico.HistoricoViewModel
+import br.lojavava.galera.ConviteGalera
 import br.lojavava.galera.EstadoGalera
+import br.lojavava.galera.Galera
+import br.lojavava.galera.codigoDoLink
+import br.lojavava.galera.escolherGalera
 import br.lojavava.galera.GaleraViewModel
 import br.lojavava.galera.nicksDe
 import br.lojavava.perfil.EstadoPartidas
@@ -81,7 +87,7 @@ import br.lojavava.perfil.EstatisticasViewModel
 import br.lojavava.perfil.juntarPartidas
 import br.lojavava.ui.EstatisticasTela
 import br.lojavava.ui.TemporadaTela
-import br.lojavava.ui.ForaDaGalera
+import br.lojavava.ui.SemGalera
 import br.lojavava.ui.GaleraTela
 import br.lojavava.ui.PerfilTela
 import br.lojavava.perfil.PerfilViewModel
@@ -116,9 +122,12 @@ import br.lojavava.dados.Diagnostico
 import br.lojavava.ui.AberturaAoAbrir
 import br.lojavava.painel.MuitosPedidos
 import br.lojavava.painel.ContaNova
+import br.lojavava.painel.Recusado
 import br.lojavava.painel.SemPermissao
 import br.lojavava.push.registrarDispositivo
+import br.lojavava.ui.ConviteDialogo
 import br.lojavava.ui.SecaoAvisarGrupo
+import br.lojavava.ui.TopoGaleras
 import br.lojavava.ui.SecaoEntrarNoSite
 import br.lojavava.ui.SecaoDiagnostico
 import br.lojavava.ui.NovidadesAoAbrir
@@ -296,6 +305,66 @@ class Fluxo(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** As galeras próprias em que a pessoa está (criadas por ela ou por convite). */
+    var galeras by mutableStateOf(emptyList<Galera>())
+        private set
+
+    /** Qual está aberta; null = a principal. */
+    var galeraId: String? by mutableStateOf(guardado.galera)
+        private set
+
+    val galeraAtual: Galera? get() = galeras.firstOrNull { it.id == galeraId }
+
+    fun abrirGalera(id: String?) {
+        guardado.galera = id
+        galeraId = id
+    }
+
+    /** Código de um convite aberto por link, esperando a pessoa aceitar (sobrevive ao login). */
+    var convite: String? by mutableStateOf(null)
+
+    /** Faz uma ação de galera e relê a conta; devolve o texto do erro, ou null se deu certo. */
+    private suspend fun naGalera(acao: suspend (chave: String) -> Unit): String? {
+        val chave = guardado.chave ?: return "Entre na sua conta primeiro."
+        try {
+            acao(chave)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Recusado) {
+            return e.message
+        } catch (_: MuitosPedidos) {
+            return "Muitas tentativas. Espere um pouco e tente de novo."
+        } catch (_: SemPermissao) {
+            return "Só quem criou a galera pode fazer isso."
+        } catch (_: Exception) {
+            return "Não deu para falar com o servidor. Tente de novo."
+        }
+        lerEstado(chave)
+        return null
+    }
+
+    suspend fun criarGalera(nome: String): String? = naGalera { abrirGalera(painel.criarGalera(it, nome).id) }
+
+    suspend fun entrarGalera(codigo: String): String? = naGalera { abrirGalera(painel.entrarGalera(it, codigo)) }
+
+    suspend fun trocarCodigo(g: Galera): String? = naGalera { painel.mudarGalera(it, "trocar", g.id) }
+
+    suspend fun removerDaGalera(g: Galera, conta: String): String? = naGalera { painel.removerDaGalera(it, g.id, conta) }
+
+    /** Sai da galera ou, se foi a pessoa que criou, apaga. */
+    suspend fun largarGalera(g: Galera): String? = naGalera {
+        painel.mudarGalera(it, if (g.minha) "apagar" else "sair", g.id)
+        galeras = galeras - g
+        abrirGalera(escolherGalera(null, contaAtiva, galeras)?.id)
+    }
+
+    /** O convite para mostrar antes de aceitar, ou o texto do erro. */
+    suspend fun verConvite(codigo: String): Pair<ConviteGalera?, String?> {
+        var visto: ConviteGalera? = null
+        val erro = naGalera { visto = painel.verConvite(it, codigo) }
+        return visto to erro
+    }
+
     /** Quem pediu para entrar na Galera, para quem administra responder (vazio para os outros). */
     var esperando by mutableStateOf(emptyList<ContaNova>())
         private set
@@ -326,19 +395,25 @@ class Fluxo(app: Application) : AndroidViewModel(app) {
         val chave = guardado.chave ?: return
         viewModelScope.launch {
             registrarDispositivo(getApplication(), painel, chave)
-            val estado = try {
-                painel.estado(chave)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                null
-            }
-            podeNotificar = estado?.podeNotificar == true
-            if (estado != null) {
-                contaAtiva = estado.ativo
-                pediuGalera = estado.pediu
-                esperando = estado.esperando
-            }
+            lerEstado(chave)
+        }
+    }
+
+    private suspend fun lerEstado(chave: String) {
+        val estado = try {
+            painel.estado(chave)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+        podeNotificar = estado?.podeNotificar == true
+        if (estado != null) {
+            contaAtiva = estado.ativo
+            pediuGalera = estado.pediu
+            esperando = estado.esperando
+            galeras = estado.galeras
+            abrirGalera(escolherGalera(galeraId, estado.ativo, estado.galeras)?.id)
         }
     }
 
@@ -436,8 +511,10 @@ class Fluxo(app: Application) : AndroidViewModel(app) {
         esperando = emptyList()
         pediuGalera = false
         contaAtiva = true
+        galeras = emptyList()
         pararAbas()
         guardado.limpar()
+        galeraId = null
         cacheLoja.limpar()
         aba = Aba.Loja
         val app = getApplication<Application>()
@@ -562,10 +639,17 @@ class Fluxo(app: Application) : AndroidViewModel(app) {
 }
 
 class MainActivity : ComponentActivity() {
+    private val fluxo: Fluxo by viewModels()
     private var saiuEm = 0L
 
     private companion object {
         var jaAbriuNesteProcesso = false
+    }
+
+    /** O app já estava aberto quando a pessoa tocou no link do convite. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        codigoDoLink(intent.dataString)?.let { fluxo.convite = it }
     }
 
     override fun onStart() {
@@ -582,6 +666,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         carregarEfeitos(this)
+        if (savedInstanceState == null) codigoDoLink(intent.dataString)?.let { fluxo.convite = it }
         // Abertura animada na abertura do app (uma vez por processo; girar a tela não repete).
         if (!jaAbriuNesteProcesso) {
             jaAbriuNesteProcesso = true
@@ -593,7 +678,6 @@ class MainActivity : ComponentActivity() {
             // Sem WorkManager não há aviso diário; o resto do app segue igual.
         }
         setContent {
-            val fluxo: Fluxo = viewModel()
             TemaLoja(fluxo.modoTema) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     Box(Modifier.safeDrawingPadding()) { App(fluxo) }
@@ -632,13 +716,14 @@ fun App(fluxo: Fluxo) {
         HistoricoViewModel(fluxo.painel, lerChave = { fluxo.guardado.chave }, aoContaRemovida = fluxo::contaRemovida)
     }
     val galera: GaleraViewModel = viewModel {
-        GaleraViewModel(fluxo.painel, lerChave = { fluxo.guardado.chave }, aoContaRemovida = fluxo::contaRemovida)
+        GaleraViewModel(fluxo.painel, lerChave = { fluxo.guardado.chave }, aoContaRemovida = fluxo::contaRemovida, lerGalera = { fluxo.galeraId })
     }
     val estatisticas: EstatisticasViewModel = viewModel {
         EstatisticasViewModel(
             fluxo.painel,
             lerChave = { fluxo.guardado.chave },
             membrosConhecidos = { (galera.estado.value as? EstadoGalera.Pronto)?.membros },
+            lerGalera = { fluxo.galeraId },
         )
     }
     val perfil: PerfilViewModel = viewModel {
@@ -696,6 +781,12 @@ fun App(fluxo: Fluxo) {
                 // Acabou de ser aprovada: a Galera, recusada até agora, carrega sozinha.
                 DisposableEffect(Unit) {
                     onDispose { if (fluxo.contaAtiva && fluxo.guardado.chave != null) galera.recarregar() }
+                }
+            }
+            fluxo.convite?.let { codigo ->
+                ConviteDialogo(codigo, fluxo::verConvite, fluxo::entrarGalera) { entrou ->
+                    fluxo.convite = null
+                    if (entrou) fluxo.escolherAba(Aba.Galera)
                 }
             }
             val pedirAviso = lembrarPedidoDeAviso(fluxo)
@@ -832,7 +923,11 @@ fun App(fluxo: Fluxo) {
                         }
                         Aba.Galera -> Box(Modifier.fillMaxSize()) {
                             // Uma vez por abertura do app (ou login novo), quando a aba é aberta.
-                            LaunchedEffect(fluxo.sessaoLoja) { galera.carregar(fluxo.sessaoLoja) }
+                            LaunchedEffect(fluxo.sessaoLoja, fluxo.galeraId) { galera.carregar(fluxo.sessaoLoja) }
+                            LifecycleResumeEffect(Unit) {
+                                galera.atualizar()
+                                onPauseOrDispose {}
+                            }
                             val estadoGalera by galera.estado.collectAsState()
                             GaleraTela(
                                 estadoGalera,
@@ -840,7 +935,10 @@ fun App(fluxo: Fluxo) {
                                 fluxo.catalogo,
                                 fluxo.catalogo,
                                 fluxo::aoAbrirSkin,
-                                galera::recarregar,
+                                {
+                                    fluxo.prepararAvisos() // pode ter saído da galera
+                                    galera.recarregar()
+                                },
                                 galera::partidasDe,
                                 { id, rr, puuid -> perfil.partida(id, rr, puuid) },
                                 solicitacoes = fluxo.esperando.takeIf { fluxo.podeNotificar },
@@ -848,15 +946,18 @@ fun App(fluxo: Fluxo) {
                                     // Quem entrou aparece no ranking na hora.
                                     fluxo.decidir(conta, aprovar).also { if (aprovar) galera.recarregar() }
                                 },
+                                topo = { abrirSolicitacoes ->
+                                    TopoGaleras(fluxo, (estadoGalera as? EstadoGalera.Pronto)?.membros.orEmpty(), galera::recarregar, abrirSolicitacoes)
+                                },
                             )
-                            if (!fluxo.contaAtiva) ForaDaGalera(fluxo.pediuGalera, fluxo::pedirGalera)
+                            if (!fluxo.contaAtiva && fluxo.galeraId == null) SemGalera(fluxo)
                         }
                         Aba.Perfil -> {
                             // Só ao abrir a aba: são ~12 chamadas à Riot; uma vez por login.
                             LaunchedEffect(fluxo.sessaoLoja) { perfil.carregar(fluxo.sessaoLoja) }
                             val estadoPerfil by perfil.estado.collectAsState()
                             // Nicks do bot nas partidas: a galera carrega (uma vez por login) também por aqui.
-                            LaunchedEffect(fluxo.sessaoLoja) { galera.carregar(fluxo.sessaoLoja) }
+                            LaunchedEffect(fluxo.sessaoLoja, fluxo.galeraId) { galera.carregar(fluxo.sessaoLoja) }
                             val estadoGaleraPerfil by galera.estado.collectAsState()
                             val nicksBot = remember(estadoGaleraPerfil) {
                                 nicksDe((estadoGaleraPerfil as? EstadoGalera.Pronto)?.membros.orEmpty())

@@ -77,10 +77,10 @@ class RepoDispositivos:
         self._s.headers.update({"apikey": key, "Authorization": f"Bearer {key}"})
 
     def tokens(self, conta_id: str | None = None, so_admins: bool = False) -> list[str]:
-        """Tokens dos celulares de contas ativas (conta nova, pausada ou aguardando aprovação não recebe); com [conta_id], só dela; [so_admins], só de quem administra."""
+        """Tokens dos celulares de contas ativas (conta nova, pausada ou aguardando aprovação não recebe); com [conta_id], só dela, mesmo fora da principal; [so_admins], só de quem administra."""
         params = {"select": "token,contas!inner(ativo)", "contas.ativo": "eq.true"}
         if conta_id:
-            params["conta_id"] = f"eq.{conta_id}"
+            params = {"select": "token", "conta_id": f"eq.{conta_id}"}
         if so_admins:
             params["contas.pode_notificar"] = "eq.true"
         r = self._s.get(

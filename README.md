@@ -73,6 +73,12 @@ crontab -l                         # ver o agendamento
 
 ## Resumo semanal
 
+A cada 10 minutos o bot busca, sem mandar nada ao grupo, a loja, o elo e as partidas de quem está em alguma galera própria e fora da principal. Pula a vez se a rodada das 21h01 estiver rodando:
+
+```cron
+3-59/10 * * * * cd /home/ubuntu/botValorant && flock -n /tmp/botvalorant.lock true && flock -n /tmp/botvalorant-coleta.lock .venv/bin/python -m valorant_bot.coleta >> coleta.log 2>&1
+```
+
 Todo domingo às 21h10 (Brasília) o bot manda no grupo uma imagem com os destaques da semana (segunda 00h → domingo): quem mais jogou, maior HS% e maior K/D (mínimo 3 partidas), quem mais subiu de RR (competitivas) e o ranking de elo. Semana sem partidas → "Ninguém jogou essa semana 😴". Linha do `crontab -e` (o servidor está em UTC; segunda 00h10 UTC = domingo 21h10 Brasília):
 
 ```cron
