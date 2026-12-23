@@ -8,9 +8,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.ui.semantics.contentDescription
@@ -43,6 +43,8 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
@@ -57,8 +59,10 @@ enum class Aba(val rotulo: String, val icone: ImageVector) {
     Perfil("Perfil", Icons.Outlined.Person),
 }
 
+/** O Android pode dizer que o teclado está visível sem ele ocupar espaço (flutuante, ou preso em alguns aparelhos): vale a altura. */
+fun tecladoOcupaTela(alturaTeclado: Int, barraSistema: Int) = alturaTeclado > barraSistema
+
 /** Conteúdo da [atual] em cima e a barra de abas embaixo. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun Abas(atual: Aba, naoLidas: Int, aoEscolher: (Aba) -> Unit, conteudo: @Composable (Aba) -> Unit) {
     Column(Modifier.fillMaxSize().background(Fundo)) {
@@ -68,7 +72,13 @@ fun Abas(atual: Aba, naoLidas: Int, aoEscolher: (Aba) -> Unit, conteudo: @Compos
         SideEffect { ultima[0] = atual.ordinal }
         Box(Modifier.weight(1f).fillMaxWidth().entradaLateral(atual, dir)) { conteudo(atual) }
         // Com o teclado aberto, o espaço é de quem está escrevendo.
-        if (!WindowInsets.isImeVisible) BarraInferior(atual, naoLidas, aoEscolher)
+        val teclado = WindowInsets.ime
+        val barraSistema = WindowInsets.navigationBars
+        val densidade = LocalDensity.current
+        val digitando by remember(teclado, barraSistema, densidade) {
+            derivedStateOf { tecladoOcupaTela(teclado.getBottom(densidade), barraSistema.getBottom(densidade)) }
+        }
+        if (!digitando) BarraInferior(atual, naoLidas, aoEscolher)
     }
 }
 
