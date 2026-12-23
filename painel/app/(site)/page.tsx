@@ -4,8 +4,9 @@ import { Suspense } from "react";
 import { agentes, armas, atoAtual, atos, cards, contratosAgente, mapas, tiers } from "@/lib/catalogo";
 import type { ContaSite } from "@/lib/sessao-site";
 import { exigirConta } from "@/lib/exigir-conta";
+import { ultimoElo } from "@/lib/grupo";
 import { FILTROS, desdeDias, noModo, porAgente, porAliado, porArma, porClasse, porMapa, resumir, serieRr } from "@/lib/perfil/agregacoes";
-import { cardDe, eloDe, grupo, partidasDe } from "@/lib/perfil/dados";
+import { cardDe, conhecidos, eloDe, partidasDe } from "@/lib/perfil/dados";
 import { montarMaestria } from "@/lib/perfil/maestria";
 import type { PartidaStat } from "@/lib/perfil/partidas";
 import { LoginExpirado, comSessao, ehVisita, riotGet } from "@/lib/riot-cliente";
@@ -81,8 +82,7 @@ function Carregando() {
 }
 
 async function Cabecalho({ conta }: { conta: ContaSite }) {
-  const [{ elo, falha }, card, membros, ts, cs] = await Promise.all([eloDe(conta.id), cardDe(conta.id), ehVisita(conta.id) ? [] : grupo(), tiers(), cards()]);
-  const eu = membros.find((m) => m.id === conta.id);
+  const [{ elo, falha }, card, eu, ts, cs] = await Promise.all([eloDe(conta.id), cardDe(conta.id), ehVisita(conta.id) ? null : ultimoElo(conta.id), tiers(), cards()]);
   const tier = falha ? eu?.tier : elo?.tier;
   const rr = falha ? eu?.rr : elo?.rr;
   const arte = cs[(card ?? eu?.card ?? "").toLowerCase()]?.largo;
@@ -160,9 +160,9 @@ async function Armas({ ps }: { ps: PartidaStat[] }) {
 }
 
 async function Aliados({ ps, conta }: { ps: PartidaStat[]; conta: ContaSite }) {
-  const [membros, cs] = await Promise.all([grupo(), cards()]);
+  const [membros, cs] = await Promise.all([conhecidos(conta), cards()]);
   const linhas = porAliado(ps, membros, conta.id);
-  if (!linhas.length) return <Aviso><p>Você não jogou no mesmo time de ninguém do grupo no período.</p></Aviso>;
+  if (!linhas.length) return <Aviso><p>Você não jogou no mesmo time de ninguém das suas galeras no período.</p></Aviso>;
   const porId = new Map(linhas.map((l) => [l.membro.id, l.membro]));
   return (
     <Tabela titulo="Com quem" linhas={linhas.map((l) => ({ ...l, chave: l.membro.id }))} rotulo={(c) => {

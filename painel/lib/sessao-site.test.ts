@@ -47,15 +47,19 @@ describe("aprovar", () => {
 
 describe("contaDaSessao", () => {
   it("devolve a conta ativa, buscando pelo hash e só se não venceu", async () => {
-    chamar.mockResolvedValue(json([{ contas: conta }]));
+    chamar.mockResolvedValue(json([{ contas: { ...conta, galera_membros: [] } }]));
     expect(await contaDaSessao("x".repeat(43))).toEqual(conta);
     expect(chamar.mock.calls[0][1]).toContain(`hash=eq.${hashChave("x".repeat(43))}`);
     expect(chamar.mock.calls[0][1]).toContain("expira_em=gt.");
   });
-  it("pedido não aprovado, conta inativa, segredo ausente ou torto: null", async () => {
+  it("quem só está numa galera própria também entra", async () => {
+    chamar.mockResolvedValue(json([{ contas: { ...conta, ativo: false, galera_membros: [{ galera_id: "g" }] } }]));
+    expect(await contaDaSessao("x".repeat(43))).toEqual({ ...conta, ativo: false });
+  });
+  it("pedido não aprovado, conta fora de tudo, segredo ausente ou torto: null", async () => {
     chamar.mockResolvedValueOnce(json([{ contas: null }]));
     expect(await contaDaSessao("x".repeat(43))).toBeNull();
-    chamar.mockResolvedValueOnce(json([{ contas: { ...conta, ativo: false } }]));
+    chamar.mockResolvedValueOnce(json([{ contas: { ...conta, ativo: false, galera_membros: [] } }]));
     expect(await contaDaSessao("x".repeat(43))).toBeNull();
     chamar.mockClear();
     expect(await contaDaSessao(undefined)).toBeNull();

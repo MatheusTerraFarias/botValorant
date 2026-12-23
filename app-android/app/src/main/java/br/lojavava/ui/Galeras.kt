@@ -57,7 +57,7 @@ import kotlinx.coroutines.launch
 private const val PRINCIPAL = "HavenHub"
 
 /** As janelas que o topo da Galera abre. */
-private enum class Janela { Criar, Convite, Trocar, Remover, Largar }
+private enum class Janela { Criar, Convite, Trocar, Remover, Passar, Largar }
 
 /** Nome da galera aberta (toca para trocar, se houver mais de uma) e o ⋮ com o que dá para fazer nela. */
 @Composable
@@ -119,6 +119,7 @@ fun TopoGaleras(fluxo: Fluxo, membros: List<Membro>, aoMudar: () -> Unit, aoAbri
                     }
                     ItemMenu("Trocar o código") { abrir(Janela.Trocar) }
                     ItemMenu("Remover alguém") { abrir(Janela.Remover) }
+                    ItemMenu("Passar para outra pessoa") { abrir(Janela.Passar) }
                     ItemMenu("Apagar a galera", Perigo) { abrir(Janela.Largar) }
                 } else if (atual != null) {
                     ItemMenu("Sair da galera", Perigo) { abrir(Janela.Largar) }
@@ -147,7 +148,16 @@ fun TopoGaleras(fluxo: Fluxo, membros: List<Membro>, aoMudar: () -> Unit, aoAbri
         Janela.Trocar -> alvo?.let { g ->
             ConfirmarDialogo("Trocar o código?", "O link e o código que você já mandou param de funcionar. Quem está na galera continua.", "Trocar", fechar) { fluxo.trocarCodigo(g) }
         }
-        Janela.Remover -> alvo?.let { g -> RemoverDialogo(membros.filter { !it.voce }, fechar) { m -> fluxo.removerDaGalera(g, m.id).also { if (it == null) aoMudar() } } }
+        Janela.Remover -> alvo?.let { g ->
+            EscolherDialogo("Remover alguém", "Remover", { "Remover $it?" }, "O código do convite também muda, para a pessoa não voltar com o antigo.", membros, fechar) { m ->
+                fluxo.removerDaGalera(g, m.id).also { if (it == null) aoMudar() }
+            }
+        }
+        Janela.Passar -> alvo?.let { g ->
+            EscolherDialogo("Passar para quem?", "Passar", { "Passar ${g.nome} para $it?" }, "Só essa pessoa vai poder convidar, remover e apagar. Você continua na galera e pode sair quando quiser.", membros, fechar) { m ->
+                fluxo.passarGalera(g, m.id)
+            }
+        }
         Janela.Largar -> alvo?.let { g ->
             if (g.minha) {
                 ConfirmarDialogo("Apagar ${g.nome}?", "Ela some para todo mundo e não dá para desfazer. As contas e as partidas de cada um continuam.", "Apagar", fechar) { fluxo.largarGalera(g) }
@@ -301,19 +311,28 @@ private fun CodigoDialogo(aoFechar: () -> Unit, aoContinuar: (String) -> Unit) {
 }
 
 @Composable
-private fun RemoverDialogo(membros: List<Membro>, aoFechar: () -> Unit, aoRemover: suspend (Membro) -> String?) {
+private fun EscolherDialogo(
+    titulo: String,
+    rotulo: String,
+    pergunta: (nome: String) -> String,
+    aviso: String,
+    membros: List<Membro>,
+    aoFechar: () -> Unit,
+    acao: suspend (Membro) -> String?,
+) {
+    val outros = membros.filter { !it.voce }
     var alvo by remember { mutableStateOf<Membro?>(null) }
     alvo?.let { m ->
-        ConfirmarDialogo("Remover ${nomeMembro(m)}?", "O código do convite também muda, para a pessoa não voltar com o antigo.", "Remover", aoFechar) { aoRemover(m) }
+        ConfirmarDialogo(pergunta(nomeMembro(m)), aviso, rotulo, aoFechar) { acao(m) }
         return
     }
     AlertDialog(
         onDismissRequest = aoFechar,
-        title = { Text("Remover alguém") },
+        title = { Text(titulo) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                if (membros.isEmpty()) Text("Só você está nesta galera.")
-                for (m in membros) {
+                if (outros.isEmpty()) Text("Só você está nesta galera.")
+                for (m in outros) {
                     Text(
                         nomeMembro(m),
                         color = Texto,

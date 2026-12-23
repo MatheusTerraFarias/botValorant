@@ -75,3 +75,10 @@ Grupo de WhatsApp para as outras galeras; galera pública ou busca por galeras; 
 - O dono não pode sair, só apagar, até a parte 2 trazer "passar para outra pessoa".
 - Matheus e Wallaf não veem as galeras dos outros.
 - Site fica para a parte 2: hoje quem não está na principal entra nele como visita, sem conta ligada.
+
+## Parte 2 (decisões)
+
+- **Site:** entra com conta quem está na principal ou em alguma galera própria (antes, só na principal); os demais continuam como visita. A galera aberta vai no endereço (`?g=`), e o servidor confere em toda página que a pessoa está nela. Criar, convidar e administrar continuam só no app.
+- **Aliados (Perfil no site):** junta as galeras da pessoa, nunca a principal para quem não está nela.
+- **Passar a galera:** quem criou escolhe um membro; vale o limite de 2 por pessoa. Quem passou continua como membro e pode sair.
+- **Aviso de quem entrou:** só para quem criou, sem nome nem código na mensagem (ela passa pelo Google): "Alguém entrou na sua galera". Sai em até 1 minuto.

@@ -46,6 +46,7 @@ private const val CANAL_MERCADO = "mercado_noturno"
 private const val CANAL_LOJA = "loja_nova"
 private const val CANAL_LOGIN = "login"
 private const val CANAL_CONTA_NOVA = "conta_nova"
+private const val CANAL_GALERA_ENTROU = "galera_entrou"
 private const val CANAL_ATUALIZACAO = "atualizacao"
 private const val NOME_GENERICO = "Uma skin da sua lista"
 
@@ -328,11 +329,13 @@ const val AVISO_LOJA = "loja"
 const val AVISO_ATUALIZACAO = "atualizacao"
 const val AVISO_LOGIN = "login"
 const val AVISO_CONTA_NOVA = "conta_nova"
+const val AVISO_GALERA_ENTROU = "galera_entrou"
 
 /**
  * Roda na hora, empurrado pelo servidor: "loja" confere a loja e avisa (o bot já mandou as imagens, então a loja
  * nova já está na Riot); "atualizacao" avisa se há versão mais nova que a instalada; "login" avisa que o bot perdeu o login desta conta;
- * "conta_nova" (só para quem administra) avisa que alguém pediu para entrar na Galera.
+ * "conta_nova" (só para quem administra) avisa que alguém pediu para entrar na Galera;
+ * "galera_entrou" (só para quem criou a galera) avisa que alguém aceitou o convite.
  */
 class AvisoAgora(contexto: Context, params: WorkerParameters) : CoroutineWorker(contexto, params) {
     override suspend fun doWork(): Result {
@@ -344,6 +347,7 @@ class AvisoAgora(contexto: Context, params: WorkerParameters) : CoroutineWorker(
                 // Mesmo texto do aviso local: se os dois saírem na mesma noite, um substitui o outro.
                 AVISO_LOGIN -> if (avisosConfig(ctx).login) mostrarAviso(ctx, MSG_LOGIN_EXPIROU, CANAL_LOGIN, "Login")
                 AVISO_CONTA_NOVA -> mostrarAviso(ctx, "👋 Alguém pediu para entrar na Galera. Responda na Galera, em ⋮ > Solicitações.", CANAL_CONTA_NOVA, "Pedidos para entrar")
+                AVISO_GALERA_ENTROU -> mostrarAviso(ctx, "🎉 Alguém entrou na sua galera. Veja quem é na aba Galera.", CANAL_GALERA_ENTROU, "Entraram na sua galera")
             }
         } catch (e: CancellationException) {
             throw e

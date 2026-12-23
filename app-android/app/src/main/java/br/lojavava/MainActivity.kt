@@ -357,6 +357,8 @@ class Fluxo(app: Application) : AndroidViewModel(app) {
 
     suspend fun removerDaGalera(g: Galera, conta: String): String? = naGalera { painel.removerDaGalera(it, g.id, conta) }
 
+    suspend fun passarGalera(g: Galera, conta: String): String? = naGalera { painel.passarGalera(it, g.id, conta) }
+
     /** Sai da galera ou, se foi a pessoa que criou, apaga. */
     suspend fun largarGalera(g: Galera): String? = naGalera {
         painel.mudarGalera(it, if (g.minha) "apagar" else "sair", g.id)
@@ -451,7 +453,7 @@ class Fluxo(app: Application) : AndroidViewModel(app) {
         } catch (_: CodigoVencido) {
             "Esse código venceu. Gere outro no site."
         } catch (_: SemPermissao) {
-            "O QR code é só para quem já está na Galera. No site, use Entrar com a conta Riot."
+            "O QR code é só para quem já está em alguma galera. No site, use Entrar com a conta Riot."
         } catch (_: MuitosPedidos) {
             "Muitas tentativas. Espere 10 minutos."
         } catch (_: Exception) {

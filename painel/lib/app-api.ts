@@ -16,7 +16,7 @@ import { gerarChaveApp, hashChave } from "./chave-app";
 import { normalizarSsid } from "./ssid";
 import { historicoDaConta } from "./historico";
 import { grupoDoBot, partidasDoMembro } from "./grupo";
-import { CONVITE_INVALIDO as CONVITE_VELHO, apagarGalera, conviteDe, criarGalera, daGalera, entrarNaGalera, galerasDaConta, nomeDeGalera, removerDaGalera, sairDaGalera, trocarCodigo } from "./galeras";
+import { CONVITE_INVALIDO as CONVITE_VELHO, apagarGalera, conviteDe, criarGalera, daGalera, entrarNaGalera, galerasDaConta, nomeDeGalera, passarGalera, removerDaGalera, sairDaGalera, trocarCodigo } from "./galeras";
 import { MUITAS, dentroDoLimite } from "./limite";
 import { aprovar } from "./sessao-site";
 import { criarPedidoPush, pedidoPushRecente, registrarDispositivo } from "./push";
@@ -258,9 +258,13 @@ export async function galera(entrada: unknown): Promise<Resposta> {
       const codigo = await trocarCodigo(id, conta.id);
       return codigo ? { status: 200, corpo: { codigo } } : SEM_PERMISSAO;
     }
-    if (acao === "remover") {
+    if (acao === "remover" || acao === "passar") {
       const alvo = campo(entrada, "conta");
       if (alvo === null || !UUID.test(alvo) || alvo.toLowerCase() === conta.id) return INVALIDO;
+      if (acao === "passar") {
+        const recusa = await passarGalera(id, conta.id, alvo);
+        return recusa === null ? { status: 200, corpo: { ok: true } } : recusa === "nao_e_dona" ? SEM_PERMISSAO : recusado(recusa);
+      }
       const codigo = await removerDaGalera(id, conta.id, alvo);
       return codigo ? { status: 200, corpo: { codigo } } : SEM_PERMISSAO;
     }
@@ -280,7 +284,7 @@ export async function loginSite(entrada: unknown): Promise<Resposta> {
   try {
     const conta = await contaPorChave(hashChave(chave));
     if (!conta) return NAO_ENCONTRADA;
-    if (!conta.ativo) return INATIVA;
+    if (!conta.ativo && !(await galerasDaConta(conta.id)).length) return INATIVA;
     if (!(await dentroDoLimite(`codigo-site:${conta.id}`, 10, 600))) return { status: 429, corpo: { erro: MUITAS } };
     return (await aprovar(codigo, conta.id)) ? { status: 200, corpo: { ok: true } } : CODIGO_VENCIDO;
   } catch (e) {

@@ -209,6 +209,21 @@ def test_main_empurra_cada_tipo_para_a_sua_fila(monkeypatch):
     monkeypatch.setattr(pedidos, "rodar", lambda *a, **kw: 0)
     monkeypatch.setattr(pedidos, "criar_push", lambda *a: push)
     monkeypatch.setattr(pedidos, "processar", lambda repo, executar: filas.append(repo._tipo) or executar())
+    monkeypatch.setattr(pedidos, "avisar_donos", lambda repo, p: filas.append(repo._tipo))
     assert pedidos.main() == 0
-    assert filas == [{}, {"tipo": "eq.atualizacao"}, {"tipo": "eq.conta_nova"}]
+    assert filas == [{}, {"tipo": "eq.atualizacao"}, {"tipo": "eq.conta_nova"}, {"tipo": "eq.galera_entrou"}]
     assert enviados == ["atualizacao", "conta_nova"]
+
+
+def test_avisar_donos_uma_vez_por_dono_e_so_a_ele():
+    from types import SimpleNamespace
+
+    enviados, feitos = [], []
+    repo = SimpleNamespace(
+        expirar_antigos=lambda limite: None,
+        reivindicar=lambda: [{"id": 1, "conta_id": "a"}, {"id": 2, "conta_id": "a"}, {"id": 3, "conta_id": "b"}, {"id": 4, "conta_id": None}],
+        concluir=lambda id, ok, msg: feitos.append(id),
+    )
+    pedidos.avisar_donos(repo, SimpleNamespace(empurrar=lambda tipo, conta: enviados.append((tipo, conta))))
+    assert sorted(enviados) == [("galera_entrou", "a"), ("galera_entrou", "b")]  # sem dono (None) iria para todos
+    assert feitos == [1, 2, 3, 4]

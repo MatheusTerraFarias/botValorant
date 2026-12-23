@@ -1,9 +1,11 @@
 import "server-only";
 import { cache } from "react";
 import { agentes, atoAtual, atos, mapas } from "../catalogo";
-import { grupoDoBot, partidasDoMembro } from "../grupo";
+import { daGalera, galerasDaConta } from "../galeras";
+import { type Membro, grupoDoBot, partidasDoMembro } from "../grupo";
 import { LoginExpirado, RiotHttp, type SessaoRiot, comSessao, ehVisita, riotGet, riotNomes } from "../riot-cliente";
 import { type Encontro, doServidor, juntar, quemJogou } from "./agregacoes";
+import type { ContaSite } from "../sessao-site";
 import { type Elo, parseElo } from "./elo";
 import { lista, txt } from "./json";
 import { type PartidaStat, type Placar, parseHistorico, parsePartida, parseRr, semNome } from "./partidas";
@@ -55,7 +57,19 @@ const caminhoRr = (puuid: string, i: number) =>
 export const doServidorTudo = cache(async (contaId: string): Promise<PartidaStat[]> =>
   ehVisita(contaId) ? [] : ((await partidasDoMembro(contaId, contaId, DIAS_SERVIDOR)) ?? []).map(doServidor));
 
-export const grupo = cache(() => grupoDoBot());
+/** Quem está na galera aberta (null = a principal), do maior elo ao menor; vazio se a pessoa não está nela. */
+export const grupo = cache(async (conta: ContaSite, galera: string | null): Promise<Membro[]> => {
+  if (galera === null) return conta.ativo ? grupoDoBot() : [];
+  const ids = await daGalera(galera, conta.id);
+  return ids ? grupoDoBot(undefined, undefined, ids) : [];
+});
+
+/** Todo mundo das galeras da pessoa, sem repetir. */
+export async function conhecidos(conta: ContaSite): Promise<Membro[]> {
+  const todas = [null, ...(await galerasDaConta(conta.id)).map((g) => g.id)];
+  const membros = (await Promise.all(todas.map((g) => grupo(conta, g)))).flat();
+  return [...new Map(membros.map((m) => [m.id, m])).values()];
+}
 
 /** Últimas partidas na Riot (10, ou 20 de um modo) juntas com as que o bot guardou. */
 export const partidasDe = cache(async (contaId: string, modo: string | null) => {
@@ -217,10 +231,10 @@ export const cardDe = (contaId: string): Promise<string | null> =>
     return txt(j.Identity as Record<string, unknown> | null, "PlayerCardID")?.toLowerCase() ?? null;
   }).catch(() => null);
 
-/** Partidas guardadas de alguém do grupo, mais novas primeiro. [quemPede] tem de ser uma conta aprovada. */
-export const partidasDoMembroDe = async (contaId: string, quemPede: string, dias = DIAS_SERVIDOR): Promise<PartidaStat[]> =>
-  juntar(((await partidasDoMembro(contaId, quemPede, dias)) ?? []).map(doServidor), []);
+/** Partidas guardadas de alguém, mais novas primeiro. Só para um membro que veio de [grupo], que confere quem pode ver. */
+export const partidasDoMembroDe = async (contaId: string, dias = DIAS_SERVIDOR): Promise<PartidaStat[]> =>
+  juntar(((await partidasDoMembro(contaId, contaId, dias)) ?? []).map(doServidor), []);
 
-/** Todo o grupo com as partidas de cada um (120 dias), na ordem do elo. */
-export const partidasDoGrupo = cache(async (quemPede: string) =>
-  emLotes(await grupo(), 5, async (membro) => ({ membro, partidas: await partidasDoMembroDe(membro.id, quemPede) })));
+/** A galera aberta com as partidas de cada um (120 dias), na ordem do elo. */
+export const partidasDoGrupo = cache(async (conta: ContaSite, galera: string | null) =>
+  emLotes(await grupo(conta, galera), 5, async (membro) => ({ membro, partidas: await partidasDoMembroDe(membro.id) })));

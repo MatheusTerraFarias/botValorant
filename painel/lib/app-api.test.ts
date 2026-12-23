@@ -27,8 +27,9 @@ const m = vi.hoisted(() => ({
   sairDaGalera: vi.fn(),
   apagarGalera: vi.fn(),
   trocarCodigo: vi.fn(),
+  passarGalera: vi.fn(),
 }));
-vi.mock("./galeras", async () => ({ ...(await vi.importActual<typeof import("./galeras")>("./galeras")), galerasDaConta: m.galerasDaConta, daGalera: m.daGalera, criarGalera: m.criarGalera, entrarNaGalera: m.entrarNaGalera, conviteDe: m.conviteDe, removerDaGalera: m.removerDaGalera, sairDaGalera: m.sairDaGalera, apagarGalera: m.apagarGalera, trocarCodigo: m.trocarCodigo }));
+vi.mock("./galeras", async () => ({ ...(await vi.importActual<typeof import("./galeras")>("./galeras")), galerasDaConta: m.galerasDaConta, daGalera: m.daGalera, criarGalera: m.criarGalera, entrarNaGalera: m.entrarNaGalera, conviteDe: m.conviteDe, removerDaGalera: m.removerDaGalera, sairDaGalera: m.sairDaGalera, apagarGalera: m.apagarGalera, trocarCodigo: m.trocarCodigo, passarGalera: m.passarGalera }));
 vi.mock("./convites", async () => {
   const real = await vi.importActual<typeof import("./convites")>("./convites");
   return { ...real, usarConvite: m.usarConvite, ligarConviteConta: m.ligarConviteConta };
@@ -404,8 +405,12 @@ describe("loginSite", () => {
     m.contaPorChave.mockResolvedValue(null);
     expect((await loginSite({ chave, codigo: "ABCD2345" })).status).toBe(404);
     m.contaPorChave.mockResolvedValue({ ...conta, ativo: false });
+    m.galerasDaConta.mockResolvedValue([]);
     expect((await loginSite({ chave, codigo: "ABCD2345" })).status).toBe(403);
     expect(m.aprovar).not.toHaveBeenCalled();
+    m.galerasDaConta.mockResolvedValue([{ id: "g" }]);
+    m.aprovar.mockResolvedValue(true);
+    expect((await loginSite({ chave, codigo: "ABCD2345" })).status).toBe(200);
   });
 });
 
@@ -460,6 +465,15 @@ describe("galeras próprias", () => {
     m.trocarCodigo.mockResolvedValue(null);
     m.apagarGalera.mockResolvedValue(false);
     for (const acao of ["remover", "trocar", "apagar"]) expect((await galera({ chave, acao, galera: g, conta: alvo })).status).toBe(403);
+  });
+  it("passar: 200, recusa com texto, ou 403 para quem não é dono", async () => {
+    m.passarGalera.mockResolvedValueOnce(null).mockResolvedValueOnce("Essa pessoa já tem 2").mockResolvedValueOnce("nao_e_dona");
+    const pedir = () => galera({ chave, acao: "passar", galera: g, conta: alvo });
+    expect((await pedir()).status).toBe(200);
+    expect(m.passarGalera).toHaveBeenCalledWith(g, eu, alvo);
+    expect(await pedir()).toEqual({ status: 409, corpo: { erro: "Essa pessoa já tem 2" } });
+    expect((await pedir()).status).toBe(403);
+    expect((await galera({ chave, acao: "passar", galera: g, conta: eu })).status).toBe(400);
   });
   it("o dono não remove a si mesmo, e ação desconhecida é recusada", async () => {
     expect((await galera({ chave, acao: "remover", galera: g, conta: eu })).status).toBe(400);

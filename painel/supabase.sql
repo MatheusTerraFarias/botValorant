@@ -260,3 +260,37 @@ revoke execute on function public.entrar_galera(uuid, text) from public, anon, a
 grant execute on function public.criar_galera(uuid, text, text) to service_role;
 grant execute on function public.entrar_galera(uuid, text) to service_role;
 notify pgrst, 'reload schema';
+
+-- Galeras próprias, parte 2: aviso para quem criou quando alguém entra, e passar a galera para outra pessoa.
+alter table public.pedidos_push drop constraint if exists pedidos_push_tipo_check;
+alter table public.pedidos_push add constraint pedidos_push_tipo_check check (tipo in ('atualizacao','conta_nova','galera_entrou'));
+create or replace function public.entrar_galera(p_conta uuid, p_codigo text) returns text
+language plpgsql set search_path = '' as $$
+declare g uuid; d uuid;
+begin
+  select id, dona into g, d from public.galeras where codigo = p_codigo for update;
+  if g is null then return 'nao_existe'; end if;
+  if exists (select 1 from public.galera_membros where galera_id = g and conta_id = p_conta) then return g::text; end if;
+  if (select count(*) from public.galera_membros where galera_id = g) >= 10 then return 'cheia'; end if;
+  perform 1 from public.contas where id = p_conta for update;
+  if (select count(*) from public.galera_membros where conta_id = p_conta) >= 5 then return 'limite_participar'; end if;
+  insert into public.galera_membros (galera_id, conta_id) values (g, p_conta);
+  insert into public.pedidos_push (tipo, conta_id) values ('galera_entrou', d);
+  return g::text;
+end $$;
+create or replace function public.passar_galera(p_galera uuid, p_dona uuid, p_nova uuid) returns text
+language plpgsql set search_path = '' as $$
+begin
+  perform 1 from public.galeras where id = p_galera and dona = p_dona for update;
+  if not found then return 'nao_e_dona'; end if;
+  perform 1 from public.contas where id = p_nova for update;
+  if not exists (select 1 from public.galera_membros where galera_id = p_galera and conta_id = p_nova) then return 'nao_membro'; end if;
+  if (select count(*) from public.galeras where dona = p_nova) >= 2 then return 'limite_passar'; end if;
+  update public.galeras set dona = p_nova where id = p_galera;
+  return 'ok';
+end $$;
+revoke execute on function public.entrar_galera(uuid, text) from public, anon, authenticated;
+revoke execute on function public.passar_galera(uuid, uuid, uuid) from public, anon, authenticated;
+grant execute on function public.entrar_galera(uuid, text) to service_role;
+grant execute on function public.passar_galera(uuid, uuid, uuid) to service_role;
+notify pgrst, 'reload schema';

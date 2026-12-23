@@ -52,7 +52,7 @@ class OutraContaRiot(val nome: String) : Exception("Outra conta Riot")
 
 private val ROTAS_COM_PERMISSAO = setOf("avisar-atualizacao", "decidir-conta", "login-site", "galera")
 
-/** A conta não administra o grupo ou, em `login-site`, ainda não entrou na Galera (403 em [ROTAS_COM_PERMISSAO]). */
+/** A conta não administra o grupo ou, em `login-site`, não está em galera nenhuma (403 em [ROTAS_COM_PERMISSAO]). */
 class SemPermissao : Exception("Sem permissão")
 
 /** O servidor não aceitou por uma regra (409, ex.: galera cheia); a mensagem já vem pronta para mostrar. */
@@ -155,6 +155,10 @@ class PainelCliente(
 
     suspend fun removerDaGalera(chave: String, galera: String, conta: String) {
         postar("galera", "chave" to chave, "acao" to "remover", "galera" to galera, "conta" to conta)
+    }
+
+    suspend fun passarGalera(chave: String, galera: String, conta: String) {
+        postar("galera", "chave" to chave, "acao" to "passar", "galera" to galera, "conta" to conta)
     }
 
     /**

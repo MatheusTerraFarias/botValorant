@@ -93,6 +93,13 @@ export async function sairDaGalera(galera: string, conta: string): Promise<boole
   return true;
 }
 
+/** Passa a galera para outro membro. null = passou; "nao_e_dona" = sem permissão; senão, o texto da recusa. */
+export async function passarGalera(galera: string, dona: string, nova: string): Promise<string | null> {
+  const r = (await (await chamar("rpc/passar_galera", "", { method: "POST", body: { p_galera: galera, p_dona: dona, p_nova: nova } })).json()) as string;
+  if (r === "ok") return null;
+  return r === "limite_passar" ? "Essa pessoa já tem 2 galeras, o máximo por pessoa." : r === "nao_membro" ? "Essa pessoa não está mais na galera." : r;
+}
+
 export async function apagarGalera(galera: string, conta: string): Promise<boolean> {
   return achou(await chamar("galeras", doDono(galera, conta), { method: "DELETE", representation: true }));
 }

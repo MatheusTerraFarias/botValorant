@@ -12,7 +12,7 @@ export const contaAtual = cache(async (): Promise<ContaSite | null> => {
   if (conta) return conta;
   const token = jarra.get(COOKIE_RIOT)?.value;
   const visita = token ? await abrirVisita(token) : null;
-  return visita && { ...visita, ativo: true };
+  return visita && { ...visita, ativo: false };
 });
 
 export async function exigirConta(): Promise<ContaSite> {

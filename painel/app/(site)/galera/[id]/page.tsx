@@ -12,7 +12,7 @@ import { CartaoItem, CartaoSkin } from "../../itens";
 import { LinhaPartida } from "../../linha-partida";
 import { Aviso, GraficoRr, Numeros, Tabela, n1, porcento } from "../../partes";
 import { Voltar } from "../../voltar";
-import { type Artes, CardMembro, CarregandoGalera, EloMembro, EscolherModo, PaginaGalera, artes, lerModo } from "../pecas";
+import { type Aberta, type Artes, CardMembro, CarregandoGalera, EloMembro, EscolherModo, PaginaGalera, artes, endereco, lerModo } from "../pecas";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -22,27 +22,25 @@ const ABAS = [["resumo", "Resumo"], ["partidas", "Partidas"], ["loja", "Loja de 
 type Aba = (typeof ABAS)[number][0];
 const DIAS = 30, POR_PAGINA = 40;
 
-export default async function PaginaMembro({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string | string[]; modo?: string | string[] }> }) {
+export default async function PaginaMembro({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ g?: string | string[]; aba?: string | string[]; modo?: string | string[] }> }) {
   const id = (await params).id.toLowerCase();
   if (!UUID.test(id)) notFound();
   const busca = await searchParams, pedida = busca.aba, modo = lerModo(busca.modo);
-  const endereco = (aba: Aba, modo: string | null) => {
-    const q = new URLSearchParams({ ...(aba !== "resumo" && { aba }), ...(modo && { modo }) }).toString();
-    return `/galera/${id}${q && `?${q}`}`;
-  };
   return (
-    <PaginaGalera>
-      {(eu) => {
+    <PaginaGalera g={busca.g}>
+      {(aberta) => {
+        const eu = aberta.conta.id, g = aberta.id;
+        const link = (aba: Aba, modo: string | null) => endereco(`/galera/${id}`, { g, aba: aba !== "resumo" && aba, modo });
         const abas = ABAS.filter(([a]) => a !== "comparar" || id !== eu);
         const aba = abas.find(([a]) => a === pedida)?.[0] ?? "resumo";
         return (
           <>
-            <Voltar href={modo ? `/galera?modo=${modo}` : "/galera"} />
-            <Suspense fallback={<div className="faixa esqueleto" aria-label="Carregando" />}><Cabecalho id={id} /></Suspense>
-            <Abas rotulo="Partes do perfil" atual={aba} itens={abas.map(([a, nome]) => ({ id: a, nome, href: endereco(a, modo) }))} />
+            <Voltar href={endereco("/galera", { g, modo })} />
+            <Suspense fallback={<div className="faixa esqueleto" aria-label="Carregando" />}><Cabecalho id={id} aberta={aberta} /></Suspense>
+            <Abas rotulo="Partes do perfil" atual={aba} itens={abas.map(([a, nome]) => ({ id: a, nome, href: link(a, modo) }))} />
             <div className="troca">
-              {aba !== "loja" && <EscolherModo modo={modo} href={(m) => endereco(aba, m)} />}
-              <Suspense key={`${aba}:${modo}`} fallback={<CarregandoGalera texto="Buscando os dados…" />}><Conteudo id={id} eu={eu} aba={aba} modo={modo} /></Suspense>
+              {aba !== "loja" && <EscolherModo modo={modo} href={(m) => link(aba, m)} />}
+              <Suspense key={`${aba}:${modo}`} fallback={<CarregandoGalera texto="Buscando os dados…" />}><Conteudo id={id} aberta={aberta} aba={aba} modo={modo} /></Suspense>
             </div>
           </>
         );
@@ -51,8 +49,8 @@ export default async function PaginaMembro({ params, searchParams }: { params: P
   );
 }
 
-async function Cabecalho({ id }: { id: string }) {
-  const [ms, a] = await Promise.all([grupo(), artes()]);
+async function Cabecalho({ id, aberta }: { id: string; aberta: Aberta }) {
+  const [ms, a] = await Promise.all([grupo(aberta.conta, aberta.id), artes()]);
   const i = ms.findIndex((m) => m.id === id);
   if (i < 0) notFound();
   const m = ms[i], arte = a.cards[m.card?.toLowerCase() ?? ""]?.largo, tem = temElo(m.tier), emblema = a.tiers[tem ? m.tier! : 0];
@@ -71,17 +69,18 @@ async function Cabecalho({ id }: { id: string }) {
   );
 }
 
-async function Conteudo({ id, eu, aba, modo }: { id: string; eu: string; aba: Aba; modo: string | null }) {
-  const ms = await grupo(), m = ms.find((x) => x.id === id), voce = ms.find((x) => x.id === eu);
+async function Conteudo({ id, aberta, aba, modo }: { id: string; aberta: Aberta; aba: Aba; modo: string | null }) {
+  const eu = aberta.conta.id;
+  const ms = await grupo(aberta.conta, aberta.id), m = ms.find((x) => x.id === id), voce = ms.find((x) => x.id === eu);
   if (!m) return null; // o cabeçalho já respondeu "não encontrado"
   if (aba === "loja") return <LojaDeHoje m={m} />;
   if (aba === "comparar") {
     if (!voce) return <Aviso><p>Sua conta ainda não aparece na galera, então não dá para comparar.</p></Aviso>;
-    const doModo = async (x: Membro) => (modo ? noPeriodo(x, await partidasDoMembroDe(x.id, eu, DIAS), inicioSemana().getTime(), modo, desdeDias(DIAS)) : x);
+    const doModo = async (x: Membro) => (modo ? noPeriodo(x, await partidasDoMembroDe(x.id, DIAS), inicioSemana().getTime(), modo, desdeDias(DIAS)) : x);
     const [a, um, dois] = await Promise.all([artes(), doModo(voce), doModo(m)]);
     return <Comparacao eu={um} outro={dois} a={a} />;
   }
-  const [todas, as, maps] = await Promise.all([partidasDoMembroDe(id, eu, DIAS), agentes(), mapas()]);
+  const [todas, as, maps] = await Promise.all([partidasDoMembroDe(id, DIAS), agentes(), mapas()]);
   const ps = todas.filter((p) => noModo(p.fila, modo));
   if (!ps.length) return <Aviso><p>Sem partidas {modo ? "desse modo " : ""}guardadas nos últimos {DIAS} dias.</p></Aviso>;
   const linha = (p: (typeof ps)[number]) => <LinhaPartida key={p.id} p={p} de={id === eu ? undefined : (m.puuid?.toLowerCase() ?? undefined)} mapa={maps[p.mapa ?? ""]} agente={as[p.agente ?? ""]} />;

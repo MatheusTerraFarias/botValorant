@@ -57,15 +57,17 @@ export async function aprovar(codigo: string, contaId: string): Promise<boolean>
   return ((await res.json()) as unknown[]).length > 0;
 }
 
-/** Conta ativa da sessão; null se venceu, não foi aprovada ou a conta saiu. */
+/** Conta da sessão; null se venceu, não foi aprovada ou a conta não está na principal nem em galera nenhuma. */
 export async function contaDaSessao(segredo: string | undefined): Promise<ContaSite | null> {
   if (!segredo || !/^[A-Za-z0-9_-]{43}$/.test(segredo)) return null;
   const res = await chamar(
     TABELA,
-    `?hash=eq.${hashChave(segredo)}&expira_em=gt.${agora()}&select=contas(id,nome,ativo,puuid)`,
+    `?hash=eq.${hashChave(segredo)}&expira_em=gt.${agora()}&select=contas(id,nome,ativo,puuid,galera_membros(galera_id))`,
   );
-  const conta = ((await res.json()) as { contas: ContaSite | null }[])[0]?.contas;
-  return conta?.ativo ? conta : null;
+  const conta = ((await res.json()) as { contas: (ContaSite & { galera_membros: unknown[] }) | null }[])[0]?.contas;
+  if (!conta) return null;
+  const { galera_membros, ...resto } = conta;
+  return resto.ativo || galera_membros.length ? resto : null;
 }
 
 /** Sai do site em todos os navegadores; o app no celular continua conectado. */

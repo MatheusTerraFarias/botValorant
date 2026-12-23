@@ -10,7 +10,7 @@ import requests
 from valorant_bot.config import carregar, configurar_logging
 from valorant_bot.historico import RepoHistorico
 from valorant_bot.main import rodar
-from valorant_bot.push import TIPO_ATUALIZACAO, TIPO_CONTA_NOVA, criar_push
+from valorant_bot.push import TIPO_ATUALIZACAO, TIPO_CONTA_NOVA, TIPO_GALERA_ENTROU, criar_push
 from valorant_bot.stats import RepoStats
 
 log = logging.getLogger(__name__)
@@ -48,7 +48,10 @@ class RepoPedidos:
         r.raise_for_status()
 
     def reivindicar_todos(self) -> list[int]:
-        """Marca todos os pendentes como rodando (atômico) e devolve os ids."""
+        return [linha["id"] for linha in self.reivindicar()]
+
+    def reivindicar(self) -> list[dict]:
+        """Marca todos os pendentes como rodando (atômico) e devolve as linhas."""
         r = self._s.patch(
             self._base,
             params={"status": "eq.pendente", **self._tipo},
@@ -57,7 +60,7 @@ class RepoPedidos:
             timeout=TIMEOUT,
         )
         r.raise_for_status()
-        return [linha["id"] for linha in r.json()]
+        return r.json()
 
     def concluir(self, id: int, ok: bool, msg: str | None) -> None:
         r = self._s.patch(
@@ -101,6 +104,19 @@ def executar_push(push, tipo: str = TIPO_ATUALIZACAO) -> int:
     return 0 if enviados > 0 or not push.dispositivos.tokens() else 1
 
 
+def avisar_donos(repo_pedidos, push) -> None:
+    """Alguém entrou numa galera própria: avisa só quem criou, uma vez mesmo que tenham entrado vários. Nunca levanta."""
+    try:
+        repo_pedidos.expirar_antigos((datetime.now(timezone.utc) - EXPIRA_APOS).isoformat())
+        linhas = repo_pedidos.reivindicar()
+        for conta_id in {linha["conta_id"] for linha in linhas if linha["conta_id"]}:
+            push.empurrar(TIPO_GALERA_ENTROU, conta_id)
+        for linha in linhas:
+            repo_pedidos.concluir(linha["id"], True, None)
+    except Exception as e:
+        log.warning("Falha ao avisar quem criou a galera: %s", type(e).__name__)
+
+
 def main() -> int:
     configurar_logging()
     cfg = carregar()
@@ -117,6 +133,7 @@ def main() -> int:
     if push is not None:
         for tipo in (TIPO_ATUALIZACAO, TIPO_CONTA_NOVA):
             processar(RepoPedidos(cfg.sb_url, cfg.sb_key, "pedidos_push", tipo), lambda: executar_push(push, tipo))
+        avisar_donos(RepoPedidos(cfg.sb_url, cfg.sb_key, "pedidos_push", TIPO_GALERA_ENTROU), push)
     return 0
 
 
