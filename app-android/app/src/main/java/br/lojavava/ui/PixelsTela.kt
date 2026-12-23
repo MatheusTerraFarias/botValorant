@@ -79,11 +79,13 @@ import br.lojavava.miras.paginaDoPlayer
 import br.lojavava.miras.videosDe
 import br.lojavava.miras.buscaDePixels
 import br.lojavava.miras.linkDePixel
+import br.lojavava.miras.arteReduzida
 import br.lojavava.miras.mapasDeAtaqueEDefesa
 import br.lojavava.miras.pixelsDe
 import br.lojavava.perfil.AgenteInfo
 import br.lojavava.perfil.MapaInfo
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import kotlinx.coroutines.CancellationException
 
 private data class CatalogoPixels(val mapas: Map<String, MapaInfo>, val agentes: Map<String, AgenteInfo>)
@@ -201,7 +203,15 @@ private fun EscolherMapa(mapas: List<Pair<String, MapaInfo>>, aoEscolher: (Strin
         items(mapas, key = { it.first }) { (id, m) ->
             Surface(color = Cartao, shape = FormaCartao, modifier = Modifier.entrada().clip(FormaCartao).clickable { aoEscolher(id) }) {
                 Box(Modifier.fillMaxWidth().aspectRatio(1.5f)) {
-                    AsyncImage(model = m.splash, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    var arte by remember(id) { mutableStateOf(m.splash?.let(::arteReduzida)) }
+                    AsyncImage(
+                        // Sem este cabeçalho o site devolve PNG, bem maior.
+                        model = ImageRequest.Builder(LocalContext.current).data(arte).addHeader("Accept", "image/webp").crossfade(true).build(),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        onError = { arte = m.splash }, // site fora do ar: vai a original
+                        modifier = Modifier.fillMaxSize(),
+                    )
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC000000)))))
                     Box(Modifier.align(Alignment.CenterStart).fillMaxSize().faixaDestaque())
                     Text(

@@ -57,4 +57,12 @@ class PixelsTest {
         val c = PixelSalvo("m2", "a1", Lado.Ataque, "tres", "")
         assertEquals(listOf(a), pixelsDe(listOf(a, b, c), "m1", "a1", Lado.Ataque))
     }
+
+    @Test
+    fun `a arte do mapa vem reduzida pelo site, com o endereco original escapado`() {
+        assertEquals(
+            "https://havenhubb.vercel.app/_next/image?w=640&q=75&url=https%3A%2F%2Fmedia.valorant-api.com%2Fmaps%2Fx%2Fsplash.png",
+            arteReduzida("https://media.valorant-api.com/maps/x/splash.png"),
+        )
+    }
 }

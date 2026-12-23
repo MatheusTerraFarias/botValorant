@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { type AgenteInfo, agentes, mapas } from "@/lib/catalogo";
 import { exigirConta } from "@/lib/exigir-conta";
@@ -65,7 +66,7 @@ function EscolherMapa({ opcoes }: { opcoes: ReturnType<typeof mapasDePixel> }) {
     <>
       <h2>Escolha o mapa</h2>
       <ul className="grade-mapas surge">
-        {opcoes.map((m) => <li key={m.nome}><Link href={endereco(m.nome)} scroll={false}><img src={m.splash!} alt="" loading="lazy" /><span>{m.nome}</span></Link></li>)}
+        {opcoes.map((m) => <li key={m.nome}><Link href={endereco(m.nome)} scroll={false}><Image src={m.splash!} alt="" width={640} height={360} sizes="(max-width: 700px) 50vw, 320px" /><span>{m.nome}</span></Link></li>)}
       </ul>
     </>
   );

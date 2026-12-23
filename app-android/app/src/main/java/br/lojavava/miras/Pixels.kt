@@ -1,6 +1,7 @@
 package br.lojavava.miras
 
 import android.content.SharedPreferences
+import br.lojavava.BuildConfig
 import br.lojavava.perfil.MapaInfo
 import java.net.URLEncoder
 import kotlinx.serialization.json.Json
@@ -31,6 +32,9 @@ fun mapasDeAtaqueEDefesa(mapas: Map<String, MapaInfo>): List<Pair<String, MapaIn
         }
         .map { it.key to it.value }
         .sortedBy { it.second.nome.lowercase() }
+
+/** A arte do mapa reduzida pelo nosso site: a original tem uns 2 MB, grande demais para uma lista. */
+fun arteReduzida(url: String): String = "${BuildConfig.PAINEL_URL}/_next/image?w=640&q=75&url=" + URLEncoder.encode(url, "UTF-8")
 
 /** Busca de vídeos no YouTube para o pixel; a Riot e os sites de lineups não têm base aberta, então a busca leva a ela. */
 fun buscaDePixels(agente: String, mapa: String, lado: Lado): String =
