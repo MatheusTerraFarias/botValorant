@@ -120,7 +120,7 @@ fun AgenteTela(
 }
 
 @Composable
-private fun CartaoNumero(rotulo: String, valor: String, modifier: Modifier) {
+internal fun CartaoNumero(rotulo: String, valor: String, modifier: Modifier) {
     Surface(color = Cartao, shape = FormaCartaoPequeno, modifier = modifier) {
         Column(Modifier.fillMaxWidth().padding(vertical = 10.dp, horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(valor, color = Texto, fontWeight = FontWeight.Bold, fontSize = 18.sp, maxLines = 1)

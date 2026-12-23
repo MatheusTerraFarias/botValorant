@@ -96,6 +96,7 @@ import br.lojavava.galera.escolherGalera
 import br.lojavava.galera.GaleraViewModel
 import br.lojavava.galera.nicksDe
 import br.lojavava.perfil.EstadoPartidas
+import br.lojavava.perfil.PartidaStat
 import br.lojavava.perfil.EstadoEstatisticas
 import br.lojavava.perfil.EstatisticasViewModel
 import br.lojavava.perfil.juntarPartidas
@@ -1155,7 +1156,7 @@ fun App(fluxo: Fluxo) {
                                         fonteCards = fluxo.catalogo,
                                         abrirPartida = perfil::partida,
                                         meuNick = estadoJogador.nick,
-                                        maestria = { agente, voltar -> Maestria(fluxo, perfil, agente, voltar) },
+                                        maestria = { agente, voltar -> Maestria(fluxo, perfil, partidasStat, agente, voltar) },
                                     )
                                 },
                                 temporada = { aoVoltar ->
@@ -1167,7 +1168,7 @@ fun App(fluxo: Fluxo) {
                                     TemporadaTela(estadoEstatisticas, partidasApp, fluxo.catalogo, estadoAto, perfil::carregarAto, aoVoltar)
                                 },
                                 gasto = gastoVp?.let { textoGasto(it, fluxo.taxaVp) },
-                                maestria = { aoVoltar -> Maestria(fluxo, perfil, null, aoVoltar) },
+                                maestria = { aoVoltar -> Maestria(fluxo, perfil, partidasStat, null, aoVoltar) },
                             )
                         }
                     }
@@ -1215,10 +1216,10 @@ fun App(fluxo: Fluxo) {
 
 /** Maestria dos agentes (do Perfil ou, com [agente], da tela do agente). */
 @Composable
-private fun Maestria(fluxo: Fluxo, perfil: PerfilViewModel, agente: String?, aoVoltar: () -> Unit) {
+private fun Maestria(fluxo: Fluxo, perfil: PerfilViewModel, partidas: List<PartidaStat>, agente: String?, aoVoltar: () -> Unit) {
     val estado by perfil.maestria.collectAsState()
     MaestriaTela(
-        estado, fluxo.catalogo, fluxo.catalogo,
+        estado, partidas, fluxo.catalogo, fluxo.catalogo,
         aoCarregar = perfil::carregarMaestria,
         aoTentar = perfil::recarregarMaestria,
         aoReconectar = fluxo::reconectar,

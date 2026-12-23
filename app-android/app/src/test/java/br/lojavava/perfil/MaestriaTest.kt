@@ -77,6 +77,28 @@ class MaestriaTest {
     }
 
     @Test
+    fun premiosEmOrdemComOsCompradosForaDaOrdem() {
+        val m = comPosse(montarMaestria(parseContratosAgente(CATALOGO), mapOf("c-yoru" to ProgressoContrato(1, 0))), setOf("t1")).first { it.agente == "ag-yoru" }
+        assertEquals(listOf("s1" to true, "c1" to false, "t1" to true, "k1" to false), m.premios.map { (p, tem) -> p.uuid to tem })
+    }
+
+    @Test
+    fun ordenaEFiltraOsAgentes() {
+        val premio = NivelMaestria(0, null, "Spray", "s", 1)
+        fun m(agente: String, maestria: Int?, ato: Int?, liberados: Int) =
+            Maestria(agente, liberados, 3, null, List(liberados) { premio }, emptyList(), maestria, ato)
+        val lista = listOf(m("jett", 16, 1, 1), m("sova", 9, 4, 3), m("omen", null, null, 2))
+        val agentes = mapOf("jett" to AgenteInfo("Jett", null, "Duelista"), "sova" to AgenteInfo("Sova", null, "Iniciador"))
+        val partidas = mapOf("omen" to 7, "sova" to 2)
+        fun ids(ordem: OrdemMaestria, classe: String? = null) = ordenarMaestria(lista, ordem, classe, agentes, partidas).map { it.agente }
+        assertEquals(listOf("jett", "sova", "omen"), ids(OrdemMaestria.Maestria))
+        assertEquals(listOf("sova", "jett", "omen"), ids(OrdemMaestria.Ato))
+        assertEquals(listOf("omen", "sova", "jett"), ids(OrdemMaestria.Partidas))
+        assertEquals(listOf("sova", "omen", "jett"), ids(OrdemMaestria.Premios))
+        assertEquals(listOf("sova"), ids(OrdemMaestria.Partidas, "Iniciador"))
+    }
+
+    @Test
     fun contratoDaRiotSemCatalogoFicaDeFora() {
         val m = montarMaestria(parseContratosAgente(CATALOGO), mapOf("c-sumiu" to ProgressoContrato(3, 0)))
         assertEquals(setOf("ag-yoru", "ag-jett"), m.map { it.agente }.toSet())

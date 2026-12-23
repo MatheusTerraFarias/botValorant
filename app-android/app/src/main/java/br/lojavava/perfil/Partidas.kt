@@ -11,8 +11,8 @@ import java.time.format.DateTimeFormatter
 /** Mapa do catálogo: nome, arte grande (`splash`, topo do placar) e faixa (`listViewIcon`, lista). */
 data class MapaInfo(val nome: String, val splash: String?, val faixa: String?, val mini: MiniMapa? = null)
 
-/** Agente do catálogo: nome, ícone (`displayIcon`) e função pt-BR (`role.displayName`; null = sem função). */
-data class AgenteInfo(val nome: String, val icone: String?, val classe: String? = null)
+/** Agente do catálogo: nome, ícone (`displayIcon`), função pt-BR (`role.displayName`; null = sem função), corpo inteiro e as cores do cartaz (RRGGBBAA). */
+data class AgenteInfo(val nome: String, val icone: String?, val classe: String? = null, val retrato: String? = null, val cores: List<String> = emptyList())
 
 /** Uso de uma arma numa partida: abates com ela, rounds em que ela era a arma e quantos desses o seu time ganhou. */
 data class UsoArma(val abates: Int, val rounds: Int, val roundsGanhos: Int)

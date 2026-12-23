@@ -20,6 +20,8 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -286,7 +288,10 @@ class Catalogo(
 
     override suspend fun agentes(): Map<String, AgenteInfo> = withContext(Dispatchers.IO) {
         dados("agents").associate {
-            it.uuid() to AgenteInfo(it.nome(), it.texto("displayIcon"), (it["role"] as? JsonObject)?.texto("displayName"))
+            it.uuid() to AgenteInfo(
+                it.nome(), it.texto("displayIcon"), (it["role"] as? JsonObject)?.texto("displayName"), it.texto("fullPortrait"),
+                (it["backgroundGradientColors"] as? JsonArray).orEmpty().mapNotNull { c -> (c as? JsonPrimitive)?.contentOrNull },
+            )
         }
     }
 

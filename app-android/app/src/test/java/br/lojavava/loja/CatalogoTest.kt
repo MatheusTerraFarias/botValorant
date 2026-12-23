@@ -30,7 +30,7 @@ class CatalogoTest {
             {"uuid":"EP-2","tiers":[{"tier":0,"tierName":"SEM CLASSIFICAÇÃO","smallIcon":"http://i/0.png"},
               {"tier":18,"tierName":"DIAMANTE 1","smallIcon":"http://i/18s.png","largeIcon":"http://i/18.png"}]}]}""",
         "/maps" to """{"data":[{"uuid":"M-1","displayName":"Ascent","mapUrl":"/Game/Maps/Ascent/Ascent","splash":"http://i/ascent-splash.png","listViewIcon":"http://i/ascent-faixa.png"},{"uuid":"M-2","displayName":"Campo","mapUrl":null}]}""",
-        "/agents" to """{"data":[{"uuid":"ADD6443A-41BD-E414-F6AD-E58D267F4E95","displayName":"Jett","displayIcon":"http://i/jett.png","role":{"displayName":"Duelista"}},{"uuid":"X-1","displayName":"Novo","displayIcon":null,"role":null}]}""",
+        "/agents" to """{"data":[{"uuid":"ADD6443A-41BD-E414-F6AD-E58D267F4E95","displayName":"Jett","displayIcon":"http://i/jett.png","fullPortrait":"http://i/jett-corpo.png","backgroundGradientColors":["25607aff","0f1923ff"],"role":{"displayName":"Duelista"}},{"uuid":"X-1","displayName":"Novo","displayIcon":null,"role":null}]}""",
         "/seasons" to """{"data":[
             {"uuid":"EP-9","displayName":"EPISÓDIO 9","type":null,"startTime":"2025-01-01T00:00:00Z","endTime":"2026-12-31T00:00:00Z","parentUuid":null},
             {"uuid":"ATO-1","displayName":"ATO I","type":"EAresSeasonType::Act","startTime":"2025-01-01T00:00:00Z","endTime":"2026-11-01T00:00:00Z","parentUuid":"EP-9"},
@@ -245,7 +245,7 @@ class CatalogoTest {
         )
         assertEquals(
             mapOf(
-                "add6443a-41bd-e414-f6ad-e58d267f4e95" to br.lojavava.perfil.AgenteInfo("Jett", "http://i/jett.png", "Duelista"),
+                "add6443a-41bd-e414-f6ad-e58d267f4e95" to br.lojavava.perfil.AgenteInfo("Jett", "http://i/jett.png", "Duelista", "http://i/jett-corpo.png", listOf("25607aff", "0f1923ff")),
                 "x-1" to br.lojavava.perfil.AgenteInfo("Novo", null, null),
             ),
             catalogo().agentes(),

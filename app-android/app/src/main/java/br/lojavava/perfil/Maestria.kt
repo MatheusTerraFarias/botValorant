@@ -34,7 +34,23 @@ data class Maestria(
 ) {
     val completa: Boolean get() = nivel >= total
     val kcFalta: Int get() = faltando.sumOf { it.custoKc ?: 0 }
+
+    /** Todos os prêmios na ordem do contrato, com "já tem". */
+    val premios: List<Pair<NivelMaestria, Boolean>> get() = (liberados.map { it to true } + faltando.map { it to false }).sortedBy { it.first.numero }
 }
+
+enum class OrdemMaestria(val rotulo: String) { Maestria("Maestria"), Ato("Neste ato"), Partidas("Mais jogados"), Premios("Prêmios") }
+
+/** Só os da [classe] (null = todos), do maior para o menor; empate mantém a ordem da [lista]. [partidas]: quantas com cada agente. */
+fun ordenarMaestria(lista: List<Maestria>, ordem: OrdemMaestria, classe: String?, agentes: Map<String, AgenteInfo>, partidas: Map<String, Int>): List<Maestria> =
+    lista.filter { classe == null || agentes[it.agente]?.classe == classe }.sortedByDescending {
+        when (ordem) {
+            OrdemMaestria.Maestria -> it.maestria ?: 0
+            OrdemMaestria.Ato -> it.maestriaAto ?: 0
+            OrdemMaestria.Partidas -> partidas[it.agente] ?: 0
+            OrdemMaestria.Premios -> it.liberados.size
+        }
+    }
 
 /** `contracts` da valorant-api → contratos com `relationType == "Agent"`, pelo uuid (minúsculo). */
 fun parseContratosAgente(contratos: List<JsonObject>): Map<String, ContratoAgente> = contratos.mapNotNull { c ->

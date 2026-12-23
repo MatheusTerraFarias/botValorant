@@ -203,15 +203,7 @@ private fun EscolherMapa(mapas: List<Pair<String, MapaInfo>>, aoEscolher: (Strin
         items(mapas, key = { it.first }) { (id, m) ->
             Surface(color = Cartao, shape = FormaCartao, modifier = Modifier.entrada().clip(FormaCartao).clickable { aoEscolher(id) }) {
                 Box(Modifier.fillMaxWidth().aspectRatio(1.5f)) {
-                    var arte by remember(id) { mutableStateOf(m.splash?.let(::arteReduzida)) }
-                    AsyncImage(
-                        // Sem este cabeçalho o site devolve PNG, bem maior.
-                        model = ImageRequest.Builder(LocalContext.current).data(arte).addHeader("Accept", "image/webp").crossfade(true).build(),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        onError = { arte = m.splash }, // site fora do ar: vai a original
-                        modifier = Modifier.fillMaxSize(),
-                    )
+                    ArteReduzida(m.splash, Modifier.fillMaxSize())
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC000000)))))
                     Box(Modifier.align(Alignment.CenterStart).fillMaxSize().faixaDestaque())
                     Text(
@@ -474,4 +466,18 @@ private fun PlayerDeVideo(v: VideoPixel, aoFechar: () -> Unit, aoAbrirFora: () -
             }
         }
     }
+}
+
+/** Arte grande da Riot, reduzida pelo nosso site. */
+@Composable
+internal fun ArteReduzida(url: String?, modifier: Modifier) {
+    var arte by remember(url) { mutableStateOf(url?.let(::arteReduzida)) }
+    AsyncImage(
+        // Sem este cabeçalho o site devolve PNG, bem maior.
+        model = ImageRequest.Builder(LocalContext.current).data(arte).addHeader("Accept", "image/webp").crossfade(true).build(),
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        onError = { arte = url }, // site fora do ar: vai a original
+        modifier = modifier,
+    )
 }
