@@ -22,6 +22,7 @@ val NOVIDADES: List<Novidade> = listOf(
         secoes = listOf(
             "Correções" to listOf(
                 "A animação de abertura vem primeiro: as telas não piscam mais antes dela.",
+                "As imagens dos mapas, em Miras > Pixels, carregam bem mais rápido.",
             ),
         ),
     ),
