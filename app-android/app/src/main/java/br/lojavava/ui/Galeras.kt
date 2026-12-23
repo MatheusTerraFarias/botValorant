@@ -136,17 +136,19 @@ fun TopoGaleras(fluxo: Fluxo, membros: List<Membro>, aoMudar: () -> Unit, aoAbri
     }
 
     val fechar = { janela = null }
+    // A galera de quando a janela abriu: ao sair ou apagar, [atual] muda antes de a janela fechar.
+    val alvo = remember(janela) { atual }
     when (janela) {
         Janela.Criar -> CriarDialogo(fluxo::criarGalera, fechar)
         Janela.Convite -> CodigoDialogo(fechar) {
             janela = null
             fluxo.convite = it
         }
-        Janela.Trocar -> atual?.let { g ->
+        Janela.Trocar -> alvo?.let { g ->
             ConfirmarDialogo("Trocar o código?", "O link e o código que você já mandou param de funcionar. Quem está na galera continua.", "Trocar", fechar) { fluxo.trocarCodigo(g) }
         }
-        Janela.Remover -> atual?.let { g -> RemoverDialogo(membros.filter { !it.voce }, fechar) { m -> fluxo.removerDaGalera(g, m.id).also { if (it == null) aoMudar() } } }
-        Janela.Largar -> atual?.let { g ->
+        Janela.Remover -> alvo?.let { g -> RemoverDialogo(membros.filter { !it.voce }, fechar) { m -> fluxo.removerDaGalera(g, m.id).also { if (it == null) aoMudar() } } }
+        Janela.Largar -> alvo?.let { g ->
             if (g.minha) {
                 ConfirmarDialogo("Apagar ${g.nome}?", "Ela some para todo mundo e não dá para desfazer. As contas e as partidas de cada um continuam.", "Apagar", fechar) { fluxo.largarGalera(g) }
             } else {

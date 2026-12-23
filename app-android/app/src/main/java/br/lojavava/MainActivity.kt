@@ -145,6 +145,7 @@ import br.lojavava.ui.prefsTema
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 
@@ -323,8 +324,13 @@ class Fluxo(app: Application) : AndroidViewModel(app) {
     /** Código de um convite aberto por link, esperando a pessoa aceitar (sobrevive ao login). */
     var convite: String? by mutableStateOf(null)
 
-    /** Faz uma ação de galera e relê a conta; devolve o texto do erro, ou null se deu certo. */
-    private suspend fun naGalera(acao: suspend (chave: String) -> Unit): String? {
+    /**
+     * Faz uma ação de galera e relê a conta; devolve o texto do erro, ou null se deu certo.
+     * No escopo do ViewModel: a janela que chamou some assim que a galera muda, e não pode cancelar a releitura.
+     */
+    private suspend fun naGalera(acao: suspend (chave: String) -> Unit): String? = viewModelScope.async { fazerNaGalera(acao) }.await()
+
+    private suspend fun fazerNaGalera(acao: suspend (chave: String) -> Unit): String? {
         val chave = guardado.chave ?: return "Entre na sua conta primeiro."
         try {
             acao(chave)
