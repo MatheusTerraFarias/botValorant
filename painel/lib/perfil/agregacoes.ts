@@ -1,5 +1,6 @@
 import type { AgenteInfo } from "../catalogo";
 import type { PartidaCompleta } from "../grupo";
+import { simples } from "../colecao";
 import { type PartidaStat, type UsoArma, pct, soma } from "./partidas";
 
 /* Contas de Estatisticas.kt e Agregacoes.kt. Partida sem um dado fica fora da conta daquele número. */
@@ -151,23 +152,55 @@ export function porAliado<M extends { id: string; puuid: string | null }>(ps: Pa
     .sort((a, b) => b.partidas - a.partidas || (b.vitoriasPct ?? -1) - (a.vitoriasPct ?? -1));
 }
 
-export type Encontro = { puuid: string; com: number; contra: number; ultima: number };
+/** [vitorias] e [derrotas]: só no mesmo time. [partida]: a mais recente em que a pessoa apareceu. */
+export type Encontro = { puuid: string; com: number; contra: number; vitorias: number; derrotas: number; ultima: number; partida: string };
 
 /** Quem jogou com você (no time ou contra), do encontro mais recente ao mais antigo. */
 export function quemJogou(ps: PartidaStat[]): Encontro[] {
   const todos = new Map<string, Encontro>();
-  const contar = (puuid: string, campo: "com" | "contra", inicio: number) => {
-    const id = puuid.toLowerCase();
-    const e = todos.get(id) ?? { puuid: id, com: 0, contra: 0, ultima: 0 };
+  const contar = (puuid: string, campo: "com" | "contra", p: PartidaStat) => {
+    const id = puuid.toLowerCase(), inicio = p.inicio ?? 0;
+    const e = todos.get(id) ?? { puuid: id, com: 0, contra: 0, vitorias: 0, derrotas: 0, ultima: inicio, partida: p.id };
     e[campo]++;
-    e.ultima = Math.max(e.ultima, inicio);
+    if (campo === "com" && p.venceu !== null) e[p.venceu ? "vitorias" : "derrotas"]++;
+    if (inicio > e.ultima) Object.assign(e, { ultima: inicio, partida: p.id });
     todos.set(id, e);
   };
   for (const p of ps) {
-    p.aliados?.forEach((x) => contar(x, "com", p.inicio ?? 0));
-    p.adversarios?.forEach((x) => contar(x, "contra", p.inicio ?? 0));
+    p.aliados?.forEach((x) => contar(x, "com", p));
+    p.adversarios?.forEach((x) => contar(x, "contra", p));
   }
   return [...todos.values()].sort((a, b) => b.ultima - a.ultima || b.com + b.contra - (a.com + a.contra));
+}
+
+export type JogadorVisto = Encontro & { nome: string };
+export type Lado = "todos" | "com" | "contra";
+export type OrdemJogadores = "nome" | "com" | "vitorias" | "contra" | "ultima";
+export type FiltroJogadores = { busca: string; lado: Lado; minimo: number; ordem: OrdemJogadores; desc: boolean };
+
+/** % de vitórias no mesmo time; null = nenhuma partida juntos com resultado. */
+export const vitoriasJuntos = (j: Encontro) => pct(j.vitorias, j.vitorias + j.derrotas);
+
+/** [minimo] conta as partidas do [lado] escolhido. Quem não tem o dado da coluna fica no fim nos dois sentidos. */
+export function filtrarJogadores<T extends JogadorVisto>(todos: T[], { busca, lado, minimo, ordem, desc }: FiltroJogadores): T[] {
+  const alvo = simples(busca), sentido = desc ? -1 : 1;
+  const valor = (j: T) => (ordem === "vitorias" ? vitoriasJuntos(j) : ordem === "nome" ? null : j[ordem]);
+  return todos
+    .filter((j) => (lado === "todos" ? j.com + j.contra : j[lado]) >= minimo && simples(j.nome).includes(alvo))
+    .sort((a, b) => {
+      if (ordem === "nome") return sentido * a.nome.localeCompare(b.nome, "pt-BR");
+      const x = valor(a), y = valor(b);
+      if (x === null || y === null) return Number(x === null) - Number(y === null);
+      return sentido * (x - y) || b.com - a.com || b.ultima - a.ultima;
+    });
+}
+
+const MIN_DUPLA = 3;
+
+/** Quem mais caiu no seu time, com quem você mais vence (3 partidas ou mais) e quem mais caiu contra. */
+export function destaquesJogadores<T extends JogadorVisto>(todos: T[]): { parceiro: T | null; dupla: T | null; rival: T | null } {
+  const primeiro = (lado: Lado, minimo: number, ordem: OrdemJogadores) => filtrarJogadores(todos, { busca: "", lado, minimo, ordem, desc: true })[0] ?? null;
+  return { parceiro: primeiro("com", 2, "com"), dupla: primeiro("com", MIN_DUPLA, "vitorias"), rival: primeiro("contra", 2, "contra") };
 }
 
 /** RR acumulado das últimas [max] competitivas, da mais velha à mais nova. */

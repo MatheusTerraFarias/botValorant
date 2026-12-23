@@ -4,7 +4,8 @@ import type { MiniMapa } from "./perfil/replay";
 import { type Contrato, parseContratosAgente } from "./perfil/maestria";
 
 export type MapaInfo = { nome: string; splash: string | null; faixa: string | null; mini?: MiniMapa | null };
-export type AgenteInfo = { nome: string; icone: string | null; classe: string | null };
+/** [cores]: as do cartaz do agente, em #rrggbb. */
+export type AgenteInfo = { nome: string; icone: string | null; classe: string | null; retrato?: string | null; cores?: string[] };
 export type Imagem = { nome: string; imagem: string | null };
 export type Variacao = { id: string; nome: string; imagem: string | null; video: string | null };
 export type Skin = { id: string; skin: string; nome: string; imagem: string | null; arma: string; nomeArma: string; tema: string; tier: string; niveis: Variacao[]; cores: Variacao[] };
@@ -59,7 +60,8 @@ export const mapas = () =>
 
 export const agentes = () =>
   catalogo<Record<string, AgenteInfo>>("agents", {}, (ds) =>
-    Object.fromEntries(ds.map((a) => [id(a), { nome: nome(a), icone: txt(a, "displayIcon"), classe: txt(obj(a, "role"), "displayName") }])));
+    Object.fromEntries(ds.map((a) => [id(a), { nome: nome(a), icone: txt(a, "displayIcon"), classe: txt(obj(a, "role"), "displayName"), retrato: txt(a, "fullPortrait"),
+      cores: Array.isArray(a.backgroundGradientColors) ? a.backgroundGradientColors.filter((c) => /^[0-9a-f]{8}$/i.test(String(c))).map((c) => `#${String(c).slice(0, 6)}`) : [] }])));
 
 const limpo = (t: string) => t.replace(/\s+/g, " ").trim();
 

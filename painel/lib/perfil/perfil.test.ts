@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
-import { gruposPartida, nomeModo, parseHistorico, parsePartida, parseRr, semNome, type PartidaStat } from "./partidas";
-import { juntar, noModo, quemJogou, porAgente, porAliado, porArma, porAto, porClasse, porMapa, resumir, serieRr } from "./agregacoes";
+import { gruposPartida, nomeModo, parseHistorico, parseFichas, parsePartida, parseRr, semNome, type PartidaStat } from "./partidas";
+import { type FiltroJogadores, destaquesJogadores, filtrarJogadores, juntar, noModo, quemJogou, porAgente, porAliado, porArma, porAto, porClasse, porMapa, resumir, serieRr } from "./agregacoes";
 import { parseElo } from "./elo";
 import { montarMaestria, parseContratosAgente } from "./maestria";
 
@@ -118,20 +118,58 @@ it("elo como no app", () => {
   expect(parseElo(fixture("mmr_sem_ranqueada"), "aaaa-atual")).toBeNull();
 });
 
-it("maestria junta contrato e nível novo, e ordena pelo novo", () => {
-  const contrato = (uuid: string, ag: string) => ({ uuid, content: { relationType: "Agent", relationUuid: ag, chapters: [{ levels: [{}, {}] }] } });
-  const c = parseContratosAgente([contrato("C1", "JETT"), contrato("c2", "sova"), { uuid: "p", content: { relationType: "Season" } }]);
+it("maestria junta contrato, posse e nível novo, e ordena pelo novo", () => {
+  const nivel = (uuid: string, doughCost?: number) => ({ reward: { type: "Spray", uuid, amount: 1 }, ...(doughCost ? { doughCost, isPurchasableWithDough: true } : {}) });
+  const contrato = (uuid: string, ag: string) => ({ uuid, content: { relationType: "Agent", relationUuid: ag, chapters: [{ levels: [nivel(`${ag}-A`, 2000), nivel(`${ag}-B`, 2500)] }] } });
+  const c = parseContratosAgente([contrato("C1", "JETT"), contrato("c2", "sova"), contrato("c3", "kayo"), { uuid: "p", content: { relationType: "Season" } }]);
   const r = montarMaestria(c, { Contracts: [{ ContractDefinitionID: "c1", ProgressionLevelReached: 1 }, { ContractDefinitionID: "c2", ProgressionLevelReached: 9 }] },
-    { Bonsais: [{ BonsaiID: "Jett", Flourish: { LongLevel: 16, ShortLevel: 2 } }] });
-  expect(r).toEqual([
-    { agente: "jett", nivel: 1, total: 2, maestria: 16, maestriaAto: 2 },
-    { agente: "sova", nivel: 2, total: 2, maestria: null, maestriaAto: null },
+    { Bonsais: [{ BonsaiID: "Jett", Flourish: { LongLevel: 16, ShortLevel: 2 } }] }, new Set(["kayo-b"]));
+  expect(r.map((m) => [m.agente, m.maestria, m.maestriaAto, m.premios.map((p) => p.tem), m.faltaKc])).toEqual([
+    ["jett", 16, 2, [true, false], 2500],
+    ["sova", null, null, [true, true], 0],
+    ["kayo", null, null, [false, true], 2000],
+  ]);
+  expect(r[0].premios[1]).toEqual({ tipo: "Spray", uuid: "jett-b", quantidade: 1, kc: 2500, tem: false });
+});
+
+it("quem jogou com você: soma com, contra e vitórias juntos, mais recente primeiro", () => {
+  const ps = [stat({ id: "m1", inicio: 1, aliados: ["A"], adversarios: ["b"] }), stat({ id: "m2", inicio: 2, aliados: ["c"], adversarios: ["a"], venceu: false }),
+    stat({ id: "m0", inicio: 0, aliados: ["a"], adversarios: [], venceu: null }), stat({ inicio: 9 })];
+  expect(quemJogou(ps)).toEqual([
+    { puuid: "a", com: 2, contra: 1, vitorias: 1, derrotas: 0, ultima: 2, partida: "m2" },
+    { puuid: "c", com: 1, contra: 0, vitorias: 0, derrotas: 1, ultima: 2, partida: "m2" },
+    { puuid: "b", com: 0, contra: 1, vitorias: 0, derrotas: 0, ultima: 1, partida: "m1" },
   ]);
 });
 
-it("quem jogou com você: soma com e contra, mais recente primeiro", () => {
-  const ps = [stat({ inicio: 1, aliados: ["A"], adversarios: ["b"] }), stat({ inicio: 2, aliados: [], adversarios: ["a"] }), stat({ inicio: 9 })];
-  expect(quemJogou(ps)).toEqual([{ puuid: "a", com: 1, contra: 1, ultima: 2 }, { puuid: "b", com: 0, contra: 1, ultima: 1 }]);
+describe("lista de jogadores", () => {
+  const j = (nome: string, com: number, contra: number, vitorias: number, ultima: number) =>
+    ({ puuid: nome, nome: `${nome}#BR1`, com, contra, vitorias, derrotas: com - vitorias, ultima, partida: "m" });
+  const todos = [j("Ána", 1, 1, 1, 9), j("bia", 3, 0, 1, 5), j("Caio", 0, 4, 0, 7), j("duda", 2, 0, 2, 1)];
+  const nicks = (f: Partial<FiltroJogadores>) => filtrarJogadores(todos, { busca: "", lado: "todos", minimo: 1, ordem: "ultima", desc: true, ...f }).map((x) => x.puuid);
+  it("duas vezes ou mais conta só o lado escolhido", () => {
+    expect(nicks({ minimo: 2 })).toEqual(["Ána", "Caio", "bia", "duda"]);
+    expect(nicks({ minimo: 2, lado: "com" })).toEqual(["bia", "duda"]);
+    expect(nicks({ minimo: 2, lado: "contra" })).toEqual(["Caio"]);
+    expect(nicks({ lado: "contra" })).toEqual(["Ána", "Caio"]);
+  });
+  it("busca sem acento e ordena nos dois sentidos; sem partida juntos fica no fim", () => {
+    expect(nicks({ busca: " ana#br" })).toEqual(["Ána"]);
+    expect(nicks({ ordem: "nome", desc: false })).toEqual(["Ána", "bia", "Caio", "duda"]);
+    expect(nicks({ ordem: "com" })).toEqual(["bia", "duda", "Ána", "Caio"]);
+    expect(nicks({ ordem: "vitorias" })).toEqual(["duda", "Ána", "bia", "Caio"]);
+    expect(nicks({ ordem: "vitorias", desc: false })).toEqual(["bia", "duda", "Ána", "Caio"]);
+  });
+  it("destaques: parceiro, melhor dupla com pelo menos 3 partidas e rival", () => {
+    const d = destaquesJogadores([...todos, j("edu", 3, 1, 3, 0)]);
+    expect([d.parceiro?.puuid, d.dupla?.puuid, d.rival?.puuid]).toEqual(["bia", "edu", "Caio"]);
+    expect(destaquesJogadores([j("a", 1, 1, 1, 1)])).toEqual({ parceiro: null, dupla: null, rival: null });
+  });
+});
+
+it("fichas: card e elo de cada jogador da partida", () => {
+  expect(parseFichas({ players: [{ subject: "A1", playerCard: "CARD", competitiveTier: 18 }, { subject: "b", competitiveTier: 0 }, {}] }))
+    .toEqual([{ puuid: "a1", card: "card", tier: 18 }, { puuid: "b", card: null, tier: 0 }]);
 });
 
 it("placar visto pelo lado de outro jogador", () => {

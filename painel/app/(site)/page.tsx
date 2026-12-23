@@ -1,17 +1,21 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { agentes, armas, atoAtual, atos, cards, contratosAgente, mapas, tiers } from "@/lib/catalogo";
+import { agentes, armamento, armas, atoAtual, atos, cards, chaveiros, contratosAgente, mapas, sprays, tiers, titulos } from "@/lib/catalogo";
+import { TIPO_SKIN } from "@/lib/colecao";
+import { TIPOS } from "@/lib/loja";
+import { posseDe } from "@/lib/loja-dados";
 import type { ContaSite } from "@/lib/sessao-site";
 import { exigirConta } from "@/lib/exigir-conta";
 import { ultimoElo } from "@/lib/grupo";
 import { FILTROS, desdeDias, noModo, porAgente, porAliado, porArma, porClasse, porMapa, resumir, serieRr } from "@/lib/perfil/agregacoes";
-import { cardDe, conhecidos, eloDe, partidasDe } from "@/lib/perfil/dados";
-import { montarMaestria } from "@/lib/perfil/maestria";
+import { DIAS_SERVIDOR, cardDe, conhecidos, eloDe, partidasDe } from "@/lib/perfil/dados";
+import { type Premio, montarMaestria } from "@/lib/perfil/maestria";
 import type { PartidaStat } from "@/lib/perfil/partidas";
 import { LoginExpirado, comSessao, ehVisita, riotGet } from "@/lib/riot-cliente";
 import { Abas } from "./abas";
 import { LinhaPartida } from "./linha-partida";
+import { Maestria, type PremioVisto } from "./maestria";
 import { Aviso, AvisoFalha, GraficoRr, Nome, Numeros, Tabela, n1, porcento } from "./partes";
 import { Rodape } from "./rodape";
 import { Temporada } from "./temporada";
@@ -183,34 +187,45 @@ async function AbaTemporada({ conta }: { conta: ContaSite }) {
   return <Temporada contaId={conta.id} atos={opcoes} inicial={atual ?? opcoes[0].id} agentes={as} mapas={ms} />;
 }
 
+const NOMES_PREMIO: Record<string, string> = { Spray: "Spray", PlayerCard: "Card", Title: "Título", EquippableCharmLevel: "Chaveiro", EquippableSkinLevel: "Skin", Currency: "Moeda" };
+const MOEDAS: Record<string, string> = { "85ca954a-41f2-ce94-9b45-8ca3dd39a00d": "Créditos do Reino", "e59aa87c-4cbf-517a-5983-6e81511be9b7": "Radianita" };
+const TIPOS_POSSE = [...Object.keys(TIPOS), TIPO_SKIN];
+
 async function AbaMaestria({ conta }: { conta: ContaSite }) {
-  const [contratos, as] = await Promise.all([contratosAgente(), agentes()]);
   let linhas;
   try {
-    linhas = await comSessao(conta.id, async (s) => {
-      const [progresso, flor] = await Promise.all([
+    const [contratos, dados, posses] = await Promise.all([
+      contratosAgente(),
+      comSessao(conta.id, (s) => Promise.all([
         riotGet(s, `contracts/v1/contracts/${s.puuid}`),
         riotGet(s, `bloomline/v0/players/${s.puuid}`).catch(() => ({})),
-      ]);
-      return montarMaestria(contratos, progresso, flor);
-    });
+      ])),
+      // Sem a posse, prêmio comprado fora da ordem só aparece como faltando.
+      Promise.all(TIPOS_POSSE.map((t) => posseDe(conta.id, t).catch(() => new Set<string>()))),
+    ]);
+    linhas = montarMaestria(contratos, ...dados, new Set(posses.flatMap((p) => [...p])));
   } catch (e) {
     return <Aviso><p>{e instanceof LoginExpirado ? "Seu login da Riot expirou. Entre de novo para ver a maestria." : "A Riot não respondeu agora. Tente de novo daqui a pouco."}</p></Aviso>;
   }
   if (!linhas.length) return <Aviso><p>Não deu para carregar a maestria agora.</p></Aviso>;
+  const [{ partidas }, as, { skins }, ch, sp, ca, ti] = await Promise.all([partidasDe(conta.id, null), agentes(), armamento(), chaveiros(), sprays(), cards(), titulos()]);
+  const usos = new Map(porAgente(partidas).map((l) => [l.chave, l]));
+  const premio = ({ tipo, uuid, quantidade, kc, tem }: Premio & { tem: boolean }): PremioVisto => {
+    const nomeTipo = NOMES_PREMIO[tipo] ?? "Prêmio";
+    const item = { Spray: sp, PlayerCard: ca, Title: ti, EquippableCharmLevel: ch, EquippableSkinLevel: skins }[tipo]?.[uuid];
+    return {
+      tipo: nomeTipo, kc, tem,
+      nome: tipo === "Currency" ? `${n1(quantidade)} ${MOEDAS[uuid] ?? "moedas"}` : item?.nome || nomeTipo,
+      imagem: item ? ("largo" in item ? item.pequeno : item.imagem) : null,
+    };
+  };
   return (
-    <div className="rolagem surge-uma" tabIndex={0} role="region" aria-label="Maestria dos agentes">
-      <table>
-        <thead><tr><th scope="col">Agente</th><th scope="col">Maestria</th><th scope="col">Neste ato</th><th scope="col">Itens liberados</th></tr></thead>
-        <tbody>
-          {linhas.map((m) => (
-            <tr key={m.agente}>
-              <th scope="row"><Nome nome={as[m.agente]?.nome ?? "Agente"} imagem={as[m.agente]?.icone} /></th>
-              <td>{n1(m.maestria)}</td><td>{n1(m.maestriaAto)}</td><td>{m.nivel} de {m.total}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <Maestria
+      periodo={ehVisita(conta.id) ? "Nas suas últimas partidas" : `Nos últimos ${DIAS_SERVIDOR} dias`}
+      agentes={linhas.map((m) => {
+        const a = as[m.agente];
+        return { ...m, premios: m.premios.map(premio), nome: a?.nome || "Agente", classe: a?.classe ?? null, retrato: a?.retrato ?? null, cores: a?.cores ?? [], uso: usos.get(m.agente) ?? null };
+      })}
+    />
   );
 }

@@ -283,11 +283,70 @@ th.coluna-elo, td.coluna-elo { text-align: center; }
 .meus-pixels li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.4rem 0; border-top: 1px solid var(--borda); overflow-wrap: anywhere; }
 
 .busca { display: grid; gap: 0.4rem; margin: 1.25rem 0; }
+/* Mini-perfil: o banner da pessoa com o nick por cima. */
+.cartaz { position: relative; isolation: isolate; display: block; min-width: 0; height: 4.25rem; overflow: hidden; background: var(--cartao-alto); }
+.cartaz-arte { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: cover; transition: transform 0.35s var(--suave); }
+.cartaz-dentro { display: flex; align-items: center; gap: 0.75rem; height: 100%; padding: 0 1rem; background: linear-gradient(90deg, rgb(11 15 20 / 0.9) 15%, rgb(11 15 20 / 0.2) 85%); }
+.cartaz-nick { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cartaz-nick strong { font-size: 1.1rem; }
+.conhecidos { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 0.75rem; margin-top: 1.25rem; }
+.conhecidos a { display: block; background: var(--cartao); clip-path: var(--corte); text-decoration: none; }
+.conhecidos .cartaz { height: auto; aspect-ratio: 3.53; }
+.conhecidos .cartaz-dentro { align-items: flex-end; justify-content: space-between; padding-bottom: 0.6rem; background: var(--veu-baixo); }
+.conhecido-texto { display: grid; padding: 0.7rem 1rem 0.8rem; font-variant-numeric: tabular-nums; }
+.colunas, .jogadores a { display: grid; grid-template-columns: minmax(0, 1fr) 7rem 8.5rem 7rem 7.5rem; align-items: center; }
+.colunas { position: relative; margin: 0.75rem 0 0.4rem; }
+.colunas button { font: inherit; font-size: 0.9rem; min-height: 44px; padding: 0 1rem; color: var(--texto-fraco); text-align: right; white-space: nowrap; background: transparent; border: 0; cursor: pointer; }
+.colunas button:first-child { text-align: left; }
+.colunas button:hover, .colunas [aria-pressed="true"] { color: var(--texto); }
+.colunas [aria-pressed="true"] { font-weight: 600; }
+.colunas [data-sentido]::after { content: ""; display: inline-block; width: 0.55rem; height: 0.4rem; margin-left: 0.4rem; background: var(--selecao); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.colunas [data-sentido="asc"]::after { transform: scaleY(-1); }
 .jogadores { display: grid; gap: 0.4rem; }
-.jogadores a { display: grid; grid-template-columns: minmax(0, 1fr) repeat(2, 7.5rem) 8rem; gap: 1rem; padding: 0.8rem 1rem; background: var(--cartao); clip-path: var(--corte); text-decoration: none; font-variant-numeric: tabular-nums; }
+.jogadores a { background: var(--cartao); clip-path: var(--corte); text-decoration: none; font-variant-numeric: tabular-nums; }
 .jogadores a:hover { background: var(--cartao-alto); }
-.jogadores a:focus-visible { outline-offset: -3px; }
-.jogadores a > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.jogadores .cartaz { background: none; }
+.jogadores .cartaz-arte { mask-image: linear-gradient(90deg, #000 55%, transparent); }
+.jogadores a:focus-visible, .conhecidos a:focus-visible { outline-offset: -3px; }
+.jogadores a > [data-campo] { padding: 0 1rem; text-align: right; }
+.jogadores i { position: absolute; clip-path: inset(50%); overflow: hidden; white-space: nowrap; font-style: normal; }
+:is([data-ordem="com"] [data-campo="com"], [data-ordem="vitorias"] [data-campo="vitorias"], [data-ordem="contra"] [data-campo="contra"]) { font-weight: 700; font-size: 1.1rem; }
+.jogadores a:hover .cartaz-arte, .conhecidos a:hover .cartaz-arte { transform: scale(1.03); }
+.mostrar-mais { margin-top: 0.75rem; }
+
+/* Maestria: cada agente nas cores do próprio cartaz. */
+.resumo-maestria { margin-top: 1.25rem; }
+.dominio { margin-top: 1.25rem; scroll-margin-top: 5rem; background: var(--cartao); clip-path: var(--corte); --canto: 20px; }
+.dominio-topo { position: relative; overflow: hidden; min-height: 23rem; display: flex; align-items: center; background: linear-gradient(110deg, var(--cartao) 25%, var(--cor-b, var(--cartao-alto)) 65%, var(--cor-a, var(--borda))); }
+.dominio-retrato { position: absolute; top: 0; right: 2%; width: auto; height: 150%; max-width: none; animation: chegar 0.5s var(--suave) backwards; }
+.dominio-texto { position: relative; width: min(100%, 34rem); padding: 1.75rem; animation: subir 0.42s var(--suave) backwards; }
+.dominio-texto h2 { margin: 0; font-size: 2.4rem; line-height: 1.1; }
+.dominio dt, .dominio-periodo { color: var(--texto-fraco); font-size: 0.9rem; }
+.dominio-niveis { display: flex; gap: 2rem; margin: 1rem 0; font-variant-numeric: tabular-nums; }
+.dominio-niveis dd { font-size: 2.6rem; font-weight: 700; line-height: 1.1; }
+.dominio-niveis div + div dd { color: var(--destaque); }
+.dominio-uso { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; margin-top: 0.25rem; font-variant-numeric: tabular-nums; }
+.dominio-uso dd { font-size: 1.15rem; font-weight: 600; }
+.dominio-premios { padding: 0 1.75rem 1.75rem; }
+.dominio-premios .titulo-loja { margin-top: 1.25rem; }
+.dominio h3 { margin: 0; font-size: 1.1rem; }
+.dominio .barra, .maestria-dentro .barra { display: block; height: 6px; }
+.premios-agente { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1.25rem 0.75rem; margin-top: 1.25rem; }
+.premios-agente li { display: grid; align-content: start; font-size: 0.9rem; line-height: 1.4; overflow-wrap: break-word; }
+.premio-imagem { display: grid; place-items: center; height: 5.5rem; margin-bottom: 0.4rem; padding: 0.5rem; color: var(--texto-fraco); background: var(--cartao-alto); }
+.premio-imagem img { width: 100%; height: 4.5rem; object-fit: contain; }
+.falta .premio-imagem { opacity: 0.45; }
+.maestrias { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; }
+.maestrias button { position: relative; display: flex; align-items: flex-end; width: 100%; height: 17rem; padding: 0; overflow: hidden; font: inherit; color: inherit; text-align: left; cursor: pointer; background: linear-gradient(200deg, var(--cor-a, var(--borda)), var(--cor-b, var(--cartao-alto)) 60%); border: 0; clip-path: var(--corte); }
+.maestrias button:focus-visible { outline-offset: -4px; }
+.maestrias [aria-pressed="true"]::after { content: ""; position: absolute; inset: 0; border: 3px solid var(--selecao); }
+.maestrias img { position: absolute; top: 0; left: 50%; width: auto; height: 130%; max-width: none; transform: translateX(-50%); transition: transform 0.35s var(--suave); }
+.maestrias button:hover img { transform: translateX(-50%) scale(1.04); }
+.maestria-dentro { position: relative; display: grid; width: 100%; padding: 4rem 1rem 1rem; font-size: 0.9rem; font-variant-numeric: tabular-nums; background: var(--veu-baixo), var(--veu-baixo); }
+.maestria-dentro strong { font-size: 1.15rem; }
+.maestria-dentro .barra { margin-top: 0.5rem; }
+.maestria-nivel { font-size: 2.2rem; font-weight: 700; line-height: 1; }
+@keyframes chegar { from { opacity: 0; transform: translateX(24px); } }
 
 /* Marca que desliza entre as abas: 100px de base, esticada por transform. */
 .marca-aba { position: absolute; left: 0; bottom: 0; width: 100px; height: 3px; background: var(--selecao); transform-origin: 0 50%; transform: translateX(var(--x, 0)) scaleX(var(--w, 0)); }
@@ -431,7 +490,7 @@ th.coluna-elo, td.coluna-elo { text-align: center; }
 .linha-dentro strong { font-size: 1.2rem; }
 .barra { flex-basis: 100%; height: 8px; background: var(--borda); overflow: hidden; clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
 .barra::after { content: ""; display: block; height: 100%; background: var(--selecao); transform-origin: 0 50%; transform: scaleX(var(--parte)); animation: encher 0.8s var(--suave) backwards; }
-.completa .barra::after { background: var(--destaque); }
+:is(.completa .barra, .barra.completa)::after { background: var(--destaque); }
 details[open] > .lista-skins { padding: 0.5rem 0 0.75rem; animation: subir 0.3s var(--suave); }
 
 /* Movimento: só transform e opacity (e clip-path no gráfico); a regra de menos movimento, no fim, desliga tudo. */
@@ -493,14 +552,26 @@ details[open] > .lista-skins { padding: 0.5rem 0 0.75rem; animation: subir 0.3s 
   .ranking-quem { grid-column: 2 / -1; padding-left: 1.6rem; }
   .ranking a > :nth-child(n + 4) { text-align: left; }
   .ranking i { position: static; clip-path: none; display: block; font-size: 0.8rem; font-weight: 400; color: var(--texto-fraco); }
+  .conhecidos { grid-template-columns: minmax(0, 1fr); }
+  .dominio-topo { align-items: flex-end; min-height: 31rem; background: linear-gradient(200deg, var(--cor-a, var(--borda)), var(--cor-b, var(--cartao-alto)) 45%, var(--cartao) 80%); }
+  .dominio-retrato { right: 50%; height: 34rem; translate: 50% 0; }
+  .dominio-texto { padding: 5rem 1rem 1rem; background: linear-gradient(transparent, var(--cartao) 7rem); }
+  .dominio-premios { padding: 0 1rem 1.25rem; }
+  .premios-agente, .maestrias { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .maestrias button { height: 14.5rem; }
+  .maestria-dentro { padding: 3rem 0.75rem 0.75rem; }
   .premios, .nova-mira { grid-template-columns: minmax(0, 1fr); }
   .miras, .videos, .grade-mapas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .mira-texto { padding: 0.75rem; }
   .mira-acoes .botao { padding: 0 0.8rem; }
   .forma { grid-template-columns: repeat(8, minmax(0, 1fr)); }
   .campo { flex-direction: column; }
-  .jogadores a { grid-template-columns: repeat(3, auto); justify-content: start; gap: 0.1rem 1rem; }
-  .jogadores a > span:first-child { grid-column: 1 / -1; }
+  .colunas { display: flex; overflow-x: auto; scrollbar-width: none; }
+  .colunas button { flex: none; padding: 0 0.7rem; }
+  .jogadores a { grid-template-columns: repeat(4, auto); justify-content: space-between; padding-right: 0.5rem; }
+  .jogadores .cartaz { grid-column: 1 / -1; margin-right: -0.5rem; }
+  .jogadores a > [data-campo] { padding: 0.5rem 0 0.6rem 0.75rem; text-align: left; font-size: 1rem; white-space: nowrap; }
+  .jogadores i { position: static; clip-path: none; display: block; font-size: 0.8rem; font-weight: 400; color: var(--texto-fraco); }
   :root { --veu: linear-gradient(90deg, rgb(11 15 20 / 0.92), rgb(11 15 20 / 0.7)); }
   .numeros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .partida { grid-template-columns: 48px minmax(0, 1fr) auto; gap: 0.5rem 0.75rem; }

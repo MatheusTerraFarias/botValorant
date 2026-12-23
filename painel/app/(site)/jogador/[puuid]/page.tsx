@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { agentes, cards, mapas, tiers } from "@/lib/catalogo";
@@ -11,6 +10,7 @@ import { LinhaPartida } from "../../linha-partida";
 import { Aviso, GraficoRr, Numeros, Tabela } from "../../partes";
 import { Rodape } from "../../rodape";
 import { Topo } from "../../topo";
+import { Voltar } from "../../voltar";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -25,7 +25,7 @@ export default async function Jogador({ params }: { params: Promise<{ puuid: str
     <>
       <Topo conta={conta} em="jogadores" />
       <main className="conteudo">
-        <Link href="/jogadores" className="voltar">Voltar aos jogadores</Link>
+        <Voltar href="/jogadores" />
         <Suspense fallback={<div className="carregando" role="status"><p>Buscando as partidas na Riot…</p><div className="faixa esqueleto" /></div>}>
           <Conteudo contaId={conta.id} puuid={puuid} />
         </Suspense>

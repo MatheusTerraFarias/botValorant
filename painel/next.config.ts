@@ -1,8 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // Só a arte dos mapas pode ser reduzida por aqui (a lista de Pixels do site e do app usa).
-  images: { remotePatterns: [{ protocol: "https", hostname: "media.valorant-api.com", pathname: "/maps/**" }] },
+  // Só estas artes podem ser reduzidas por aqui: mapas (Pixels, no site e no app) e retratos dos agentes (Maestria).
+  images: { remotePatterns: ["/maps/**", "/agents/**"].map((pathname) => ({ protocol: "https" as const, hostname: "media.valorant-api.com", pathname })) },
   async redirects() {
     return [{ source: "/login", destination: "/entrar", permanent: false }];
   },

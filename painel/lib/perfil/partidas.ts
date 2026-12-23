@@ -86,6 +86,15 @@ export const pct = (parte: number, total: number): number | null =>
 const minusc = (o: J, k: string) => txt(o, k)?.toLowerCase() ?? "";
 const soma = <T>(xs: T[], f: (x: T) => number) => xs.reduce((s, x) => s + f(x), 0);
 
+export type Ficha = { puuid: string; card: string | null; tier: number };
+
+/** Card e elo que cada jogador usava na partida. */
+export const parseFichas = (json: J): Ficha[] =>
+  lista(json, "players").flatMap((p) => {
+    const puuid = minusc(p, "subject");
+    return puuid ? [{ puuid, card: minusc(p, "playerCard") || null, tier: num(p, "competitiveTier") ?? 0 }] : [];
+  });
+
 /** `match-details/v1/matches/{id}` do ponto de vista de [puuid] (regras de Partidas.kt). */
 export function parsePartida(
   json: J,

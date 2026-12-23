@@ -1,14 +1,14 @@
 import "server-only";
 import { cache } from "react";
-import { agentes, atoAtual, atos, mapas } from "../catalogo";
+import { agentes, atoAtual, atos, cards, mapas, tiers } from "../catalogo";
 import { daGalera, galerasDaConta } from "../galeras";
 import { type Membro, grupoDoBot, partidasDoMembro } from "../grupo";
 import { LoginExpirado, RiotHttp, type SessaoRiot, comSessao, ehVisita, riotGet, riotNomes } from "../riot-cliente";
-import { type Encontro, doServidor, juntar, quemJogou } from "./agregacoes";
+import { type JogadorVisto, doServidor, juntar, quemJogou } from "./agregacoes";
 import type { ContaSite } from "../sessao-site";
 import { type Elo, parseElo } from "./elo";
 import { lista, txt } from "./json";
-import { type PartidaStat, type Placar, parseHistorico, parsePartida, parseRr, semNome } from "./partidas";
+import { type Ficha, type PartidaStat, type Placar, parseFichas, parseHistorico, parsePartida, parseRr, semNome } from "./partidas";
 
 export type Falha = "login" | "riot";
 export const falhaDe = (e: unknown): Falha => (e instanceof LoginExpirado ? "login" : "riot");
@@ -27,12 +27,21 @@ async function emLotes<T, R>(xs: T[], n: number, f: (x: T) => Promise<R>): Promi
 /** Partida terminada não muda: guarda as já lidas na memória do servidor. */
 const lidas = new Map<string, PartidaStat>();
 
+/** Partida → card e elo de quem jogou, para os banners de Jogadores. */
+const fichas = new Map<string, Ficha[]>();
+function guardarFichas(id: string, f: Ficha[]): Ficha[] {
+  if (fichas.size > 2000) fichas.clear();
+  fichas.set(id, f);
+  return f;
+}
+
 async function lerStat(s: SessaoRiot, id: string, puuid = s.puuid): Promise<PartidaStat> {
   const chave = `${puuid}:${id}`;
   const pronta = lidas.get(chave);
   if (pronta) return pronta;
   const [json, ms, as] = await Promise.all([riotGet(s, `match-details/v1/matches/${id}`), mapas(), agentes()]);
   const stat = { ...parsePartida(json, puuid, ms, as).stat, id };
+  guardarFichas(id, parseFichas(json));
   if (lidas.size > 1000) lidas.clear();
   lidas.set(chave, stat);
   return stat;
@@ -154,7 +163,7 @@ async function nomesDe(contaId: string, puuids: string[]): Promise<Map<string, s
 }
 
 /** Quem jogou com você nas partidas guardadas (120 dias) e nas últimas da Riot. */
-export async function jogadoresDe(contaId: string): Promise<{ jogadores: (Encontro & { nome: string })[]; falha: Falha | null }> {
+export async function jogadoresDe(contaId: string): Promise<{ jogadores: JogadorVisto[]; falha: Falha | null }> {
   const { partidas, falha } = await partidasDe(contaId, null);
   const todos = quemJogou(partidas).slice(0, MAX_JOGADORES);
   try {
@@ -163,6 +172,22 @@ export async function jogadoresDe(contaId: string): Promise<{ jogadores: (Encont
   } catch (e) {
     return { jogadores: [], falha: falhaDe(e) };
   }
+}
+
+export type Visual = { banner: string | null; elo: { nome: string; imagem: string | null } | null };
+
+/** Banner e elo de quem esteve em cada partida; a que falhar fica de fora. [soLidas]: só o que já está na memória, sem ir à Riot. */
+export async function visuaisDe(contaId: string, ids: string[], soLidas = false): Promise<Record<string, Record<string, Visual>>> {
+  const [cs, ts, lista] = await Promise.all([cards(), tiers(), emLotes(ids, 3, async (id) => {
+    const prontas = fichas.get(id);
+    if (prontas || soLidas) return prontas;
+    return comSessao(contaId, (s) => riotGet(s, `match-details/v1/matches/${id}`)).then((j) => guardarFichas(id, parseFichas(j)), (e) => {
+      if (e instanceof LoginExpirado || (e instanceof RiotHttp && e.codigo === 429)) throw e;
+    });
+  })]);
+  return Object.fromEntries(ids.flatMap((id, i) => (lista[i] ? [[id, Object.fromEntries(lista[i].map((f) => [
+    f.puuid, { banner: cs[f.card ?? ""]?.largo ?? null, elo: f.tier > 2 && ts[f.tier] ? ts[f.tier] : null },
+  ]))]] : [])));
 }
 
 /** Perfil de outro jogador: elo e as últimas 20 partidas, lidos com a sessão de quem pede. */
