@@ -2,9 +2,11 @@
 
 import { useEffect, useState } from "react";
 import type { AgenteInfo, MapaInfo } from "@/lib/catalogo";
-import { juntar, noModo, porAgente, porMapa, resumir } from "@/lib/perfil/agregacoes";
+import { juntar, noModo, resumir, serieRr } from "@/lib/perfil/agregacoes";
+import { itensDesempenho } from "@/lib/perfil/desempenho";
 import type { PartidaStat } from "@/lib/perfil/partidas";
-import { Aviso, Numeros, Tabela } from "./partes";
+import { AgentesOuMapas } from "./desempenho";
+import { Aviso, GraficoRr, Numeros } from "./partes";
 
 type Estado = { partidas: PartidaStat[]; lidas: number; total: number; fim: boolean; erro: string | null };
 const VAZIO: Estado = { partidas: [], lidas: 0, total: 0, fim: false, erro: null };
@@ -61,6 +63,7 @@ export function Temporada({ contaId, atos, inicial, agentes, mapas }: Props) {
   }, [contaId, ato, tentativa]);
 
   const ps = competitivo ? e.partidas.filter((p) => noModo(p.fila, "competitive")) : e.partidas;
+  const r = resumir(ps);
   return (
     <>
       <div className="controles">
@@ -89,11 +92,9 @@ export function Temporada({ contaId, atos, inicial, agentes, mapas }: Props) {
       )}
       {ps.length > 0 && (
         <>
-          <Numeros r={resumir(ps)} />
-          <h2>Agentes</h2>
-          <Tabela titulo="Agente" linhas={porAgente(ps)} rotulo={(c) => ({ nome: agentes[c]?.nome ?? "Agente", imagem: agentes[c]?.icone })} />
-          <h2>Mapas</h2>
-          <Tabela titulo="Mapa" linhas={porMapa(ps)} rotulo={(c) => ({ nome: mapas[c]?.nome ?? c.split("/").pop()!, imagem: mapas[c]?.faixa, larga: true })} />
+          <Numeros r={r} />
+          <GraficoRr pontos={serieRr(ps, ps.length)} />
+          <AgentesOuMapas agentes={itensDesempenho("agentes", ps, agentes, mapas)} mapas={itensDesempenho("mapas", ps, agentes, mapas)} media={r} />
         </>
       )}
       {e.fim && !e.erro && !ps.length && <Aviso><p>Nenhuma partida {competitivo ? "competitiva " : ""}neste ato.</p></Aviso>}

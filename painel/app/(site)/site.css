@@ -41,7 +41,7 @@ a { color: inherit; }
 .fraco { color: var(--texto-fraco); font-size: 0.9rem; font-weight: 400; }
 .bom { color: var(--destaque); }
 .ruim { color: var(--perigo); }
-.so-leitor { position: absolute; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
+.so-leitor { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
 
 .topo { position: sticky; top: 0; z-index: 10; background: var(--cartao); border-bottom: 1px solid var(--borda); }
 .topo-dentro { max-width: 68rem; height: 4rem; margin: 0 auto; padding: 0 1rem; display: flex; align-items: center; gap: 1rem; }
@@ -325,8 +325,9 @@ th.coluna-elo, td.coluna-elo { text-align: center; }
 .dominio-niveis { display: flex; gap: 2rem; margin: 1rem 0; font-variant-numeric: tabular-nums; }
 .dominio-niveis dd { font-size: 2.6rem; font-weight: 700; line-height: 1.1; }
 .dominio-niveis div + div dd { color: var(--destaque); }
-.dominio-uso { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; margin-top: 0.25rem; font-variant-numeric: tabular-nums; }
+.dominio-uso { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; margin-top: 0.4rem; font-variant-numeric: tabular-nums; }
 .dominio-uso dd { font-size: 1.15rem; font-weight: 600; }
+@media (min-width: 48.01rem) and (max-width: 62rem) { .dominio-texto { width: 52%; } }
 .dominio-premios { padding: 0 1.75rem 1.75rem; }
 .dominio-premios .titulo-loja { margin-top: 1.25rem; }
 .dominio h3 { margin: 0; font-size: 1.1rem; }
@@ -347,6 +348,72 @@ th.coluna-elo, td.coluna-elo { text-align: center; }
 .maestria-dentro .barra { margin-top: 0.5rem; }
 .maestria-nivel { font-size: 2.2rem; font-weight: 700; line-height: 1; }
 @keyframes chegar { from { opacity: 0; transform: translateX(24px); } }
+
+/* Perfil: as mesmas peças da Maestria, para agentes e mapas. */
+.dominio-dentro { padding: 1.25rem 1.75rem 1.75rem; }
+.dominio-dentro ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 2rem; margin-top: 0.9rem; }
+.dominio-dentro li { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr) auto; align-items: center; gap: 0.35rem 0.8rem; font-variant-numeric: tabular-nums; }
+.dominio-dentro li > img { width: 3.5rem; height: 2.25rem; object-fit: cover; }
+.dominio-dentro .barra { grid-column: 1 / -1; }
+.de-agentes .dominio-dentro li > img, .de-mapas .dominio-dentro li > img { background: var(--cartao-alto); }
+.de-mapas .dominio-dentro li > img { width: 2.25rem; }
+.de-mapas .dominio-dentro li { grid-template-columns: 2.25rem minmax(0, 1fr) auto; }
+.dominio.de-mapas .dominio-retrato { inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.dominio.de-mapas .dominio-topo::before { content: ""; position: absolute; inset: 0; z-index: 1; background: var(--veu); }
+.dominio.de-mapas .dominio-texto { z-index: 2; }
+.maestrias.de-mapas { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.maestrias.de-mapas button { height: 13.5rem; }
+.maestrias.de-mapas img { left: 0; width: 100%; height: 100%; object-fit: cover; transform: none; }
+.maestrias.de-mapas button:hover img { transform: scale(1.04); }
+.nota-ordem { margin-bottom: 0.75rem; }
+
+.mudou { margin-left: 0.5rem; font-size: 0.95rem; font-weight: 600; color: var(--texto-fraco); }
+.mudou.bom { color: var(--destaque); }
+.mudou.ruim { color: var(--perigo); }
+.faixa-rr { display: grid; gap: 0.3rem; width: min(18rem, 100%); margin: 0.5rem 0 0.15rem; font-size: 0.9rem; }
+.faixa-rr .barra { display: block; }
+.grafico-area { fill: var(--destaque); opacity: 0.1; }
+.dia-partidas .titulo-loja > span { display: flex; gap: 0.75rem; font-variant-numeric: tabular-nums; }
+.dia-partidas .partidas { margin: 0; }
+
+.funcoes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; margin-top: 1rem; }
+.funcoes > li { display: flex; flex-direction: column; gap: 0.9rem; padding: 1.5rem; background: linear-gradient(110deg, var(--cartao) 40%, var(--cor-b, var(--cartao-alto)) 85%, var(--cor-a, var(--borda))); clip-path: var(--corte); }
+.funcoes h2 { margin: 0; font-size: 1.6rem; }
+.funcoes dt { color: var(--texto-fraco); font-size: 0.9rem; }
+.funcoes .barra { flex: none; height: 6px; }
+.funcao-agentes { display: flex; flex-wrap: wrap; gap: 0.6rem 1.25rem; }
+.funcao-agentes li { display: flex; align-items: center; gap: 0.5rem; }
+.funcao-agentes img { width: 36px; height: 36px; }
+
+.arma-principal { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 2rem; margin-top: 1rem; padding: 2rem; background: var(--cartao); clip-path: var(--corte); --canto: 20px; }
+.arma-principal img { width: 100%; height: 11rem; object-fit: contain; }
+.arma-principal h2 { margin: 0; font-size: 2.2rem; line-height: 1.15; }
+.arma-principal dl { margin-top: 1rem; }
+.arma-principal dt { color: var(--texto-fraco); font-size: 0.9rem; }
+.armas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; margin-top: 0.75rem; }
+.armas li { display: grid; align-content: start; padding: 1rem; background: var(--cartao); clip-path: var(--corte); font-size: 0.95rem; font-variant-numeric: tabular-nums; }
+.armas img { width: 100%; height: 5rem; margin-bottom: 0.6rem; object-fit: contain; }
+.armas strong { font-size: 1.1rem; }
+.armas .barra { height: 6px; margin-top: 0.6rem; }
+
+.aliados .barra { display: block; height: 6px; margin: 0.35rem 0 0.5rem; }
+.aliado-vitorias strong { font-size: 1.6rem; line-height: 1.2; }
+
+.cabe { font-size: 0.9rem; }
+.raridades { margin-bottom: 1.5rem; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.75rem; }
+.raridades button { display: grid; gap: 0.3rem; width: 100%; padding: 0.9rem 1rem; font: inherit; color: inherit; text-align: left; cursor: pointer; background: var(--cartao); border: 2px solid transparent; }
+.raridades button:hover { background: var(--cartao-alto); }
+.raridades [aria-pressed="true"] { border-color: var(--raridade, var(--texto)); }
+.raridades button > span:first-child { display: flex; align-items: center; gap: 0.5rem; }
+.raridades img { width: 20px; height: 20px; object-fit: contain; }
+.raridades strong { font-size: 1.45rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.raridades .barra { height: 6px; }
+.raridades .barra::after { background: var(--raridade, var(--texto)); }
+.fundo-mira { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; margin-top: 1rem; }
+.fundo-mira .modos { margin: 0.35rem 0; }
+[data-fundo="claro"] { --campo-tiro: linear-gradient(#e7dfcf, #c9bda6); }
+[data-fundo="escuro"] { --campo-tiro: linear-gradient(#20262d, #11151a); }
+[data-fundo="ceu"] { --campo-tiro: linear-gradient(#8fb9d9, #c5d9e4); }
 
 /* Marca que desliza entre as abas: 100px de base, esticada por transform. */
 .marca-aba { position: absolute; left: 0; bottom: 0; width: 100px; height: 3px; background: var(--selecao); transform-origin: 0 50%; transform: translateX(var(--x, 0)) scaleX(var(--w, 0)); }
@@ -559,6 +626,15 @@ details[open] > .lista-skins { padding: 0.5rem 0 0.75rem; animation: subir 0.3s 
   .dominio-premios { padding: 0 1rem 1.25rem; }
   .premios-agente, .maestrias { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .maestrias button { height: 14.5rem; }
+  .dominio.de-mapas .dominio-retrato { translate: none; height: 60%; }
+  .dominio.de-mapas .dominio-topo::before { background: none; }
+  .dominio-dentro { padding: 0.5rem 1rem 1.25rem; }
+  .dominio-dentro ul, .funcoes, .arma-principal { grid-template-columns: minmax(0, 1fr); }
+  .maestrias.de-mapas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .raridades { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .arma-principal { gap: 1rem; padding: 1.25rem; }
+  .arma-principal img { height: 8rem; }
+  .armas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .maestria-dentro { padding: 3rem 0.75rem 0.75rem; }
   .premios, .nova-mira { grid-template-columns: minmax(0, 1fr); }
   .miras, .videos, .grade-mapas { grid-template-columns: repeat(2, minmax(0, 1fr)); }

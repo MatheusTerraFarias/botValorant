@@ -1,22 +1,24 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Suspense } from "react";
-import { agentes, armamento, armas, atoAtual, atos, cards, chaveiros, contratosAgente, mapas, sprays, tiers, titulos } from "@/lib/catalogo";
-import { TIPO_SKIN } from "@/lib/colecao";
+import { type CSSProperties, Suspense } from "react";
+import { agentes, armamento, atoAtual, atos, cards, chaveiros, contratosAgente, mapas, sprays, tiers, titulos } from "@/lib/catalogo";
+import { TIPO_SKIN, montarColecao } from "@/lib/colecao";
 import { TIPOS } from "@/lib/loja";
-import { posseDe } from "@/lib/loja-dados";
+import { loadoutDe, posseDe } from "@/lib/loja-dados";
 import type { ContaSite } from "@/lib/sessao-site";
 import { exigirConta } from "@/lib/exigir-conta";
 import { ultimoElo } from "@/lib/grupo";
-import { FILTROS, desdeDias, noModo, porAgente, porAliado, porArma, porClasse, porMapa, resumir, serieRr } from "@/lib/perfil/agregacoes";
+import { FILTROS, desdeDias, noModo, porAgente, porAliado, porArma, porClasse, resumir, serieRr } from "@/lib/perfil/agregacoes";
 import { DIAS_SERVIDOR, cardDe, conhecidos, eloDe, partidasDe } from "@/lib/perfil/dados";
+import { comparados, destaquesPeriodo, itensDesempenho, porDia, semEssas } from "@/lib/perfil/desempenho";
 import { type Premio, montarMaestria } from "@/lib/perfil/maestria";
 import type { PartidaStat } from "@/lib/perfil/partidas";
 import { LoginExpirado, comSessao, ehVisita, riotGet } from "@/lib/riot-cliente";
 import { Abas } from "./abas";
+import { BarraVitorias, Desempenho } from "./desempenho";
 import { LinhaPartida } from "./linha-partida";
 import { Maestria, type PremioVisto } from "./maestria";
-import { Aviso, AvisoFalha, GraficoRr, Nome, Numeros, Tabela, n1, porcento } from "./partes";
+import { Aviso, AvisoFalha, Forma, GraficoRr, Numeros, comSinal, n1, partidasTexto, porcento, tomRr } from "./partes";
 import { Rodape } from "./rodape";
 import { Temporada } from "./temporada";
 import { Topo } from "./topo";
@@ -32,6 +34,8 @@ const ABAS = [
 type Aba = (typeof ABAS)[number][0];
 const DIAS = 30;
 const POR_PAGINA = 40;
+/** Do Imortal em diante o RR não zera a cada 100. */
+const IMORTAL = 24;
 
 type Busca = { aba?: string | string[]; modo?: string | string[]; todas?: string | string[] };
 
@@ -91,6 +95,7 @@ async function Cabecalho({ conta }: { conta: ContaSite }) {
   const rr = falha ? eu?.rr : elo?.rr;
   const arte = cs[(card ?? eu?.card ?? "").toLowerCase()]?.largo;
   const emblema = tier ? ts[tier] : undefined;
+  const proximo = tier && tier < IMORTAL ? ts[tier + 1]?.nome : undefined;
   return (
     <section className="faixa surge-uma">
       {arte && <img src={arte} alt="" className="faixa-arte" />}
@@ -99,6 +104,12 @@ async function Cabecalho({ conta }: { conta: ContaSite }) {
         <div>
           <h1>{eu?.nick?.split("#")[0] || conta.nome}</h1>
           <p className="elo">{tier ? <>{emblema?.nome ?? "Elo"} <strong>{rr ?? 0} RR</strong></> : "Sem elo nesta temporada"}</p>
+          {proximo && (
+            <div className="faixa-rr">
+              <span className="barra completa" style={{ "--parte": Math.min(rr ?? 0, 100) / 100 } as CSSProperties} />
+              <span>Faltam {Math.max(100 - (rr ?? 0), 0)} RR para {proximo}</span>
+            </div>
+          )}
           {elo && elo.maiorTier > elo.tier && <p className="fraco">Maior do ato: {ts[elo.maiorTier]?.nome}</p>}
         </div>
       </div>
@@ -109,57 +120,138 @@ async function Cabecalho({ conta }: { conta: ContaSite }) {
 async function AbaPartidas({ conta, aba, modo, todas }: { conta: ContaSite; aba: Aba; modo: string | null; todas: boolean }) {
   const [{ partidas, falha }, as, ms] = await Promise.all([partidasDe(conta.id, modo), agentes(), mapas()]);
   const desde = desdeDias(DIAS);
-  const ps = partidas.filter((p) => p.inicio! >= desde && noModo(p.fila, modo));
+  const doModo = partidas.filter((p) => noModo(p.fila, modo));
+  const ps = doModo.filter((p) => p.inicio! >= desde);
+  if (!ps.length) {
+    return <div className="surge"><AvisoFalha falha={falha} /><Aviso><p>Nenhuma partida {modo ? "desse modo " : ""}nos últimos {DIAS} dias.</p></Aviso></div>;
+  }
+  const r = resumir(ps);
+  if (aba !== "partidas") {
+    return (
+      <div className="surge">
+        <AvisoFalha falha={falha} />
+        <p className="fraco">{partidasTexto(ps.length)} nos últimos {DIAS} dias</p>
+        {aba === "agentes" || aba === "mapas" ? <Desempenho tipo={aba} itens={itensDesempenho(aba, ps, as, ms)} media={r} />
+          : aba === "funcoes" ? <Funcoes ps={ps} as={as} />
+          : aba === "armas" ? <Armas ps={ps} contaId={conta.id} />
+          : <Aliados ps={ps} conta={conta} />}
+      </div>
+    );
+  }
+  const antes = comparados(ps, doModo.filter((p) => p.inicio! < desde && p.inicio! >= desdeDias(2 * DIAS)));
+  const d = destaquesPeriodo(ps);
+  const destaques: [string, string, React.ReactNode][] = [];
+  if (d.agente) destaques.push(["Melhor agente", as[d.agente.chave]?.nome ?? "Agente", `${porcento(d.agente.vitoriasPct)} de vitórias`]);
+  if (d.mapa) destaques.push(["Melhor mapa", ms[d.mapa.chave]?.nome ?? "Mapa", `${porcento(d.mapa.vitoriasPct)} de vitórias`]);
+  if (d.partida) destaques.push(["Partida com mais abates", `${d.partida.k} abates`, <Link key="p" href={`/partida/${d.partida.id}`}>Ver a partida</Link>]);
+  if (d.sequencia) destaques.push(["Sequência", d.sequencia.n === 1 ? (d.sequencia.venceu ? "1 vitória" : "1 derrota") : `${d.sequencia.n} ${d.sequencia.venceu ? "vitórias" : "derrotas"} seguidas`, ""]);
   return (
     <div className="surge">
       <AvisoFalha falha={falha} />
-      {!ps.length ? (
-        <Aviso><p>Nenhuma partida {modo ? "desse modo " : ""}nos últimos {DIAS} dias.</p></Aviso>
-      ) : (
-        <>
-          <h2>Últimos {DIAS} dias</h2>
-          <Numeros r={resumir(ps)} />
-          {aba === "partidas" && (
-            <>
-              <GraficoRr pontos={serieRr(ps)} />
-              <ul className="partidas surge">
-                {(todas ? ps : ps.slice(0, POR_PAGINA)).map((p) => (
-                  <LinhaPartida key={p.id} p={p} mapa={ms[p.mapa ?? ""]} agente={as[p.agente ?? ""]} />
-                ))}
-              </ul>
-              {!todas && ps.length > POR_PAGINA && (
-                <Link className="botao-quieto" href={endereco(aba, modo, true)} scroll={false}>Ver todas as {ps.length} partidas</Link>
-              )}
-            </>
-          )}
-          {aba === "agentes" && <Tabela titulo="Agente" linhas={porAgente(ps)} rotulo={(c) => ({ nome: as[c]?.nome ?? "Agente", imagem: as[c]?.icone })} />}
-          {aba === "mapas" && <Tabela titulo="Mapa" linhas={porMapa(ps)} rotulo={(c) => ({ nome: ms[c]?.nome ?? c.split("/").pop()!, imagem: ms[c]?.faixa, larga: true })} />}
-          {aba === "funcoes" && <Tabela titulo="Função" linhas={porClasse(ps, as)} rotulo={(c) => ({ nome: c })} />}
-          {aba === "armas" && <Armas ps={ps} />}
-          {aba === "aliados" && <Aliados ps={ps} conta={conta} />}
-        </>
+      <h2>Últimos {DIAS} dias</h2>
+      <Numeros r={r} antes={antes} />
+      {antes && <p className="fraco nota">Ao lado de cada número, quanto mudou em relação aos {DIAS} dias anteriores.</p>}
+      <dl className="destaques">
+        {destaques.map(([titulo, valor, extra]) => <div key={titulo}><dt>{titulo}</dt><dd><strong>{valor}</strong>{extra && <span>{extra}</span>}</dd></div>)}
+      </dl>
+      <h2>{ps.length === 1 ? "Última partida" : `Últimas ${Math.min(ps.length, 15)} partidas`}</h2>
+      <Forma ps={ps.slice(0, 15)} />
+      <GraficoRr pontos={serieRr(ps)} />
+      {porDia(todas ? ps : ps.slice(0, POR_PAGINA)).map(({ dia, partidas, resumo }) => (
+        <section key={dia} className="dia-partidas">
+          <div className="titulo-loja">
+            <h2>{nomeDia(dia)}</h2>
+            <span>{resumo.vitorias}V {resumo.derrotas}D{resumo.rr !== null && <strong className={tomRr(resumo.rr)}>{comSinal(resumo.rr)} RR</strong>}</span>
+          </div>
+          <ul className="partidas">
+            {partidas.map((p) => <LinhaPartida key={p.id} p={p} mapa={ms[p.mapa ?? ""]} agente={as[p.agente ?? ""]} />)}
+          </ul>
+        </section>
+      ))}
+      {!todas && ps.length > POR_PAGINA && (
+        <Link className="botao-quieto" href={endereco(aba, modo, true)} scroll={false}>Ver todas as {ps.length} partidas</Link>
       )}
     </div>
   );
 }
 
-async function Armas({ ps }: { ps: PartidaStat[] }) {
-  const [linhas, nomes] = [porArma(ps), await armas()];
-  if (!linhas.length) return <Aviso><p>As partidas do período ainda não têm dados de arma.</p></Aviso>;
+const escrito = new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" });
+const nomeDia = (dia: string) => {
+  const s = escrito.format(Date.parse(dia));
+  return s[0].toUpperCase() + s.slice(1);
+};
+
+function Funcoes({ ps, as }: { ps: PartidaStat[]; as: Awaited<ReturnType<typeof agentes>> }) {
+  const linhas = porClasse(ps, as);
+  if (!linhas.length) return <Aviso><p>Nenhuma partida com esse dado no período.</p></Aviso>;
   return (
-    <div className="rolagem surge-uma" tabIndex={0} role="region" aria-label="Armas">
-      <table>
-        <thead><tr><th scope="col">Arma</th><th scope="col">Abates</th><th scope="col">Rodadas</th><th scope="col">Rodadas vencidas</th></tr></thead>
-        <tbody>
-          {linhas.map((l) => (
-            <tr key={l.arma}>
-              <th scope="row"><Nome nome={nomes[l.arma]?.nome ?? "Arma"} imagem={nomes[l.arma]?.imagem} larga /></th>
-              <td>{l.abates}</td><td>{l.rounds}</td><td>{porcento(l.vitoriasPct)}</td>
-            </tr>
+    <ul className="funcoes surge">
+      {linhas.map((l) => {
+        const usados = porAgente(ps.filter((p) => p.agente && as[p.agente]?.classe === l.chave));
+        const cores = as[usados[0].chave]?.cores ?? [];
+        return (
+          <li key={l.chave} style={{ "--cor-a": cores[0], "--cor-b": cores[2] } as CSSProperties}>
+            <div className="funcao-topo">
+              <h2>{l.chave}</h2>
+              <span>{partidasTexto(l.partidas)}, {Math.round((100 * l.partidas) / ps.length)}% do que você jogou</span>
+            </div>
+            <dl className="dominio-uso">
+              <div><dt>Vitórias</dt><dd>{porcento(l.vitoriasPct)}</dd></div>
+              <div><dt>K/D</dt><dd>{n1(l.kd, 2)}</dd></div>
+              <div><dt>Tiros na cabeça</dt><dd>{porcento(l.hs)}</dd></div>
+              <div><dt>Dano por rodada</dt><dd>{n1(l.adr)}</dd></div>
+            </dl>
+            <BarraVitorias pct={l.vitoriasPct} />
+            <ul className="funcao-agentes">
+              {usados.map((u) => (
+                <li key={u.chave}>{as[u.chave]?.icone && <img src={as[u.chave].icone!} alt="" loading="lazy" />}<span><strong>{as[u.chave]?.nome}</strong> <span className="fraco">{u.vitorias}V {u.derrotas}D</span></span></li>
+              ))}
+            </ul>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+async function Armas({ ps, contaId }: { ps: PartidaStat[]; contaId: string }) {
+  const linhas = porArma(ps);
+  if (!linhas.length) return <Aviso><p>As partidas do período ainda não têm dados de arma.</p></Aviso>;
+  const [tudo, loadout] = await Promise.all([armamento(), loadoutDe(contaId)]);
+  // A arma aparece com a skin que a pessoa usa.
+  const suas = new Map(montarColecao(new Set(), tudo, loadout ?? {}).flatMap((g) => g.armas.map((a) => [a.arma.id, a])));
+  const total = linhas.reduce((n, l) => n + l.abates, 0);
+  const parte = (abates: number) => (total ? abates / total : 0);
+  const [melhor, ...resto] = linhas, dela = suas.get(melhor.arma);
+  return (
+    <>
+      <section className="arma-principal" aria-label="Arma principal">
+        {dela?.imagem && <img src={dela.imagem} alt="" />}
+        <div>
+          <h2>{dela?.arma.nome ?? "Arma"}</h2>
+          <p>Sua arma principal{dela?.equipada && `, com ${dela.equipada.nome}`}</p>
+          <dl className="dominio-uso">
+            <div><dt>Abates</dt><dd>{n1(melhor.abates)}</dd></div>
+            <div><dt>Dos seus abates</dt><dd>{Math.round(100 * parte(melhor.abates))}%</dd></div>
+            <div><dt>Rodadas com ela</dt><dd>{n1(melhor.rounds)}</dd></div>
+            <div><dt>Rodadas vencidas</dt><dd>{porcento(melhor.vitoriasPct)}</dd></div>
+          </dl>
+        </div>
+      </section>
+      {resto.length > 0 && (
+        <ul className="armas surge">
+          {resto.map((l) => (
+            <li key={l.arma}>
+              {suas.get(l.arma)?.imagem ? <img src={suas.get(l.arma)!.imagem!} alt="" loading="lazy" /> : <span />}
+              <strong>{suas.get(l.arma)?.arma.nome ?? "Arma"}</strong>
+              <span>{l.abates === 1 ? "1 abate" : `${n1(l.abates)} abates`}, {Math.round(100 * parte(l.abates))}%</span>
+              <span className="fraco">{l.rounds === 1 ? "1 rodada" : `${n1(l.rounds)} rodadas`}, {porcento(l.vitoriasPct)} vencidas</span>
+              <span className="barra completa" style={{ "--parte": parte(l.abates) } as CSSProperties} />
+            </li>
           ))}
-        </tbody>
-      </table>
-    </div>
+        </ul>
+      )}
+    </>
   );
 }
 
@@ -167,12 +259,29 @@ async function Aliados({ ps, conta }: { ps: PartidaStat[]; conta: ContaSite }) {
   const [membros, cs] = await Promise.all([conhecidos(conta), cards()]);
   const linhas = porAliado(ps, membros, conta.id);
   if (!linhas.length) return <Aviso><p>Você não jogou no mesmo time de ninguém das suas galeras no período.</p></Aviso>;
-  const porId = new Map(linhas.map((l) => [l.membro.id, l.membro]));
+  const total = resumir(ps);
   return (
-    <Tabela titulo="Com quem" linhas={linhas.map((l) => ({ ...l, chave: l.membro.id }))} rotulo={(c) => {
-      const m = porId.get(c)!;
-      return { nome: m.nick?.split("#")[0] || m.nome, imagem: cs[m.card?.toLowerCase() ?? ""]?.pequeno };
-    }} />
+    <ul className="conhecidos aliados surge">
+      {linhas.map((l) => {
+        const sem = semEssas(total, l), arte = cs[l.membro.card?.toLowerCase() ?? ""]?.largo;
+        return (
+          <li key={l.membro.id}>
+            <Link href={`/jogador/${l.membro.puuid!.toLowerCase()}`} prefetch={false}>
+              <span className="cartaz">
+                {arte && <img src={arte} alt="" className="cartaz-arte" loading="lazy" />}
+                <span className="cartaz-dentro"><span className="cartaz-nick"><strong>{l.membro.nick?.split("#")[0] || l.membro.nome}</strong></span></span>
+              </span>
+              <span className="conhecido-texto">
+                <span className="aliado-vitorias"><strong>{porcento(l.vitoriasPct)}</strong> de vitórias juntos</span>
+                <BarraVitorias pct={l.vitoriasPct} />
+                <span>{partidasTexto(l.partidas)}, {l.vitorias}V {l.derrotas}D, seu K/D {n1(l.kd, 2)}</span>
+                {sem !== null && <span className="fraco">Sem essa pessoa no time: {sem}% de vitórias</span>}
+              </span>
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

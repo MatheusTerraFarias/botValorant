@@ -1,6 +1,7 @@
 import { Contado } from "./contado";
-import type { Linha, Resumo } from "@/lib/perfil/agregacoes";
+import type { Resumo } from "@/lib/perfil/agregacoes";
 import type { Falha } from "@/lib/perfil/dados";
+import type { PartidaStat } from "@/lib/perfil/partidas";
 
 /* Peças sem estado, usadas nas páginas do servidor e na aba Temporada (navegador). */
 
@@ -8,6 +9,7 @@ export const n1 = (v: number | null, casas = 0) =>
   v === null ? "—" : v.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas });
 export const porcento = (v: number | null) => (v === null ? "—" : `${v}%`);
 export const comSinal = (v: number | null) => (v === null ? "—" : v > 0 ? `+${v}` : v < 0 ? `−${-v}` : "0");
+export const partidasTexto = (n: number) => (n === 1 ? "1 partida" : `${n} partidas`);
 export const tomRr = (v: number | null) => (v === null || v === 0 ? "" : v > 0 ? "bom" : "ruim");
 
 export function Aviso({ children }: { children: React.ReactNode }) {
@@ -27,78 +29,41 @@ export function AvisoFalha({ falha }: { falha: Falha | null }) {
   );
 }
 
-export function Numeros({ r }: { r: Resumo }) {
-  const itens: [string, string, string?][] = [
-    ["K/D", n1(r.kd, 2)],
-    ["Tiros na cabeça", porcento(r.hs)],
-    ["Vitórias", porcento(r.vitoriasPct)],
-    ["Dano por rodada", n1(r.adr)],
-    ["ACS", n1(r.acs)],
+/** [antes]: o período anterior; mostra quanto cada média mudou. */
+export function Numeros({ r, antes = null }: { r: Resumo; antes?: Resumo | null }) {
+  const mudou = (campo: "kd" | "hs" | "vitoriasPct" | "adr" | "acs", casas = 0) => {
+    if (!antes || r[campo] === null || antes[campo] === null) return null;
+    const d = Number((r[campo] - antes[campo]).toFixed(casas));
+    return <span className={`mudou ${tomRr(d)}`}>{d > 0 ? "+" : d < 0 ? "−" : ""}{n1(Math.abs(d), casas)}</span>;
+  };
+  const itens: [string, string, string?, React.ReactNode?][] = [
+    ["K/D", n1(r.kd, 2), "", mudou("kd", 2)],
+    ["Tiros na cabeça", porcento(r.hs), "", mudou("hs")],
+    ["Vitórias", porcento(r.vitoriasPct), "", mudou("vitoriasPct")],
+    ["Dano por rodada", n1(r.adr), "", mudou("adr")],
+    ["ACS", n1(r.acs), "", mudou("acs")],
     ["RR no período", comSinal(r.rr), tomRr(r.rr)],
-    ["Partidas", n1(r.partidas)],
+    ["Partidas", n1(r.partidas), "", <span key="vd" className="mudou">{r.vitorias}V {r.derrotas}D</span>],
     ["Horas", n1(r.horas, 1)],
   ];
   return (
     <dl className="numeros">
-      {itens.map(([rotulo, valor, tom]) => (
+      {itens.map(([rotulo, valor, tom, extra]) => (
         <div key={rotulo}>
           <dt>{rotulo}</dt>
-          <dd className={tom}><Contado texto={valor} /></dd>
+          <dd className={tom}><Contado texto={valor} />{extra}</dd>
         </div>
       ))}
     </dl>
   );
 }
 
-export type Rotulo = { nome: string; imagem?: string | null; larga?: boolean };
-
-export function Tabela({ titulo, linhas, rotulo }: { titulo: string; linhas: Linha[]; rotulo: (chave: string) => Rotulo }) {
-  if (!linhas.length) return <Aviso><p>Nenhuma partida com esse dado no período.</p></Aviso>;
-  return (
-    <div className="rolagem" tabIndex={0} role="region" aria-label={titulo}>
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">{titulo}</th>
-            <th scope="col">Partidas</th>
-            <th scope="col">Vitórias</th>
-            <th scope="col">K/D</th>
-            <th scope="col">HS</th>
-            <th scope="col">Dano/rodada</th>
-            <th scope="col">ACS</th>
-            <th scope="col">Horas</th>
-          </tr>
-        </thead>
-        <tbody>
-          {linhas.map((l) => {
-            const r = rotulo(l.chave);
-            return (
-              <tr key={l.chave}>
-                <th scope="row"><Nome {...r} /></th>
-                <td>{l.partidas}</td>
-                <td>{porcento(l.vitoriasPct)}</td>
-                <td>{n1(l.kd, 2)}</td>
-                <td>{porcento(l.hs)}</td>
-                <td>{n1(l.adr)}</td>
-                <td>{n1(l.acs)}</td>
-                <td>{n1(l.horas, 1)}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-export function Nome({ nome, imagem, larga }: Rotulo) {
-  return (
-    <span className="nome">
-      {imagem && <img src={imagem} alt="" className={larga ? "mini larga" : "mini"} loading="lazy" />}
-      {nome}
-    </span>
-  );
-}
+/** V ou D de cada partida, da mais nova à mais antiga. */
+export const Forma = ({ ps }: { ps: PartidaStat[] }) => (
+  <ol className="forma" aria-label="Da mais nova à mais antiga">
+    {ps.map((p) => <li key={p.id} className={p.venceu === null ? "" : p.venceu ? "ganha" : "perdeu"}><span aria-hidden="true">{p.venceu === null ? "–" : p.venceu ? "V" : "D"}</span><span className="so-leitor">{p.venceu === null ? "Sem resultado" : p.venceu ? "Vitória" : "Derrota"}</span></li>)}
+  </ol>
+);
 
 /** RR somado das últimas competitivas, da mais velha à mais nova. */
 export function GraficoRr({ pontos }: { pontos: number[] }) {
@@ -117,6 +82,7 @@ export function GraficoRr({ pontos }: { pontos: number[] }) {
         <strong className={tomRr(total)}>{comSinal(total)}</strong>
       </figcaption>
       <svg viewBox={`0 0 ${L} ${A}`} role="img" aria-label={`Saldo de ${comSinal(total)} RR em ${pontos.length} partidas; máximo ${comSinal(max)}, mínimo ${comSinal(min)}`} preserveAspectRatio="none">
+        <polygon points={`${x(0)},${y(0)} ${serie.map((v, i) => `${x(i)},${y(v)}`).join(" ")} ${x(serie.length - 1)},${y(0)}`} className="grafico-area" />
         <line x1={M} x2={L - M} y1={y(0)} y2={y(0)} className="grafico-zero" vectorEffect="non-scaling-stroke" />
         <polyline points={serie.map((v, i) => `${x(i)},${y(v)}`).join(" ")} className="grafico-linha" vectorEffect="non-scaling-stroke" />
       </svg>

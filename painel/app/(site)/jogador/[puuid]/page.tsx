@@ -3,11 +3,13 @@ import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { agentes, cards, mapas, tiers } from "@/lib/catalogo";
 import { exigirConta } from "@/lib/exigir-conta";
-import { porAgente, porMapa, resumir, serieRr } from "@/lib/perfil/agregacoes";
+import { resumir, serieRr } from "@/lib/perfil/agregacoes";
 import { perfilDe } from "@/lib/perfil/dados";
+import { itensDesempenho } from "@/lib/perfil/desempenho";
 import { LoginExpirado, UUID } from "@/lib/riot-cliente";
+import { AgentesOuMapas } from "../../desempenho";
 import { LinhaPartida } from "../../linha-partida";
-import { Aviso, GraficoRr, Numeros, Tabela } from "../../partes";
+import { Aviso, Forma, GraficoRr, Numeros } from "../../partes";
 import { Rodape } from "../../rodape";
 import { Topo } from "../../topo";
 import { Voltar } from "../../voltar";
@@ -64,14 +66,14 @@ async function Conteudo({ contaId, puuid }: { contaId: string; puuid: string }) 
         <>
           <h2>{ps.length === 1 ? "Última partida" : `Últimas ${ps.length} partidas`}</h2>
           <Numeros r={resumir(ps)} />
+          <h2>Resultados</h2>
+          <Forma ps={ps.slice(0, 15)} />
           <GraficoRr pontos={serieRr(ps)} />
           <ul className="partidas surge">
             {ps.map((p) => <LinhaPartida key={p.id} p={p} de={puuid} mapa={ms[p.mapa ?? ""]} agente={as[p.agente ?? ""]} />)}
           </ul>
-          <h2>Agentes</h2>
-          <Tabela titulo="Agente" linhas={porAgente(ps)} rotulo={(c) => ({ nome: as[c]?.nome ?? "Agente", imagem: as[c]?.icone })} />
-          <h2>Mapas</h2>
-          <Tabela titulo="Mapa" linhas={porMapa(ps)} rotulo={(c) => ({ nome: ms[c]?.nome ?? c.split("/").pop()!, imagem: ms[c]?.faixa, larga: true })} />
+          <h2>Agentes e mapas</h2>
+          <AgentesOuMapas agentes={itensDesempenho("agentes", ps, as, ms)} mapas={itensDesempenho("mapas", ps, as, ms)} media={resumir(ps)} />
         </>
       )}
     </div>

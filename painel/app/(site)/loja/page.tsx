@@ -71,7 +71,7 @@ async function Hoje({ contaId }: { contaId: string }) {
         <Titulo nome="Loja diária" fim={loja.diaria.fim} />
         <ul className="itens surge">
           {loja.diaria.itens.map((o) => (
-            <CartaoItem key={o.id} {...daSkin(o.id)}><Preco vp={o.preco} /></CartaoItem>
+            <CartaoItem key={o.id} {...daSkin(o.id)}><Preco vp={o.preco} saldo={daSkin(o.id).tem ? undefined : carteira?.vp} /></CartaoItem>
           ))}
         </ul>
       </section>
@@ -81,7 +81,7 @@ async function Hoje({ contaId }: { contaId: string }) {
           <Titulo nome="Mercado noturno" fim={loja.mercado.fim} />
           <ul className="itens surge">
             {loja.mercado.itens.map((o) => (
-              <CartaoItem key={o.id} {...daSkin(o.id)} desconto={o.desconto}><Preco vp={o.preco} original={o.original} /></CartaoItem>
+              <CartaoItem key={o.id} {...daSkin(o.id)} desconto={o.desconto}><Preco vp={o.preco} original={o.original} saldo={daSkin(o.id).tem ? undefined : carteira?.vp} /></CartaoItem>
             ))}
           </ul>
         </section>
@@ -105,19 +105,23 @@ async function Hoje({ contaId }: { contaId: string }) {
 
 const Titulo = ({ nome, fim }: { nome: string; fim: number }) => <div className="titulo-loja"><h2>{nome}</h2><Contagem fim={fim} /></div>;
 
-const Preco = ({ vp, original }: { vp: number; original?: number }) => (
-  <span className="preco">
-    <strong>{milhar(vp)} VP</strong>
-    {original !== undefined && <s className="fraco"><span className="so-leitor">Antes: </span>{milhar(original)}</s>}
-    <span className="fraco">{reais(vp)}</span>
-  </span>
+/** [saldo]: seus VP; undefined = você já tem a skin, ou a Riot não mostrou o saldo. */
+const Preco = ({ vp, original, saldo }: { vp: number; original?: number; saldo?: number }) => (
+  <>
+    <span className="preco">
+      <strong>{milhar(vp)} VP</strong>
+      {original !== undefined && <s className="fraco"><span className="so-leitor">Antes: </span>{milhar(original)}</s>}
+      <span className="fraco">{reais(vp)}</span>
+    </span>
+    {saldo !== undefined && (saldo >= vp ? <span className="cabe bom">Cabe no seu saldo</span> : <span className="cabe fraco">Faltam {milhar(vp - saldo)} VP</span>)}
+  </>
 );
 
 const DIAS_NA_TELA = 30;
 const dataCurta = (d: string) => d.split("-").reverse().slice(0, 2).join("/");
 
 async function Historico({ contaId }: { contaId: string }) {
-  const [dias, { skins }] = await Promise.all([historicoDaConta(contaId).catch(() => null), armamento()]);
+  const [dias, { skins }, rs] = await Promise.all([historicoDaConta(contaId).catch(() => null), armamento(), raridades()]);
   if (!dias) return <Aviso><p>Não deu para carregar o histórico agora. Tente de novo daqui a pouco.</p></Aviso>;
   if (!dias.length) return <Aviso><p>Ainda não há lojas guardadas. O bot guarda a sua uma vez por dia.</p></Aviso>;
   const Miniaturas = ({ itens }: { itens: (ItemDiaria & { desconto?: number })[] }) => (
@@ -137,15 +141,11 @@ async function Historico({ contaId }: { contaId: string }) {
     <div className="surge">
       <section>
         <h2>Mais apareceram</h2>
-        <ol className="lista-skins">
+        <ol className="itens">
           {maisApareceram(dias).map(([id, vezes]) => (
-            <li key={id}>
-              <Link href={`/skin/${id}`} prefetch={false} className="linha-skin">
-                {skins[id]?.imagem ? <img src={skins[id].imagem!} alt="" loading="lazy" /> : <span />}
-                <strong>{skins[id]?.nome || "Skin nova"}</strong>
-                <span>{vezes === 1 ? "1 vez" : `${vezes} vezes`}</span>
-              </Link>
-            </li>
+            <CartaoItem key={id} href={`/skin/${id}`} nome={skins[id]?.nome || "Skin nova"} imagem={skins[id]?.imagem} raridade={rs[skins[id]?.tier]}>
+              <span className="fraco">{vezes === 1 ? "Apareceu 1 vez" : `Apareceu ${vezes} vezes`}</span>
+            </CartaoItem>
           ))}
         </ol>
       </section>
@@ -154,7 +154,7 @@ async function Historico({ contaId }: { contaId: string }) {
         <ul className="dias">
           {dias.slice(0, DIAS_NA_TELA).map((d) => (
             <li key={d.data}>
-              <h3>{dataCurta(d.data)}</h3>
+              <div><h3>{dataCurta(d.data)}</h3><p className="fraco">{milhar(d.diaria.reduce((n, o) => n + o.preco, 0))} VP</p></div>
               <div>
                 <Miniaturas itens={d.diaria} />
                 {!!d.mercado?.length && <><p className="fraco">Mercado noturno</p><Miniaturas itens={d.mercado} /></>}

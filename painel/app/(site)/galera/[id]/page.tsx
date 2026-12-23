@@ -4,13 +4,15 @@ import { Suspense } from "react";
 import { agentes, armamento, mapas, raridades } from "@/lib/catalogo";
 import { comparar, noPeriodo, nomeMembro, temElo } from "@/lib/galera";
 import { type Membro, inicioSemana } from "@/lib/grupo";
-import { desdeDias, noModo, porAgente, porMapa, resumir, serieRr } from "@/lib/perfil/agregacoes";
+import { desdeDias, noModo, resumir, serieRr } from "@/lib/perfil/agregacoes";
 import { grupo, partidasDoMembroDe } from "@/lib/perfil/dados";
+import { itensDesempenho } from "@/lib/perfil/desempenho";
 import { UUID } from "@/lib/riot-cliente";
 import { Abas } from "../../abas";
+import { AgentesOuMapas } from "../../desempenho";
 import { CartaoItem, CartaoSkin } from "../../itens";
 import { LinhaPartida } from "../../linha-partida";
-import { Aviso, GraficoRr, Numeros, Tabela, n1, porcento } from "../../partes";
+import { Aviso, Forma, GraficoRr, Numeros, n1, porcento } from "../../partes";
 import { Voltar } from "../../voltar";
 import { type Aberta, type Artes, CardMembro, CarregandoGalera, EloMembro, EscolherModo, PaginaGalera, artes, endereco, lerModo } from "../pecas";
 
@@ -98,15 +100,11 @@ async function Conteudo({ id, aberta, aba, modo }: { id: string; aberta: Aberta;
       <h2>Últimos {DIAS} dias</h2>
       <Numeros r={resumir(ps)} />
       <h2>{forma.length === 1 ? "Última partida" : `Últimas ${forma.length} partidas`}</h2>
-      <ol className="forma" aria-label="Da mais nova à mais antiga">
-        {forma.map((p) => <li key={p.id} className={p.venceu === null ? "" : p.venceu ? "ganha" : "perdeu"}><span aria-hidden="true">{p.venceu === null ? "–" : p.venceu ? "V" : "D"}</span><span className="so-leitor">{p.venceu === null ? "Sem resultado" : p.venceu ? "Vitória" : "Derrota"}</span></li>)}
-      </ol>
+      <Forma ps={forma} />
       <GraficoRr pontos={serieRr(ps)} />
       <ul className="partidas surge">{ps.slice(0, 3).map(linha)}</ul>
-      <h2>Agentes mais jogados</h2>
-      <Tabela titulo="Agente" linhas={porAgente(ps).slice(0, 5)} rotulo={(c) => ({ nome: as[c]?.nome ?? "Agente", imagem: as[c]?.icone })} />
-      <h2>Mapas mais jogados</h2>
-      <Tabela titulo="Mapa" linhas={porMapa(ps).slice(0, 5)} rotulo={(c) => ({ nome: maps[c]?.nome ?? c.split("/").pop()!, imagem: maps[c]?.faixa, larga: true })} />
+      <h2>Agentes e mapas</h2>
+      <AgentesOuMapas agentes={itensDesempenho("agentes", ps, as, maps)} mapas={itensDesempenho("mapas", ps, as, maps)} media={resumir(ps)} />
     </div>
   );
 }

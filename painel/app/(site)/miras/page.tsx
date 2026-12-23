@@ -7,6 +7,7 @@ import { Rodape } from "../rodape";
 import { Topo } from "../topo";
 import { ABAS_MIRAS } from "./abas-miras";
 import { CartaoMira } from "./cartao";
+import { FundoMira } from "./fundo";
 import { Minhas } from "./minhas";
 import { Pros } from "./pros";
 
@@ -25,6 +26,7 @@ export default async function Miras({ searchParams }: { searchParams: Promise<{ 
         <Abas rotulo="Partes das miras" atual={ver} itens={ABAS_MIRAS} />
         <div className="troca">
           <div key={ver} className="surge-uma">
+            <FundoMira>
             {ver === "pros" && (
               <>
                 <Pros pros={lerPros(PROS)} />
@@ -38,6 +40,7 @@ export default async function Miras({ searchParams }: { searchParams: Promise<{ 
               </>
             )}
             {ver === "minhas" && <Minhas />}
+            </FundoMira>
           </div>
         </div>
       </main>

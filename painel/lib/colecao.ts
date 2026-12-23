@@ -47,7 +47,7 @@ export function montarColecao(posse: Set<string>, { armas, skins }: Armamento, l
     .filter((g) => g.armas.length);
 }
 
-const NOMES_TIER: [string, string][] = [["Ultra", "Ultra"], ["Exclusive", "Exclusiva"], ["Premium", "Premium"], ["Deluxe", "Deluxe"], ["Select", "Select"]];
+export const NOMES_TIER: [string, string][] = [["Ultra", "Ultra"], ["Exclusive", "Exclusiva"], ["Premium", "Premium"], ["Deluxe", "Deluxe"], ["Select", "Select"]];
 
 /** Da mais rara à mais comum; sem raridade conhecida vai para "Outras". */
 export function porRaridade(skins: Skin[], raridades: Record<string, Raridade>) {
