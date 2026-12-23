@@ -1,5 +1,6 @@
 import "server-only";
 import { gerarCodigo } from "./convites";
+import { ultimoElo } from "./grupo";
 import { chamar } from "./supabase";
 
 /** Galeras que as pessoas criam. A principal (a do WhatsApp) não está aqui: é `contas.ativo`. */
@@ -54,10 +55,18 @@ export async function criarGalera(conta: string, nome: string): Promise<Galera |
 export const entrarNaGalera = (conta: string, codigo: string) => pelaFuncao("entrar_galera", { p_conta: conta, p_codigo: codigo });
 
 /** O que se vê antes de aceitar; null se o código não vale. Nunca diz quem são os membros. */
-export async function conviteDe(codigo: string, quemPede?: string): Promise<{ nome: string; dono: string; pessoas: number; jaEsta: boolean } | null> {
-  const res = await chamar("galeras", `?codigo=eq.${e(codigo)}&select=id,nome,contas!galeras_dona_fkey(nome),galera_membros(conta_id)`);
-  const g = ((await res.json()) as { nome: string; contas: { nome: string }; galera_membros: { conta_id: string }[] }[])[0];
-  return g ? { nome: g.nome, dono: g.contas.nome, pessoas: g.galera_membros.length, jaEsta: g.galera_membros.some((m) => m.conta_id === quemPede) } : null;
+export async function conviteDe(codigo: string, quemPede: string): Promise<{ nome: string; dono: string; pessoas: number; jaEsta: boolean } | null> {
+  const res = await chamar("galeras", `?codigo=eq.${e(codigo)}&select=nome,dona,contas!galeras_dona_fkey(nome),galera_membros(conta_id)`);
+  const g = ((await res.json()) as { nome: string; dona: string; contas: { nome: string }; galera_membros: { conta_id: string }[] }[])[0];
+  if (!g) return null;
+  const nick = (await ultimoElo(g.dona))?.nick;
+  return { nome: g.nome, dono: nick ?? g.contas.nome, pessoas: g.galera_membros.length, jaEsta: g.galera_membros.some((m) => m.conta_id === quemPede) };
+}
+
+/** Só o nome da galera, para a página aberta do convite; null se o código não vale. */
+export async function nomeDoConvite(codigo: string): Promise<string | null> {
+  const res = await chamar("galeras", `?codigo=eq.${e(codigo)}&select=nome`);
+  return ((await res.json()) as { nome: string }[])[0]?.nome ?? null;
 }
 
 /** Troca o código (o antigo para de valer) e devolve o novo; null se a conta não é dona da galera. */

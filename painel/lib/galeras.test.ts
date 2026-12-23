@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { apagarGalera, conviteDe, criarGalera, daGalera, entrarNaGalera, galerasDaConta, nomeDeGalera, removerDaGalera, sairDaGalera, trocarCodigo } from "./galeras";
+import { apagarGalera, conviteDe, criarGalera, daGalera, entrarNaGalera, galerasDaConta, nomeDeGalera, nomeDoConvite, removerDaGalera, sairDaGalera, trocarCodigo } from "./galeras";
 
 const fetchMock = vi.fn();
 beforeEach(() => {
@@ -47,10 +47,18 @@ describe("criar e entrar", () => {
 
 describe("conviteDe", () => {
   it("mostra só nome, dono e quantidade", async () => {
-    fetchMock.mockResolvedValueOnce(json([{ id: "g1", nome: "Turma", contas: { nome: "Ana" }, galera_membros: [{ conta_id: "c2" }, { conta_id: "c3" }] }]));
-    expect(await conviteDe("AAAA2222", "c3")).toEqual({ nome: "Turma", dono: "Ana", pessoas: 2, jaEsta: true });
+    fetchMock.mockResolvedValueOnce(json([{ nome: "Turma", dona: "c2", contas: { nome: "Ana" }, galera_membros: [{ conta_id: "c2" }, { conta_id: "c3" }] }])).mockResolvedValueOnce(json([{ nick: "Aninha" }]));
+    expect(await conviteDe("AAAA2222", "c3")).toEqual({ nome: "Turma", dono: "Aninha", pessoas: 2, jaEsta: true });
     fetchMock.mockResolvedValueOnce(json([]));
     expect(await conviteDe("AAAA2222", "c3")).toBeNull();
+  });
+});
+
+describe("nomeDoConvite", () => {
+  it("a página aberta não busca dono nem membros", async () => {
+    fetchMock.mockResolvedValueOnce(json([{ nome: "Turma" }]));
+    expect(await nomeDoConvite("AAAA2222")).toBe("Turma");
+    expect(pedido(0).url).toMatch(/select=nome$/);
   });
 });
 

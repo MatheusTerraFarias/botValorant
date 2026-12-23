@@ -332,7 +332,7 @@ private fun LinhaMembro(posicao: Int, m: Membro, cat: CatalogoGalera, ordem: Ord
             }
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    textoDaOrdem(m, ordem, doAto),
+                    if (m.buscando) "" else textoDaOrdem(m, ordem, doAto),
                     color = if (ordem == OrdemGalera.Kd || ordem == OrdemGalera.Partidas) Texto else corRrSemana(m.rrSemana),
                     fontWeight = FontWeight.Bold,
                     fontSize = 12.sp,

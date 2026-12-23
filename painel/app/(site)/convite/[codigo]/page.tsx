@@ -1,26 +1,26 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { formatarCodigo, normalizarCodigo } from "@/lib/convites";
-import { CONVITE_INVALIDO, conviteDe } from "@/lib/galeras";
+import { CONVITE_INVALIDO, nomeDoConvite } from "@/lib/galeras";
 import { MUITAS, ipDentroDoLimite } from "@/lib/limite";
 import { Rodape } from "../../rodape";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Convite para uma galera no HavenHub" };
 
-/** Aonde o link do convite leva. A página é aberta: mostra só o nome da galera e quem criou, nunca quem está nela. */
+/** Aonde o link do convite leva. A página é aberta: mostra só o nome da galera, nunca quem criou ou quem está nela. */
 export default async function Convite({ params }: { params: Promise<{ codigo: string }> }) {
   const codigo = normalizarCodigo((await params).codigo);
   const podeVer = await ipDentroDoLimite(await headers(), "convite", 30);
-  const convite = codigo && podeVer ? await conviteDe(codigo) : null;
+  const nome = codigo && podeVer ? await nomeDoConvite(codigo) : null;
   return (
     <>
       <main className="convite">
         <p className="marca"><img src="/icon.svg" alt="" width="40" height="40" /><span>Haven<b>Hub</b></span></p>
-        {convite && codigo ? (
+        {nome && codigo ? (
           <>
-            <h1>{convite.nome}</h1>
-            <p>{convite.dono} está te chamando para esta galera: o ranking de Valorant de vocês, com a loja do dia, o elo e as partidas de cada um.</p>
+            <h1>{nome}</h1>
+            <p>Te chamaram para esta galera: um ranking de Valorant só de quem foi convidado, com a loja do dia, o elo e as partidas de cada um.</p>
             <p className="codigo">{formatarCodigo(codigo)}</p>
             <div className="acoes">
               <a className="botao" href={`havenhub://convite/${codigo}`}>Abrir no app</a>
