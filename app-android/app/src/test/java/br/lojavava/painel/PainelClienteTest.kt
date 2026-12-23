@@ -2,6 +2,7 @@ package br.lojavava.painel
 
 import br.lojavava.historico.DiaHistorico
 import br.lojavava.loja.Oferta
+import br.lojavava.galera.ResumoChat
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -447,5 +448,25 @@ class PainelClienteTest {
             listOf(br.lojavava.galera.Galera("g1", "Turma", true, "ABCD2345"), br.lojavava.galera.Galera("g2", "Dele", false)),
             cliente.estado("CHAVE")!!.galeras,
         )
+    }
+
+    @Test
+    fun chatMandaNumerosComoNumeroEEntendeAsRecusas() = runTest {
+        servidor.enqueue(MockResponse().setBody("""{"mensagens":[],"apagadas":[],"modera":false}"""))
+        cliente.lerChat("K", "g", depois = 7)
+        assertEquals("""{"galera":"g","depois":7,"chave":"K","acao":"ler"}""", servidor.takeRequest().body.readUtf8())
+        servidor.enqueue(MockResponse().setBody("""{"id":12}"""))
+        assertEquals(12L, cliente.enviarNoChat("K", null, "e", mapOf("texto" to "oi")))
+        assertEquals("""{"texto":"oi","chave":"K","acao":"enviar","envio":"e"}""", servidor.takeRequest().body.readUtf8())
+        servidor.enqueue(MockResponse().setResponseCode(403).setBody("""{"erro":"x"}"""))
+        assertTrue(runCatching { cliente.lerChat("K", "g") }.exceptionOrNull() is SemPermissao)
+        servidor.enqueue(MockResponse().setResponseCode(409).setBody("""{"erro":"explica"}"""))
+        assertEquals("explica", runCatching { cliente.enviarNoChat("K", null, "e", emptyMap()) }.exceptionOrNull()?.message)
+    }
+
+    @Test
+    fun estadoTrazAsNaoLidasDeCadaChat() = runTest {
+        servidor.enqueue(MockResponse().setBody("""{"nome":"A","status":"ok","ativo":true,"chats":[{"galera":null,"naoLidas":3,"silenciada":false},{"galera":"g","naoLidas":0,"silenciada":true}]}"""))
+        assertEquals(listOf(ResumoChat(null, 3, false), ResumoChat("g", 0, true)), cliente.estado("K")!!.chats)
     }
 }

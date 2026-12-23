@@ -82,7 +82,9 @@ fun MaestriaTela(
     ) {
         if (m != null) {
             item(key = "topo-agente") {
-                TopoSubtela("Maestria · ${nomeAgente(agentes[m.agente])}", textoNivel(m), voltarDoAgente)
+                TopoSubtela("Maestria · ${nomeAgente(agentes[m.agente])}", textoNivel(m), voltarDoAgente) {
+                    m.maestria?.takeIf { it > 0 }?.let { BotaoMandarNoChat(mapOf("tipo" to "maestria", "agente" to m.agente, "nivel" to it)) }
+                }
             }
             item(key = "barra") { BarraMaestria(m) }
             if (m.faltando.isEmpty()) {

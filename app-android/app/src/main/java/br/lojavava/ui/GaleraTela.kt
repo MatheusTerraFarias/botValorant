@@ -109,7 +109,7 @@ private suspend fun <T> ouVazio(vazio: T, bloco: suspend () -> T): T = try {
  * mantém a rolagem. Falha na leitura mostra o erro com "Tentar de novo".
  */
 @Composable
-fun GaleraTela(
+internal fun GaleraTela(
     estado: EstadoGalera,
     catalogo: FonteCatalogo,
     fonteCards: FonteCards,
@@ -121,6 +121,9 @@ fun GaleraTela(
     solicitacoes: List<ContaNova>? = null, // null = não administra
     aoDecidir: suspend (ContaNova, aprovar: Boolean) -> String = { _, _ -> "" },
     topo: @Composable (abrirSolicitacoes: () -> Unit) -> Unit = {},
+    naoLidas: Int = 0,
+    /** A conversa; [voltarAoRanking] para quando a pessoa sai da galera com ela aberta. */
+    chat: @Composable (cat: CatalogoGalera, toques: ToquesDoChat, voltarAoRanking: () -> Unit) -> Unit = { _, _, _ -> },
 ) {
     val cat by produceState(CatalogoGalera()) {
         value = CatalogoGalera(
@@ -135,6 +138,9 @@ fun GaleraTela(
     var comparando by rememberSaveable { mutableStateOf(false) }
     var ordem by rememberSaveable { mutableStateOf(OrdemGalera.Elo) }
     var hallAberto by rememberSaveable { mutableStateOf(false) }
+    var noChat by rememberSaveable { mutableStateOf(false) }
+    // Partida tocada na conversa: id, RR e de quem é (o placar abre do lado dessa pessoa).
+    var partidaDoChat by remember { mutableStateOf<Triple<String, Int?, String>?>(null) }
     var solicitacoesAbertas by rememberSaveable { mutableStateOf(false) }
     // Fica aqui (sempre na composição, salvável): a rolagem volta igual do membro.
     val estadoLista = rememberLazyListState()
@@ -190,6 +196,13 @@ fun GaleraTela(
         Box(Modifier.fillMaxSize().entradaLateral("hall")) { HallDaFamaTela(membros, cat, partidasDe) { hallAberto = false } }
         return
     }
+    partidaDoChat?.let { (id, rr, conta) ->
+        BackHandler { partidaDoChat = null }
+        Box(Modifier.fillMaxSize().entradaLateral("partida-chat")) {
+            CarregarPartida(id, rr, { i, r -> abrirPartida(i, r, membros.firstOrNull { it.id == conta }?.puuid.orEmpty()) }, null, nicksDe(membros)) { partidaDoChat = null }
+        }
+        return
+    }
     val idPartida = partidaAberta
     if (membro != null && idPartida != null) {
         BackHandler { partidaAberta = null }
@@ -228,6 +241,17 @@ fun GaleraTela(
 
     Column(Modifier.fillMaxSize().background(Fundo)) {
         topo { solicitacoesAbertas = true }
+        BarraAbas(listOf("Ranking", "Chat" + contagem(if (noChat) 0 else naoLidas)), if (noChat) 1 else 0) { noChat = it == 1 }
+        if (noChat) {
+            val toques = ToquesDoChat(
+                // Quem já saiu da galera não tem perfil para abrir.
+                pessoa = { conta -> if (membros.any { it.id == conta }) { comparando = false; aberto = conta } },
+                partida = { id, rr, conta -> partidaDoChat = Triple(id, rr, conta) },
+                skin = aoAbrirSkin,
+            )
+            chat(cat, toques) { noChat = false }
+            return@Column
+        }
         when (estado) {
             EstadoGalera.Carregando ->
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }

@@ -68,6 +68,20 @@ import br.lojavava.riot.CookieExpirado
 import br.lojavava.riot.RiotCliente
 import br.lojavava.colecao.ColecaoViewModel
 import br.lojavava.colecao.EstadoColecao
+import br.lojavava.desejos.EXTRA_GALERA
+import br.lojavava.galera.ChatViewModel
+import br.lojavava.galera.ResumoChat
+import br.lojavava.galera.eu
+import br.lojavava.perfil.EstadoMaestria
+import br.lojavava.perfil.doServidor
+import br.lojavava.ui.AnexarAoChat
+import br.lojavava.ui.ChatTela
+import br.lojavava.ui.ComCompartilhar
+import br.lojavava.ui.FontesDoAnexo
+import br.lojavava.ui.Opcao
+import br.lojavava.ui.nomeAgente
+import br.lojavava.ui.opcaoPartida
+import br.lojavava.ui.opcoesDaLoja
 import br.lojavava.ui.Aba
 import br.lojavava.ui.Abas
 import br.lojavava.ui.ColecaoTela
@@ -321,6 +335,38 @@ class Fluxo(app: Application) : AndroidViewModel(app) {
         galeraId = id
     }
 
+    /** Não lidas e silêncio do chat de cada galera. */
+    private var chats by mutableStateOf(emptyList<ResumoChat>())
+
+    private fun chatDe(galera: String?) = chats.firstOrNull { it.galera == galera }
+
+    fun naoLidas(galera: String?): Int = chatDe(galera)?.naoLidas ?: 0
+
+    val totalNaoLidas: Int get() = chats.sumOf { it.naoLidas }
+
+    fun silenciada(galera: String?): Boolean = chatDe(galera)?.silenciada == true
+
+    private fun mudarChat(galera: String?, muda: (ResumoChat) -> ResumoChat) {
+        chats = chats.filter { it.galera != galera } + muda(chatDe(galera) ?: ResumoChat(galera, 0, false))
+    }
+
+    /** O chat está aberto: o servidor já marcou como lido. */
+    fun chatLido(galera: String?) = mudarChat(galera) { it.copy(naoLidas = 0) }
+
+    /** Liga ou desliga a notificação do chat; devolve o texto para mostrar. */
+    suspend fun silenciar(galera: String?, sim: Boolean): String {
+        val chave = guardado.chave ?: return "Entre na sua conta primeiro."
+        return try {
+            painel.silenciarChat(chave, galera, sim)
+            mudarChat(galera) { it.copy(silenciada = sim) }
+            if (sim) "Chat silenciado. As mensagens continuam chegando, sem notificação." else "Você volta a receber as notificações do chat."
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            "Não deu para mudar agora. Tente de novo."
+        }
+    }
+
     /** Código de um convite aberto por link, esperando a pessoa aceitar (sobrevive ao login). */
     var convite: String? by mutableStateOf(null)
 
@@ -421,6 +467,7 @@ class Fluxo(app: Application) : AndroidViewModel(app) {
             pediuGalera = estado.pediu
             esperando = estado.esperando
             galeras = estado.galeras
+            chats = estado.chats
             abrirGalera(escolherGalera(galeraId, estado.ativo, estado.galeras)?.id)
         }
     }
@@ -520,6 +567,7 @@ class Fluxo(app: Application) : AndroidViewModel(app) {
         pediuGalera = false
         contaAtiva = true
         galeras = emptyList()
+        chats = emptyList()
         pararAbas()
         guardado.limpar()
         galeraId = null
@@ -657,7 +705,13 @@ class MainActivity : ComponentActivity() {
     /** O app já estava aberto quando a pessoa tocou no link do convite. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        abrirPeloIntent(intent)
+    }
+
+    /** Link de convite ou toque na notificação do chat. */
+    private fun abrirPeloIntent(intent: Intent) {
         codigoDoLink(intent.dataString)?.let { fluxo.convite = it }
+        if (intent.getBooleanExtra(EXTRA_GALERA, false)) fluxo.escolherAba(Aba.Galera)
     }
 
     override fun onStart() {
@@ -677,7 +731,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         carregarEfeitos(this)
-        if (savedInstanceState == null) codigoDoLink(intent.dataString)?.let { fluxo.convite = it }
+        if (savedInstanceState == null) abrirPeloIntent(intent)
         // Abertura animada na abertura do app (uma vez por processo; girar a tela não repete).
         if (!jaAbriuNesteProcesso) {
             jaAbriuNesteProcesso = true
@@ -730,6 +784,9 @@ fun App(fluxo: Fluxo) {
     val galera: GaleraViewModel = viewModel {
         GaleraViewModel(fluxo.painel, lerChave = { fluxo.guardado.chave }, aoContaRemovida = fluxo::contaRemovida, lerGalera = { fluxo.galeraId })
     }
+    val chat: ChatViewModel = viewModel {
+        ChatViewModel(fluxo.painel, lerChave = { fluxo.guardado.chave }, aoContaRemovida = fluxo::contaRemovida)
+    }
     val estatisticas: EstatisticasViewModel = viewModel {
         EstatisticasViewModel(
             fluxo.painel,
@@ -761,13 +818,14 @@ fun App(fluxo: Fluxo) {
     }
     // Estado de cada aba (busca, rolagem) sobrevive à ida para a tela da skin e à troca de aba.
     val abasSalvas = rememberSaveableStateHolder()
-    DisposableEffect(fluxo, loja, colecao, perfil, historico, galera, estatisticas, jogador, abasSalvas) {
+    DisposableEffect(fluxo, loja, colecao, perfil, historico, galera, chat, estatisticas, jogador, abasSalvas) {
         fluxo.pararAbas = {
             loja.parar()
             colecao.parar()
             perfil.parar()
             historico.parar()
             galera.parar()
+            chat.parar()
             estatisticas.parar()
             jogador.parar()
             Aba.entries.forEach { abasSalvas.removeState(it.name) }
@@ -841,7 +899,8 @@ fun App(fluxo: Fluxo) {
             }
             val estadoJogador by jogador.estado.collectAsState()
             val idsColecao = (estadoColecao as? EstadoColecao.Pronta)?.ids ?: emptySet()
-            Abas(fluxo.aba, fluxo::escolherAba) { aba ->
+            Abas(fluxo.aba, fluxo.totalNaoLidas, fluxo::escolherAba) { aba ->
+                ComCompartilhar(fluxo, chat, pode = aba != Aba.Galera) {
                 abasSalvas.SaveableStateProvider(aba.name) {
                     when (aba) {
                         Aba.Loja -> {
@@ -936,6 +995,9 @@ fun App(fluxo: Fluxo) {
                         Aba.Galera -> Box(Modifier.fillMaxSize()) {
                             // Uma vez por abertura do app (ou login novo), quando a aba é aberta.
                             LaunchedEffect(fluxo.sessaoLoja, fluxo.galeraId) { galera.carregar(fluxo.sessaoLoja) }
+                            // As não lidas também, para quem deixa o app aberto e vai e volta entre as abas.
+                            LaunchedEffect(Unit) { fluxo.prepararAvisos() }
+                            var anexando by remember { mutableStateOf(false) }
                             LifecycleResumeEffect(Unit) {
                                 galera.atualizar()
                                 onPauseOrDispose {}
@@ -960,6 +1022,47 @@ fun App(fluxo: Fluxo) {
                                 },
                                 topo = { abrirSolicitacoes ->
                                     TopoGaleras(fluxo, (estadoGalera as? EstadoGalera.Pronto)?.membros.orEmpty(), galera::recarregar, abrirSolicitacoes)
+                                },
+                                naoLidas = fluxo.naoLidas(fluxo.galeraId),
+                                chat = { cat, toques, voltarAoRanking ->
+                                    val membros = (estadoGalera as? EstadoGalera.Pronto)?.membros.orEmpty()
+                                    ChatTela(
+                                        chat,
+                                        fluxo.galeraId,
+                                        membros,
+                                        cat,
+                                        toques,
+                                        aoLer = { fluxo.chatLido(fluxo.galeraId) },
+                                        aoSair = {
+                                            voltarAoRanking()
+                                            fluxo.prepararAvisos()
+                                            galera.recarregar()
+                                        },
+                                        aoAnexar = { anexando = true },
+                                    )
+                                    if (anexando) {
+                                        val maestria by perfil.maestria.collectAsState()
+                                        AnexarAoChat(
+                                            FontesDoAnexo(
+                                                loja = (estadoLoja as? EstadoLoja.Pronta)?.let(::opcoesDaLoja).orEmpty(),
+                                                maestria = when (val m = maestria) {
+                                                    is EstadoMaestria.Pronta -> m.lista.filter { (it.maestria ?: 0) > 0 }.map {
+                                                        Opcao(nomeAgente(cat.agentes[it.agente]), "Maestria ${it.maestria}", cat.agentes[it.agente]?.icone, mapOf("tipo" to "maestria", "agente" to it.agente, "nivel" to it.maestria!!))
+                                                    }
+                                                    EstadoMaestria.Carregando -> null
+                                                    else -> emptyList()
+                                                },
+                                                aoPedirMaestria = perfil::carregarMaestria,
+                                                partidas = {
+                                                    eu(membros)?.let { galera.partidasDe(it.id) }.orEmpty().map(::doServidor).sortedByDescending { it.inicio ?: 0L }.take(15).map { opcaoPartida(it, cat) }
+                                                },
+                                            ),
+                                            aoFechar = { anexando = false },
+                                        ) { campos ->
+                                            anexando = false
+                                            chat.enviar(campos)
+                                        }
+                                    }
                                 },
                             )
                             if (!fluxo.contaAtiva && fluxo.galeraId == null) SemGalera(fluxo)
@@ -1068,6 +1171,7 @@ fun App(fluxo: Fluxo) {
                             )
                         }
                     }
+                }
                 }
             }
         }

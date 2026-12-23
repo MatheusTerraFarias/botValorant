@@ -6,6 +6,10 @@ import br.lojavava.dados.FonteGrupo
 import br.lojavava.dados.FonteHistorico
 import br.lojavava.galera.ConviteGalera
 import br.lojavava.galera.Galera
+import br.lojavava.galera.ResumoChat
+import br.lojavava.galera.PaginaChat
+import br.lojavava.galera.FonteChat
+import br.lojavava.galera.parsePaginaChat
 import br.lojavava.galera.Membro
 import br.lojavava.galera.PartidaMembro
 import br.lojavava.galera.parseGrupo
@@ -21,9 +25,11 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -40,6 +46,8 @@ data class Estado(
     val esperando: List<ContaNova> = emptyList(),
     /** As galeras próprias em que a pessoa está (a principal é [ativo]). */
     val galeras: List<Galera> = emptyList(),
+    /** Não lidas do chat de cada galera, a principal também. */
+    val chats: List<ResumoChat> = emptyList(),
 )
 
 data class ContaNova(val id: String, val nome: String)
@@ -50,7 +58,7 @@ class LoginInvalido : Exception("Login inválido")
 /** Reconexão com uma conta Riot diferente da conta da chave (403 em `atualizar`); [nome] = conta certa. */
 class OutraContaRiot(val nome: String) : Exception("Outra conta Riot")
 
-private val ROTAS_COM_PERMISSAO = setOf("avisar-atualizacao", "decidir-conta", "login-site", "galera")
+private val ROTAS_COM_PERMISSAO = setOf("avisar-atualizacao", "decidir-conta", "login-site", "galera", "chat")
 
 /** A conta não administra o grupo ou, em `login-site`, não está em galera nenhuma (403 em [ROTAS_COM_PERMISSAO]). */
 class SemPermissao : Exception("Sem permissão")
@@ -74,7 +82,7 @@ class ContaNaoEncontrada : Exception("Conta não encontrada")
 class PainelCliente(
     private val http: OkHttpClient,
     private val base: String = BuildConfig.PAINEL_URL,
-) : FonteEstado, FonteHistorico, FonteGrupo {
+) : FonteEstado, FonteHistorico, FonteGrupo, FonteChat {
     /**
      * Login livre: o painel valida o ssid na Riot e acha (ou cria) a conta pelo puuid.
      * Devolve (nome, chave). Lança [LoginInvalido] no 403; outras falhas viram IOException.
@@ -103,6 +111,9 @@ class PainelCliente(
             pediu = (r["pediu"] as? JsonPrimitive)?.booleanOrNull == true,
             esperando = (r["esperando"] as? JsonArray).orEmpty().map { it.jsonObject.run { ContaNova(texto("id"), texto("nome")) } },
             galeras = (r["galeras"] as? JsonArray).orEmpty().map { it.jsonObject.galera() },
+            chats = (r["chats"] as? JsonArray).orEmpty().map {
+                it.jsonObject.run { ResumoChat((this["galera"] as? JsonPrimitive)?.contentOrNull, getValue("naoLidas").jsonPrimitive.int, getValue("silenciada").jsonPrimitive.boolean) }
+            },
         )
     } catch (e: CancellationException) {
         throw e
@@ -203,13 +214,30 @@ class PainelCliente(
         null
     }
 
+    /** No chat, [SemPermissao] = não está nessa galera; enviar também lança [Recusado] e [MuitosPedidos]. */
+    override suspend fun lerChat(chave: String, galera: String?, depois: Long?, antes: Long?): PaginaChat {
+        val desde = listOfNotNull(depois?.let { "depois" to it }, antes?.let { "antes" to it }).toTypedArray()
+        return parsePaginaChat(postar("chat", *daGalera(galera), *desde, "chave" to chave, "acao" to "ler"))
+    }
+
+    override suspend fun enviarNoChat(chave: String, galera: String?, envio: String, campos: Map<String, Any>): Long =
+        postar("chat", *campos.toList().toTypedArray(), *daGalera(galera), "chave" to chave, "acao" to "enviar", "envio" to envio)
+            .getValue("id").jsonPrimitive.long
+
+    override suspend fun apagarDoChat(chave: String, galera: String?, id: Long): Boolean =
+        postar("chat", *daGalera(galera), "chave" to chave, "acao" to "apagar", "id" to id).getValue("ok").jsonPrimitive.boolean
+
+    suspend fun silenciarChat(chave: String, galera: String?, sim: Boolean) {
+        postar("chat", *daGalera(galera), "chave" to chave, "acao" to if (sim) "silenciar" else "ouvir")
+    }
+
     /** Sem o campo, o servidor responde pela principal. */
     private fun daGalera(id: String?): Array<Pair<String, Any>> = if (id == null) emptyArray() else arrayOf("galera" to id)
 
-    /** Valores [Int] vão como número no JSON; o resto como texto. */
+    /** Valores numéricos vão como número no JSON; o resto como texto. */
     private suspend fun postar(rota: String, vararg campos: Pair<String, Any>): JsonObject =
         withContext(Dispatchers.IO) {
-            val corpo = JsonObject(campos.associate { (k, v) -> k to if (v is Int) JsonPrimitive(v) else JsonPrimitive(v.toString()) }).toString()
+            val corpo = JsonObject(campos.associate { (k, v) -> k to if (v is Number) JsonPrimitive(v) else JsonPrimitive(v.toString()) }).toString()
             val pedido = Request.Builder()
                 .url("$base/api/app/$rota")
                 .post(corpo.toRequestBody("application/json".toMediaType()))
@@ -219,7 +247,7 @@ class PainelCliente(
                 when {
                     resp.code == 403 && (rota == "entrar" || rota == "atualizar") -> throw erro403(texto)
                     resp.code == 403 && rota in ROTAS_COM_PERMISSAO -> throw SemPermissao()
-                    resp.code == 409 && rota == "galera" -> throw Recusado(textoDoErro(texto))
+                    resp.code == 409 && (rota == "galera" || rota == "chat") -> throw Recusado(textoDoErro(texto))
                     resp.code == 429 -> throw MuitosPedidos()
                     resp.code == 410 && rota == "login-site" -> throw CodigoVencido()
                     resp.code == 404 && ehContaNaoEncontrada(texto) -> throw ContaNaoEncontrada()

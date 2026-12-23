@@ -215,11 +215,12 @@ private fun Cabecalho(p: Partida, aoVoltar: () -> Unit) {
             IconButton(onClick = aoVoltar) {
                 Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Voltar", tint = Texto)
             }
-            Column {
+            Column(Modifier.weight(1f)) {
                 Text(p.mapa, color = Texto, fontWeight = FontWeight.Bold, fontSize = 20.sp, maxLines = 1)
                 val linha = listOfNotNull(p.modo, p.inicio?.let(::horarioPartida)).joinToString(" · ")
                 Text(linha, color = Texto.copy(alpha = 0.8f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+            BotaoMandarNoChat(mapOf("tipo" to "partida", "partida" to p.id))
         }
         Row(
             Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(16.dp),

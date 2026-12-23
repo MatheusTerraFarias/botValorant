@@ -241,6 +241,14 @@ private fun Topo(
     aoDesconectar: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
+    var escolhendo by remember { mutableStateOf(false) }
+    val mandarNoChat = LocalCompartilhar.current
+    if (escolhendo && pronta != null && mandarNoChat != null) {
+        EscolherOpcao("Qual skin?", opcoesDaLoja(pronta), "", { escolhendo = false }) {
+            escolhendo = false
+            mandarNoChat(it.campos)
+        }
+    }
     val falta = pronta?.let { restante(it.loja.diariaSegundos, it.carregadaEm) }
     TopoJogador(
         nick = nome,
@@ -265,6 +273,15 @@ private fun Topo(
                         aoCompartilhar?.invoke()
                     },
                 )
+                if (mandarNoChat != null && pronta != null) {
+                    DropdownMenuItem(
+                        text = { Text("Mandar uma skin no chat", color = Texto) },
+                        onClick = {
+                            menu = false
+                            escolhendo = true
+                        },
+                    )
+                }
                 DropdownMenuItem(
                     text = { Text("Configurações", color = Texto) },
                     onClick = {
@@ -305,6 +322,10 @@ private fun Aviso(titulo: String, texto: String, botao: String, aoClicar: () -> 
         item { Text(texto, color = TextoFraco, textAlign = TextAlign.Center) }
         item { Button(onClick = aoClicar) { Text(botao) } }
     }
+}
+
+internal fun opcoesDaLoja(p: EstadoLoja.Pronta): List<Opcao> = p.loja.diaria.map {
+    Opcao(nomeSkin(p.skins[it.id]), precoVp(it.preco), p.skins[it.id]?.imagem, mapOf("tipo" to "loja", "skin" to it.id))
 }
 
 /** Segundos que faltam, atualizado a cada segundo. */

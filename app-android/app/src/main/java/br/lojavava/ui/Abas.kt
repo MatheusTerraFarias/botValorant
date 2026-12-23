@@ -8,6 +8,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
@@ -51,15 +58,17 @@ enum class Aba(val rotulo: String, val icone: ImageVector) {
 }
 
 /** Conteúdo da [atual] em cima e a barra de abas embaixo. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun Abas(atual: Aba, aoEscolher: (Aba) -> Unit, conteudo: @Composable (Aba) -> Unit) {
+fun Abas(atual: Aba, naoLidas: Int, aoEscolher: (Aba) -> Unit, conteudo: @Composable (Aba) -> Unit) {
     Column(Modifier.fillMaxSize().background(Fundo)) {
         // A aba nova entra deslizando para o lado de onde ela fica na barra.
         val ultima = remember { intArrayOf(atual.ordinal) }
         val dir = if (atual.ordinal >= ultima[0]) 1 else -1
         SideEffect { ultima[0] = atual.ordinal }
         Box(Modifier.weight(1f).fillMaxWidth().entradaLateral(atual, dir)) { conteudo(atual) }
-        BarraInferior(atual, aoEscolher)
+        // Com o teclado aberto, o espaço é de quem está escrevendo.
+        if (!WindowInsets.isImeVisible) BarraInferior(atual, naoLidas, aoEscolher)
     }
 }
 
@@ -68,19 +77,19 @@ fun Abas(atual: Aba, aoEscolher: (Aba) -> Unit, conteudo: @Composable (Aba) -> U
  * atual ganha uma faixa vermelha inclinada no topo, o ícone em vermelho e o nome em destaque.
  */
 @Composable
-private fun BarraInferior(atual: Aba, aoEscolher: (Aba) -> Unit) {
+private fun BarraInferior(atual: Aba, naoLidas: Int, aoEscolher: (Aba) -> Unit) {
     val forma = FormaCortada(14.dp)
     Box(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp)) {
         Row(
             Modifier.fillMaxWidth().height(62.dp).clip(forma).background(Cartao).border(1.dp, Borda, forma),
         ) {
-            Aba.entries.forEach { aba -> ItemBarra(aba, aba == atual, Modifier.weight(1f).fillMaxHeight()) { aoEscolher(aba) } }
+            Aba.entries.forEach { aba -> ItemBarra(aba, aba == atual, if (aba == Aba.Galera) naoLidas else 0, Modifier.weight(1f).fillMaxHeight()) { aoEscolher(aba) } }
         }
     }
 }
 
 @Composable
-private fun ItemBarra(aba: Aba, ativa: Boolean, modifier: Modifier, aoTocar: () -> Unit) {
+private fun ItemBarra(aba: Aba, ativa: Boolean, naoLidas: Int, modifier: Modifier, aoTocar: () -> Unit) {
     val faixa by animateFloatAsState(if (ativa) 1f else 0f, tween(if (efeitosLigados) 240 else 0), label = "faixa")
     // Sem o retângulo cinza do toque: a troca de cor e a faixa já mostram qual aba está ativa.
     Box(modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = aoTocar), contentAlignment = Alignment.Center) {
@@ -93,7 +102,11 @@ private fun ItemBarra(aba: Aba, ativa: Boolean, modifier: Modifier, aoTocar: () 
             )
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Icon(aba.icone, contentDescription = null, tint = if (ativa) AcentoVal else TextoFraco)
+            BadgedBox(badge = {
+                if (naoLidas > 0) {
+                    Badge(Modifier.semantics { contentDescription = "$naoLidas mensagens não lidas" }, containerColor = AcentoVal, contentColor = Color.White) { Text(if (naoLidas > 99) "99+" else "$naoLidas") }
+                }
+            }) { Icon(aba.icone, contentDescription = null, tint = if (ativa) AcentoVal else TextoFraco) }
             Text(
                 aba.rotulo,
                 fontSize = 11.sp,

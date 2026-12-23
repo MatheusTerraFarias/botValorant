@@ -28,6 +28,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -48,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import br.lojavava.BuildConfig
 import br.lojavava.Fluxo
+import br.lojavava.galera.ChatViewModel
 import br.lojavava.galera.ConviteGalera
 import br.lojavava.galera.Membro
 import br.lojavava.galera.nomeMembro
@@ -55,6 +57,29 @@ import br.lojavava.galera.textoDoConvite
 import kotlinx.coroutines.launch
 
 private const val PRINCIPAL = "HavenHub"
+
+/** As galeras da pessoa: id (null = a principal) e nome. */
+internal fun galerasPara(fluxo: Fluxo): List<Pair<String?, String>> =
+    (if (fluxo.contaAtiva) listOf(null to PRINCIPAL) else emptyList()) + fluxo.galeras.map { it.id to it.nome }
+
+/** "Mandar no chat" de qualquer tela ([pode] = as partidas dela são da própria pessoa): a pessoa escolhe a galera, e só então o cartão vai. */
+@Composable
+internal fun ComCompartilhar(fluxo: Fluxo, chat: ChatViewModel, pode: Boolean, conteudo: @Composable () -> Unit) {
+    val ctx = LocalContext.current
+    val escopo = rememberCoroutineScope()
+    var campos by remember { mutableStateOf<Map<String, Any>?>(null) }
+    val galeras = galerasPara(fluxo)
+    CompositionLocalProvider(LocalCompartilhar provides if (!pode || galeras.isEmpty()) null else ({ campos = it }), content = conteudo)
+    campos?.let { c ->
+        EscolherOpcao("Mandar para qual galera?", galeras.map { (id, nome) -> Opcao(nome, null, null, mapOf("galera" to id.orEmpty())) }, "", { campos = null }) { o ->
+            campos = null
+            escopo.launch {
+                val erro = chat.compartilhar((o.campos["galera"] as String).ifEmpty { null }, c)
+                Toast.makeText(ctx, erro ?: "Mandado no chat de ${o.titulo}.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+}
 
 /** As janelas que o topo da Galera abre. */
 private enum class Janela { Criar, Convite, Trocar, Remover, Passar, Largar }
@@ -68,8 +93,7 @@ fun TopoGaleras(fluxo: Fluxo, membros: List<Membro>, aoMudar: () -> Unit, aoAbri
     var trocando by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var janela by rememberSaveable { mutableStateOf<Janela?>(null) }
-    val opcoes: List<Pair<String?, String>> =
-        (if (fluxo.contaAtiva) listOf(null to PRINCIPAL) else emptyList()) + fluxo.galeras.map { it.id to it.nome }
+    val opcoes = galerasPara(fluxo)
     val pedidos = if (atual == null && fluxo.podeNotificar) fluxo.esperando.size else 0
 
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 4.dp)) {
@@ -87,7 +111,7 @@ fun TopoGaleras(fluxo: Fluxo, membros: List<Membro>, aoMudar: () -> Unit, aoAbri
             )
             DropdownMenu(expanded = trocando, onDismissRequest = { trocando = false }, containerColor = Cartao) {
                 for ((id, nome) in opcoes) {
-                    ItemMenu(nome, if (id == atual?.id) Destaque else Texto) {
+                    ItemMenu(nome + contagem(fluxo.naoLidas(id)), if (id == atual?.id) Destaque else Texto) {
                         trocando = false
                         fluxo.abrirGalera(id)
                     }
@@ -123,6 +147,13 @@ fun TopoGaleras(fluxo: Fluxo, membros: List<Membro>, aoMudar: () -> Unit, aoAbri
                     ItemMenu("Apagar a galera", Perigo) { abrir(Janela.Largar) }
                 } else if (atual != null) {
                     ItemMenu("Sair da galera", Perigo) { abrir(Janela.Largar) }
+                }
+                if (atual != null || fluxo.contaAtiva) {
+                    val mudo = fluxo.silenciada(atual?.id)
+                    ItemMenu(if (mudo) "Voltar a avisar do chat" else "Silenciar o chat") {
+                        menu = false
+                        escopo.launch { Toast.makeText(ctx, fluxo.silenciar(atual?.id, !mudo), Toast.LENGTH_LONG).show() }
+                    }
                 }
                 ItemMenu("Criar uma galera") { abrir(Janela.Criar) }
                 ItemMenu("Tenho um convite") { abrir(Janela.Convite) }
@@ -168,6 +199,9 @@ fun TopoGaleras(fluxo: Fluxo, membros: List<Membro>, aoMudar: () -> Unit, aoAbri
         null -> Unit
     }
 }
+
+/** " (3)", ou nada; o servidor conta até 100. */
+internal fun contagem(n: Int): String = if (n == 0) "" else if (n > 99) " (99+)" else " ($n)"
 
 @Composable
 private fun ItemMenu(texto: String, cor: Color = Texto, aoTocar: () -> Unit) =
