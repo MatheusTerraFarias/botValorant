@@ -9,6 +9,7 @@ import {
   inserirContaPuuid,
   contasEsperando,
   decidirConta,
+  pedirEntrada,
 } from "./contas";
 import { entrarNaRiot } from "./riot";
 import { gerarChaveApp, hashChave } from "./chave-app";
@@ -86,13 +87,9 @@ export async function entrar(entrada: unknown): Promise<Resposta> {
     if (nome === null) {
       const novo = riot.nome ?? "Jogador";
       // Outro pedido pode ter criado a conta agora (unique do puuid): relê e assume.
-      if (await inserirContaPuuid(novo, riot.puuid, riot.ssid, hash)) {
-        nome = novo;
-        // O aviso é extra: sem ele, a conta ainda aparece para quem administra ao abrir o app.
-        await criarPedidoPush("conta_nova", null).catch(falha);
-      } else {
-        nome = await assumirContaPorPuuid(riot.puuid, riot.ssid, hash);
-      }
+      nome = (await inserirContaPuuid(novo, riot.puuid, riot.ssid, hash))
+        ? novo
+        : await assumirContaPorPuuid(riot.puuid, riot.ssid, hash);
     }
     if (nome === null) return FALHA;
     return { status: 200, corpo: { nome, chave } };
@@ -125,7 +122,7 @@ export async function atualizar(entrada: unknown): Promise<Resposta> {
   }
 }
 
-/** Quem aprova conta nova: as mesmas contas que podem avisar o grupo, enquanto ativas. */
+/** Quem aprova a entrada na Galera: as mesmas contas que podem avisar o grupo, enquanto ativas. */
 const administra = (c: { ativo: boolean; pode_notificar: boolean }) => c.ativo && c.pode_notificar === true;
 
 export async function estado(entrada: unknown): Promise<Resposta> {
@@ -137,7 +134,7 @@ export async function estado(entrada: unknown): Promise<Resposta> {
     return {
       status: 200,
       corpo: {
-        nome: conta.nome, status: conta.status, ativo: conta.ativo, podeNotificar: conta.pode_notificar === true,
+        nome: conta.nome, status: conta.status, ativo: conta.ativo, pediu: conta.esperando, podeNotificar: conta.pode_notificar === true,
         ...(administra(conta) && { esperando: await contasEsperando() }),
       },
     };
@@ -232,7 +229,25 @@ export async function loginSite(entrada: unknown): Promise<Resposta> {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Aprova ou recusa uma conta nova. `ok: false` = o outro administrador já decidiu. */
+/** O botão "Pedir para entrar" da Galera: avisa quem administra. Quem foi recusado pode insistir, mas pouco. */
+export async function pedirParaEntrar(entrada: unknown): Promise<Resposta> {
+  const chave = lerChave(entrada);
+  if (!chave) return INVALIDO;
+  try {
+    const conta = await contaPorChave(hashChave(chave));
+    if (!conta) return NAO_ENCONTRADA;
+    if (!conta.ativo && !conta.esperando) {
+      if (!(await dentroDoLimite(`pedir-galera:${conta.id}`, 2, 86400))) return { status: 429, corpo: { erro: MUITAS } };
+      // O aviso é extra: sem ele, o pedido ainda aparece para quem administra ao abrir o app.
+      if (await pedirEntrada(conta.id)) await criarPedidoPush("conta_nova", conta.id).catch(falha);
+    }
+    return { status: 200, corpo: { ok: true } };
+  } catch (e) {
+    return falha(e);
+  }
+}
+
+/** Aprova ou recusa quem pediu para entrar. `ok: false` = o outro administrador já decidiu. */
 export async function decidirContaNova(entrada: unknown): Promise<Resposta> {
   const chave = lerChave(entrada);
   const alvo = campo(entrada, "conta");

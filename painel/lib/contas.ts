@@ -39,12 +39,22 @@ export async function alternarAtivo(id: string, ativo: boolean): Promise<void> {
   await chamar(filtroId(id), { method: "PATCH", body: { ativo, esperando: false }, minimal: true });
 }
 
-/** Contas novas que ninguém aprovou nem recusou ainda. */
+/** Quem pediu para entrar na Galera e ainda não teve resposta. */
 export async function contasEsperando(): Promise<{ id: string; nome: string }[]> {
   return (await chamar("?esperando=eq.true&select=id,nome&order=criado_em.asc")).json();
 }
 
-/** Aprova ou recusa uma conta nova; false se alguém já decidiu (ou ela não existe mais). */
+/** Marca o pedido para entrar na Galera; false se já estava marcado ou a conta já entrou. */
+export async function pedirEntrada(id: string): Promise<boolean> {
+  const res = await chamar(`${filtroId(id)}&ativo=eq.false&esperando=eq.false&select=id`, {
+    method: "PATCH",
+    body: { esperando: true },
+    representation: true,
+  });
+  return ((await res.json()) as unknown[]).length > 0;
+}
+
+/** Aprova ou recusa quem pediu; false se alguém já decidiu (ou ela não existe mais). */
 export async function decidirConta(id: string, aprovar: boolean): Promise<boolean> {
   const res = await chamar(`${filtroId(id)}&esperando=eq.true&select=id`, {
     method: "PATCH",
@@ -104,14 +114,14 @@ export async function inserirContaPuuid(
 ): Promise<boolean> {
   const res = await chamar("", {
     method: "POST",
-    body: { nome, puuid, ssid, status: "novo", ativo: false, esperando: true, chave_app_hash: hash },
+    body: { nome, puuid, ssid, status: "novo", ativo: false, chave_app_hash: hash },
     minimal: true,
     aceitar: [409],
   });
   return res.status !== 409;
 }
 
-type ContaDaChave = { id: string; nome: string; status: Conta["status"]; ativo: boolean; pode_notificar: boolean };
+type ContaDaChave = { id: string; nome: string; status: Conta["status"]; ativo: boolean; esperando: boolean; pode_notificar: boolean };
 
 /**
  * A conta de uma chave do app. Cada aparelho tem a sua chave (tabela `chaves_app`, até 5 por conta),
@@ -120,7 +130,7 @@ type ContaDaChave = { id: string; nome: string; status: Conta["status"]; ativo: 
 export async function contaPorChave(hash: string): Promise<ContaDaChave | null> {
   const res = await chamarSb(
     "chaves_app",
-    `?hash=eq.${encodeURIComponent(hash)}&select=contas(id,nome,status,ativo,pode_notificar)`,
+    `?hash=eq.${encodeURIComponent(hash)}&select=contas(id,nome,status,ativo,esperando,pode_notificar)`,
   );
   const linhas = (await res.json()) as { contas: ContaDaChave | null }[];
   return linhas[0]?.contas ?? null;

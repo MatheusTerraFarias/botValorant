@@ -81,6 +81,7 @@ import br.lojavava.perfil.EstatisticasViewModel
 import br.lojavava.perfil.juntarPartidas
 import br.lojavava.ui.EstatisticasTela
 import br.lojavava.ui.TemporadaTela
+import br.lojavava.ui.ForaDaGalera
 import br.lojavava.ui.GaleraTela
 import br.lojavava.ui.PerfilTela
 import br.lojavava.perfil.PerfilViewModel
@@ -117,7 +118,6 @@ import br.lojavava.painel.MuitosPedidos
 import br.lojavava.painel.ContaNova
 import br.lojavava.painel.SemPermissao
 import br.lojavava.push.registrarDispositivo
-import br.lojavava.ui.AguardandoAprovacao
 import br.lojavava.ui.AprovarConta
 import br.lojavava.ui.SecaoAvisarGrupo
 import br.lojavava.ui.SecaoEntrarNoSite
@@ -273,11 +273,31 @@ class Fluxo(app: Application) : AndroidViewModel(app) {
     var podeNotificar by mutableStateOf(false)
         private set
 
-    /** A conta está ativa no grupo; conta nova (ou pausada) espera a aprovação e não vê a Galera. */
+    /** A conta está ativa no grupo; quem não foi aceito não vê a Galera. */
     var contaAtiva by mutableStateOf(true)
         private set
 
-    /** Contas novas esperando a decisão de quem administra (vazio para os outros). */
+    /** Já pediu para entrar na Galera e ainda não teve resposta. */
+    var pediuGalera by mutableStateOf(false)
+        private set
+
+    /** Pede para entrar na Galera; devolve o texto para mostrar. */
+    suspend fun pedirGalera(): String {
+        val chave = guardado.chave ?: return "Entre na sua conta primeiro."
+        return try {
+            painel.pedirParaEntrar(chave)
+            pediuGalera = true
+            "Pedido enviado."
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: MuitosPedidos) {
+            "Você já pediu hoje. Tente de novo amanhã."
+        } catch (_: Exception) {
+            "Não deu para pedir agora. Tente de novo."
+        }
+    }
+
+    /** Quem pediu para entrar na Galera, para quem administra responder (vazio para os outros). */
     var esperando by mutableStateOf(emptyList<ContaNova>())
         private set
 
@@ -321,6 +341,7 @@ class Fluxo(app: Application) : AndroidViewModel(app) {
             podeNotificar = estado?.podeNotificar == true
             if (estado != null) {
                 contaAtiva = estado.ativo
+                pediuGalera = estado.pediu
                 esperando = estado.esperando
             }
         }
@@ -353,6 +374,8 @@ class Fluxo(app: Application) : AndroidViewModel(app) {
             throw e
         } catch (_: CodigoVencido) {
             "Esse código venceu. Gere outro no site."
+        } catch (_: SemPermissao) {
+            "O QR code é só para quem já está na Galera. No site, use Entrar com a conta Riot."
         } catch (_: MuitosPedidos) {
             "Muitas tentativas. Espere 10 minutos."
         } catch (_: Exception) {
@@ -416,6 +439,7 @@ class Fluxo(app: Application) : AndroidViewModel(app) {
         diagnostico.registrar("login apagado: $motivo")
         podeNotificar = false
         esperando = emptyList()
+        pediuGalera = false
         contaAtiva = true
         pararAbas()
         guardado.limpar()
@@ -828,7 +852,7 @@ fun App(fluxo: Fluxo) {
                                 galera::partidasDe,
                                 { id, rr, puuid -> perfil.partida(id, rr, puuid) },
                             )
-                            if (!fluxo.contaAtiva) AguardandoAprovacao()
+                            if (!fluxo.contaAtiva) ForaDaGalera(fluxo.pediuGalera, fluxo::pedirGalera)
                         }
                         Aba.Perfil -> {
                             // Só ao abrir a aba: são ~12 chamadas à Riot; uma vez por login.

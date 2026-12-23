@@ -18,11 +18,11 @@ val NOVIDADES: List<Novidade> = listOf(
     Novidade(
         codigo = 33,
         versao = "1.15.0",
-        titulo = "Aprovar conta nova pelo app",
+        titulo = "Pedir para entrar na Galera",
         secoes = listOf(
             "Novo" to listOf(
-                "Quando alguém entra pela primeira vez, os administradores recebem uma notificação e aprovam ou recusam no próprio app.",
-                "Quem foi aprovado vê a Galera assim que voltar ao app.",
+                "Quem ainda não está na Galera pode tocar em Pedir para entrar. Os administradores recebem uma notificação e respondem no próprio app.",
+                "Quem foi aceito vê a Galera assim que voltar ao app.",
             ),
         ),
     ),

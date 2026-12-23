@@ -332,7 +332,7 @@ const val AVISO_CONTA_NOVA = "conta_nova"
 /**
  * Roda na hora, empurrado pelo servidor: "loja" confere a loja e avisa (o bot já mandou as imagens, então a loja
  * nova já está na Riot); "atualizacao" avisa se há versão mais nova que a instalada; "login" avisa que o bot perdeu o login desta conta;
- * "conta_nova" (só para quem administra) avisa que alguém espera aprovação.
+ * "conta_nova" (só para quem administra) avisa que alguém pediu para entrar na Galera.
  */
 class AvisoAgora(contexto: Context, params: WorkerParameters) : CoroutineWorker(contexto, params) {
     override suspend fun doWork(): Result {
@@ -343,7 +343,7 @@ class AvisoAgora(contexto: Context, params: WorkerParameters) : CoroutineWorker(
                 AVISO_ATUALIZACAO -> verificarAtualizacao(ctx)
                 // Mesmo texto do aviso local: se os dois saírem na mesma noite, um substitui o outro.
                 AVISO_LOGIN -> if (avisosConfig(ctx).login) mostrarAviso(ctx, MSG_LOGIN_EXPIROU, CANAL_LOGIN, "Login")
-                AVISO_CONTA_NOVA -> mostrarAviso(ctx, "👋 Conta nova esperando aprovação. Abra o app para aprovar ou recusar.", CANAL_CONTA_NOVA, "Conta nova")
+                AVISO_CONTA_NOVA -> mostrarAviso(ctx, "👋 Alguém pediu para entrar na Galera. Abra o app para responder.", CANAL_CONTA_NOVA, "Pedidos para entrar")
             }
         } catch (e: CancellationException) {
             throw e

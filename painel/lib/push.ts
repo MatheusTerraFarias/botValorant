@@ -12,7 +12,7 @@ export async function registrarDispositivo(token: string, contaId: string): Prom
 }
 
 /** Cria o pedido de aviso que o bot vai empurrar (processa a cada minuto): "atualizacao" para todos, "conta_nova" só para quem administra. */
-export async function criarPedidoPush(tipo: "atualizacao" | "conta_nova", contaId: string | null): Promise<void> {
+export async function criarPedidoPush(tipo: "atualizacao" | "conta_nova", contaId: string): Promise<void> {
   await chamar("pedidos_push", "", { method: "POST", body: { tipo, conta_id: contaId }, minimal: true });
 }
 

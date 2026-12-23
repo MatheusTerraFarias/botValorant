@@ -133,6 +133,25 @@ class PainelClienteTest {
     }
 
     @Test
+    fun pedirParaEntrarEOEstadoDoPedido() = runTest {
+        servidor.enqueue(MockResponse().setBody("""{"ok":true}"""))
+        cliente.pedirParaEntrar("CHAVE")
+        assertEquals("/api/app/pedir-galera", servidor.takeRequest().path)
+        servidor.enqueue(MockResponse().setBody("""{"nome":"Z","status":"ok","ativo":false,"pediu":true}"""))
+        assertTrue(cliente.estado("CHAVE")!!.pediu)
+    }
+
+    @Test
+    fun loginSite403EhSemPermissao() = runTest {
+        servidor.enqueue(MockResponse().setResponseCode(403).setBody("""{"erro":"conta inativa"}"""))
+        try {
+            cliente.loginSite("CHAVE", "ABCD2345")
+            fail("deveria lançar SemPermissao")
+        } catch (_: SemPermissao) {
+        }
+    }
+
+    @Test
     fun decidirContaMandaADecisaoEDizSeValeu() = runTest {
         servidor.enqueue(MockResponse().setBody("""{"ok":true}"""))
         assertTrue(cliente.decidirConta("CHAVE", "c9", aprovar = true))

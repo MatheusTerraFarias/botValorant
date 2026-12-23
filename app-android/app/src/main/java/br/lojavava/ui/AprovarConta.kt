@@ -14,7 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.launch
 
-/** Pergunta a quem administra se a conta nova [nome] entra no grupo. [aoDecidir] salva e devolve o texto do resultado. */
+/** Pergunta a quem administra se [nome], que pediu para entrar, é aceito na Galera. [aoDecidir] salva e devolve o texto do resultado. */
 @Composable
 fun AprovarConta(nome: String, aoDeixarParaDepois: () -> Unit, aoDecidir: suspend (aprovar: Boolean) -> String) {
     val ctx = LocalContext.current

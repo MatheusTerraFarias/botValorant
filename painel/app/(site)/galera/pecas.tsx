@@ -20,7 +20,7 @@ export async function PaginaGalera({ children }: { children: (contaId: string) =
         {ehVisita(conta.id) || !conta.ativo ? (
           <>
             <h1>Galera</h1>
-            <Aviso><p>A Galera é só para quem já foi aprovado no grupo. Entre no app com a sua conta e peça para o wmxz ou o Zeeus ativarem. Enquanto isso, o resto do site funciona normalmente.</p></Aviso>
+            <Aviso><p>A Galera é só para quem foi aceito no grupo. Para pedir, entre no app com a sua conta, abra a Galera e toque em Pedir para entrar. O resto do site funciona normalmente.</p></Aviso>
           </>
         ) : children(conta.id)}
       </main>

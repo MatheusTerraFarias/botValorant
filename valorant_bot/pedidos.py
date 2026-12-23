@@ -112,7 +112,7 @@ def main() -> int:
         RepoPedidos(cfg.sb_url, cfg.sb_key),
         lambda: rodar(cfg.repo, cfg.wpp, cfg.grupo, forcar_acessorios=True, historico=historico, stats=repo_stats),
     )
-    # Avisos pedidos pelo app: versão nova (para todos) e conta nova esperando aprovação (só quem administra).
+    # Avisos pedidos pelo app: versão nova (para todos) e alguém pediu para entrar na Galera (só quem administra).
     push = criar_push(Path(__file__).resolve().parent.parent, cfg.sb_url, cfg.sb_key)
     if push is not None:
         for tipo in (TIPO_ATUALIZACAO, TIPO_CONTA_NOVA):

@@ -17,6 +17,7 @@ const m = vi.hoisted(() => ({
   dentroDoLimite: vi.fn(async () => true),
   contasEsperando: vi.fn(),
   decidirConta: vi.fn(),
+  pedirEntrada: vi.fn(),
 }));
 vi.mock("./convites", async () => {
   const real = await vi.importActual<typeof import("./convites")>("./convites");
@@ -31,6 +32,7 @@ vi.mock("./contas", () => ({
   inserirContaPuuid: vi.fn(),
   contasEsperando: m.contasEsperando,
   decidirConta: m.decidirConta,
+  pedirEntrada: m.pedirEntrada,
 }));
 vi.mock("./push", () => ({
   registrarDispositivo: m.registrarDispositivo,
@@ -42,7 +44,7 @@ vi.mock("./limite", () => ({ MUITAS: "calma", dentroDoLimite: m.dentroDoLimite }
 vi.mock("./historico", () => ({ historicoDaConta: m.historicoDaConta }));
 vi.mock("./grupo", () => ({ grupoDoBot: m.grupoDoBot, partidasDoMembro: m.partidasDoMembro }));
 
-import { conectar, atualizar, estado, historico, grupo, partidasMembro, dispositivo, avisarAtualizacao, loginSite, decidirContaNova } from "./app-api";
+import { conectar, atualizar, estado, historico, grupo, partidasMembro, dispositivo, avisarAtualizacao, loginSite, decidirContaNova, pedirParaEntrar } from "./app-api";
 import { hashChave } from "./chave-app";
 
 const ssid = "x".repeat(40);
@@ -121,10 +123,10 @@ describe("atualizar", () => {
 describe("estado", () => {
   const chave = "k".repeat(43);
   it("repassa a conta", async () => {
-    m.contaPorChave.mockResolvedValue({ id: "c1", nome: "Ana", status: "expirado", ativo: false, pode_notificar: false });
+    m.contaPorChave.mockResolvedValue({ id: "c1", nome: "Ana", status: "expirado", ativo: false, esperando: true, pode_notificar: false });
     expect(await estado({ chave })).toEqual({
       status: 200,
-      corpo: { nome: "Ana", status: "expirado", ativo: false, podeNotificar: false },
+      corpo: { nome: "Ana", status: "expirado", ativo: false, pediu: true, podeNotificar: false },
     });
   });
   it("quem administra sabe que pode avisar e quem está esperando", async () => {
@@ -307,6 +309,35 @@ describe("avisarAtualizacao", () => {
   it("chave desconhecida dá 404", async () => {
     m.contaPorChave.mockResolvedValue(null);
     expect((await avisarAtualizacao({ chave })).status).toBe(404);
+  });
+});
+
+describe("pedirParaEntrar", () => {
+  const chave = "k".repeat(43);
+  const fora = { id: "c9", nome: "Zeus", status: "ok", ativo: false, esperando: false, pode_notificar: false };
+  it("marca o pedido e avisa quem administra; sem o aviso, o pedido vale igual", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    m.contaPorChave.mockResolvedValue(fora);
+    m.dentroDoLimite.mockResolvedValue(true);
+    m.pedirEntrada.mockResolvedValue(true);
+    m.criarPedidoPush.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("fora"));
+    for (let i = 0; i < 2; i++) expect(await pedirParaEntrar({ chave })).toEqual({ status: 200, corpo: { ok: true } });
+    expect(m.dentroDoLimite).toHaveBeenCalledWith("pedir-galera:c9", 2, 86400);
+    expect(m.criarPedidoPush).toHaveBeenCalledWith("conta_nova", "c9");
+  });
+  it("quem já pediu ou já entrou não avisa de novo; pedidos demais no mesmo dia: 429", async () => {
+    m.contaPorChave.mockResolvedValueOnce({ ...fora, esperando: true }).mockResolvedValueOnce({ ...fora, ativo: true });
+    for (let i = 0; i < 2; i++) expect((await pedirParaEntrar({ chave })).status).toBe(200);
+    m.contaPorChave.mockResolvedValue(fora);
+    m.dentroDoLimite.mockResolvedValue(false);
+    expect((await pedirParaEntrar({ chave })).status).toBe(429);
+    expect(m.pedirEntrada).not.toHaveBeenCalled();
+    expect(m.criarPedidoPush).not.toHaveBeenCalled();
+  });
+  it("chave torta 400, desconhecida 404", async () => {
+    expect((await pedirParaEntrar({ chave: "x" })).status).toBe(400);
+    m.contaPorChave.mockResolvedValue(null);
+    expect((await pedirParaEntrar({ chave })).status).toBe(404);
   });
 });
 

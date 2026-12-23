@@ -10,6 +10,7 @@ import {
   alternarAtivo,
   contasEsperando,
   decidirConta,
+  pedirEntrada,
 } from "./contas";
 
 const fetchMock = vi.fn();
@@ -68,6 +69,15 @@ describe("aprovação de conta nova", () => {
     fetchMock.mockResolvedValue(new Response('[{"id":"c9","nome":"Zeus"}]', { status: 200 }));
     expect(await contasEsperando()).toEqual([{ id: "c9", nome: "Zeus" }]);
     expect(fetchMock.mock.calls[0][0]).toContain("?esperando=eq.true&select=id,nome&");
+  });
+  it("pedir para entrar só vale para quem está fora e ainda não pediu", async () => {
+    fetchMock.mockResolvedValueOnce(new Response('[{"id":"c9"}]', { status: 200 }));
+    expect(await pedirEntrada("c9")).toBe(true);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toContain("id=eq.c9&ativo=eq.false&esperando=eq.false");
+    expect(JSON.parse(init.body)).toEqual({ esperando: true });
+    fetchMock.mockResolvedValueOnce(new Response("[]", { status: 200 }));
+    expect(await pedirEntrada("c9")).toBe(false);
   });
   it("decidir só pega conta que ainda espera", async () => {
     fetchMock.mockResolvedValueOnce(new Response('[{"id":"c9"}]', { status: 200 }));

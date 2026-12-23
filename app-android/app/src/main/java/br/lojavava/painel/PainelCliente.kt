@@ -31,7 +31,9 @@ data class Conectado(val nome: String, val chave: String)
 
 data class Estado(
     val nome: String, val status: String, val ativo: Boolean, val podeNotificar: Boolean = false,
-    /** Contas novas para aprovar; o servidor só manda para quem administra. */
+    /** Pediu para entrar na Galera e ainda não teve resposta. */
+    val pediu: Boolean = false,
+    /** Quem pediu para entrar; o servidor só manda para quem administra. */
     val esperando: List<ContaNova> = emptyList(),
 )
 
@@ -43,7 +45,9 @@ class LoginInvalido : Exception("Login inválido")
 /** Reconexão com uma conta Riot diferente da conta da chave (403 em `atualizar`); [nome] = conta certa. */
 class OutraContaRiot(val nome: String) : Exception("Outra conta Riot")
 
-/** A conta não administra o grupo (403 em `avisar-atualizacao` e `decidir-conta`). */
+private val ROTAS_COM_PERMISSAO = setOf("avisar-atualizacao", "decidir-conta", "login-site")
+
+/** A conta não administra o grupo ou, em `login-site`, ainda não entrou na Galera (403 em [ROTAS_COM_PERMISSAO]). */
 class SemPermissao : Exception("Sem permissão")
 
 /** Tentativas demais em pouco tempo (429). */
@@ -88,6 +92,7 @@ class PainelCliente(
         Estado(
             r.texto("nome"), r.texto("status"), r.getValue("ativo").jsonPrimitive.boolean,
             podeNotificar = (r["podeNotificar"] as? JsonPrimitive)?.booleanOrNull == true,
+            pediu = (r["pediu"] as? JsonPrimitive)?.booleanOrNull == true,
             esperando = (r["esperando"] as? JsonArray).orEmpty().map { it.jsonObject.run { ContaNova(texto("id"), texto("nome")) } },
         )
     } catch (e: CancellationException) {
@@ -111,14 +116,19 @@ class PainelCliente(
         postar("avisar-atualizacao", "chave" to chave)
     }
 
-    /** Aprova ou recusa uma conta nova; false se alguém já decidiu. Lança [SemPermissao] (403); outras falhas viram exceção. */
+    /** Pede para entrar na Galera. Lança [MuitosPedidos] (429); outras falhas viram exceção. */
+    suspend fun pedirParaEntrar(chave: String) {
+        postar("pedir-galera", "chave" to chave)
+    }
+
+    /** Aprova ou recusa quem pediu; false se alguém já decidiu. Lança [SemPermissao] (403); outras falhas viram exceção. */
     suspend fun decidirConta(chave: String, conta: String, aprovar: Boolean): Boolean =
         postar("decidir-conta", "chave" to chave, "conta" to conta, "decisao" to if (aprovar) "aprovar" else "recusar")
             .getValue("ok").jsonPrimitive.boolean
 
     /**
-     * Libera o site, que mostra o [codigo], nesta conta. Lança [CodigoVencido] (410), [MuitosPedidos] (429) e [ContaNaoEncontrada] (404);
-     * outras falhas viram IOException.
+     * Libera o site, que mostra o [codigo], nesta conta. Lança [CodigoVencido] (410), [SemPermissao] (403), [MuitosPedidos] (429) e
+     * [ContaNaoEncontrada] (404);     * outras falhas viram IOException.
      */
     suspend fun loginSite(chave: String, codigo: String) {
         postar("login-site", "chave" to chave, "codigo" to codigo)
@@ -170,7 +180,7 @@ class PainelCliente(
                 val texto = resp.body?.string()
                 when {
                     resp.code == 403 && (rota == "entrar" || rota == "atualizar") -> throw erro403(texto)
-                    resp.code == 403 && (rota == "avisar-atualizacao" || rota == "decidir-conta") -> throw SemPermissao()
+                    resp.code == 403 && rota in ROTAS_COM_PERMISSAO -> throw SemPermissao()
                     resp.code == 429 -> throw MuitosPedidos()
                     resp.code == 410 && rota == "login-site" -> throw CodigoVencido()
                     resp.code == 404 && ehContaNaoEncontrada(texto) -> throw ContaNaoEncontrada()
