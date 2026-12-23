@@ -14,6 +14,7 @@ TIPO_ATUALIZACAO = "atualizacao"
 TIPO_LOGIN = "login"
 TIPO_CONTA_NOVA = "conta_nova"
 TIPO_GALERA_ENTROU = "galera_entrou"
+TIPO_CHAT = "chat"
 
 OK = "ok"
 INVALIDO = "invalido"  # o token não existe mais (app desinstalado): sai da tabela

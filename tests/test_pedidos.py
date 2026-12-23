@@ -210,8 +210,9 @@ def test_main_empurra_cada_tipo_para_a_sua_fila(monkeypatch):
     monkeypatch.setattr(pedidos, "criar_push", lambda *a: push)
     monkeypatch.setattr(pedidos, "processar", lambda repo, executar: filas.append(repo._tipo) or executar())
     monkeypatch.setattr(pedidos, "avisar_donos", lambda repo, p: filas.append(repo._tipo))
+    monkeypatch.setattr(pedidos, "avisar_chat", lambda url, key, p: filas.append("chat"))
     assert pedidos.main() == 0
-    assert filas == [{}, {"tipo": "eq.atualizacao"}, {"tipo": "eq.conta_nova"}, {"tipo": "eq.galera_entrou"}]
+    assert filas == [{}, {"tipo": "eq.atualizacao"}, {"tipo": "eq.conta_nova"}, {"tipo": "eq.galera_entrou"}, "chat"]
     assert enviados == ["atualizacao", "conta_nova"]
 
 
@@ -227,3 +228,21 @@ def test_avisar_donos_uma_vez_por_dono_e_so_a_ele():
     pedidos.avisar_donos(repo, SimpleNamespace(empurrar=lambda tipo, conta: enviados.append((tipo, conta))))
     assert sorted(enviados) == [("galera_entrou", "a"), ("galera_entrou", "b")]  # sem dono (None) iria para todos
     assert feitos == [1, 2, 3, 4]
+
+
+@responses.activate
+def test_chat_avisa_uma_vez_cada_conta_que_o_banco_devolver():
+    from types import SimpleNamespace
+
+    responses.add(responses.POST, f"{URL}/rest/v1/rpc/rodar_chat", json=["a", "b"])
+    enviados = []
+    pedidos.avisar_chat(URL, KEY, SimpleNamespace(empurrar=lambda tipo, conta: enviados.append((tipo, conta))))
+    assert enviados == [("chat", "a"), ("chat", "b")]
+    assert responses.calls[0].request.headers["apikey"] == KEY
+
+
+@responses.activate
+def test_chat_fora_do_ar_nao_derruba_o_bot(caplog):
+    responses.add(responses.POST, f"{URL}/rest/v1/rpc/rodar_chat", status=404)
+    pedidos.avisar_chat(URL, KEY, None)
+    assert "HTTPError" in caplog.text and URL not in caplog.text
