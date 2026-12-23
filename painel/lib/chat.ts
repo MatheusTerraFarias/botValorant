@@ -26,6 +26,12 @@ export function textoDaMensagem(v: unknown): string | null {
   return texto;
 }
 
+/** As skins da loja de hoje que o bot guardou; vazio se ele ainda não passou. */
+export async function diariaDeHoje(conta: string): Promise<{ id: string; preco: number }[]> {
+  const [loja] = await linhas<{ diaria: { id: string; preco: number }[] | null }>("historico_loja", `?conta_id=eq.${encodeURIComponent(conta)}&data=in.(${datasDaLoja().join(",")})&select=diaria&order=data.desc&limit=1`);
+  return loja?.diaria ?? [];
+}
+
 /** O cartão, montado com o que está no banco: do aparelho só vem QUAL partida ou skin. A exceção é a maestria, que o banco não tem. */
 async function montarCartao(conta: string, tipo: unknown, p: Record<string, unknown>): Promise<object | Resposta> {
   const da = `conta_id=eq.${encodeURIComponent(conta)}`;
@@ -50,8 +56,7 @@ async function montarCartao(conta: string, tipo: unknown, p: Record<string, unkn
   if (tipo === "loja") {
     const id = uuid(p.skin);
     if (!id) return INVALIDO;
-    const [loja] = await linhas<{ diaria: { id: string; preco: number }[] | null }>("historico_loja", `?${da}&data=in.(${datasDaLoja().join(",")})&select=diaria&order=data.desc&limit=1`);
-    const skin = loja?.diaria?.find((s) => s.id.toLowerCase() === id);
+    const skin = (await diariaDeHoje(conta)).find((s) => s.id.toLowerCase() === id);
     return skin ? { skin: id, preco: skin.preco } : recusa("Essa skin não está na sua loja de hoje no HavenHub. Se a loja acabou de virar, tente de novo daqui a pouco.");
   }
   if (tipo === "maestria") {

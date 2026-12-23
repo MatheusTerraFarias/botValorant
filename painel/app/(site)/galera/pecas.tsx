@@ -4,6 +4,7 @@ import { exigirConta } from "@/lib/exigir-conta";
 import { nomeMembro, temElo } from "@/lib/galera";
 import type { Membro } from "@/lib/grupo";
 import { FILTROS } from "@/lib/perfil/agregacoes";
+import { resumoDosChats } from "@/lib/chat";
 import { galerasDaConta } from "@/lib/galeras";
 import { ehVisita } from "@/lib/riot-cliente";
 import type { ContaSite } from "@/lib/sessao-site";
@@ -14,7 +15,7 @@ import { Topo } from "../topo";
 
 type Opcao = { id: string | null; nome: string };
 /** A galera aberta (id null = a principal, do WhatsApp) e as outras em que a pessoa está. */
-export type Aberta = { conta: ContaSite; id: string | null; nome: string; todas: Opcao[] };
+export type Aberta = { conta: ContaSite; id: string | null; nome: string; todas: Opcao[]; naoLidas: number };
 
 /** Endereço com só os parâmetros que têm valor. */
 export const endereco = (caminho: string, q: Record<string, string | null | false>) => {
@@ -25,7 +26,7 @@ export const endereco = (caminho: string, q: Record<string, string | null | fals
 /** Moldura das páginas da Galera: abre a pedida em `?g=`, se a pessoa está nela; senão, a primeira dela. */
 export async function PaginaGalera({ g, children }: { g?: string | string[]; children: (aberta: Aberta) => ReactNode }) {
   const conta = await exigirConta();
-  const proprias = ehVisita(conta.id) ? [] : await galerasDaConta(conta.id);
+  const [proprias, chats] = ehVisita(conta.id) ? [[], []] : await Promise.all([galerasDaConta(conta.id), resumoDosChats(conta.id)]);
   const todas: Opcao[] = [...(conta.ativo ? [{ id: null, nome: "HavenHub" }] : []), ...proprias.map(({ id, nome }) => ({ id, nome }))];
   const aberta = todas.find((x) => x.id !== null && x.id === g) ?? todas[0];
   return (
@@ -37,7 +38,7 @@ export async function PaginaGalera({ g, children }: { g?: string | string[]; chi
             <h1>Galera</h1>
             <Aviso><p>Você ainda não está em nenhuma galera. No app, abra a Galera para criar a sua ou entrar com um convite; depois, entre de novo aqui. O resto do site funciona normalmente.</p></Aviso>
           </>
-        ) : children({ conta, ...aberta, todas })}
+        ) : children({ conta, ...aberta, todas, naoLidas: chats.find((c) => c.galera === aberta.id)?.naoLidas ?? 0 })}
       </main>
       <Rodape />
     </>
@@ -78,11 +79,11 @@ export const EscolherModo = ({ modo, href }: { modo: string | null; href: (modo:
 );
 
 /** Título, troca de galera (só para quem está em mais de uma) e as abas. */
-export const TopoGalera = ({ aberta: { id: g, nome, todas }, em, href }: { aberta: Aberta; em: "ranking" | "hall"; href: (g: string | null) => string }) => (
+export const TopoGalera = ({ aberta: { id: g, nome, todas, naoLidas }, em, href }: { aberta: Aberta; em: "ranking" | "chat" | "hall"; href: (g: string | null) => string }) => (
   <>
     <h1>{g ? nome : "Galera"}</h1>
     {todas.length > 1 && <Abas rotulo="Trocar de galera" classe="modos" atual={g ?? "principal"} itens={todas.map((x) => ({ id: x.id ?? "principal", nome: x.nome, href: href(x.id) }))} />}
-    <Abas rotulo="Partes da galera" atual={em} itens={[{ id: "ranking", nome: "Ranking", href: endereco("/galera", { g }) }, { id: "hall", nome: "Hall da fama", href: endereco("/galera/hall", { g }) }]} />
+    <Abas rotulo="Partes da galera" atual={em} itens={[{ id: "ranking", nome: "Ranking", href: endereco("/galera", { g }) }, { id: "chat", nome: em === "chat" || !naoLidas ? "Chat" : `Chat (${naoLidas > 99 ? "99+" : naoLidas})`, href: endereco("/galera/chat", { g }) }, { id: "hall", nome: "Hall da fama", href: endereco("/galera/hall", { g }) }]} />
   </>
 );
 
