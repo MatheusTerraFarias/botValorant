@@ -84,14 +84,13 @@ fun SecaoDiagnostico(ultimo: String?) {
     }
 }
 
-/** Configurações > Sobre: quem fez e o e-mail de suporte (tocar abre o aplicativo de e-mail). */
+/** Configurações > Sobre: o e-mail de suporte (tocar abre o aplicativo de e-mail). */
 @Composable
 fun SecaoSobre() {
     val ctx = LocalContext.current
     Surface(color = Cartao, shape = FormaCartaoPequeno) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Sobre", color = Texto, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            Text("Feito por Matheus Terra Farias e Wallaf Lucas Farias.", color = Texto, fontSize = 13.sp)
             Text("Dúvida ou problema? Escreva para $EMAIL_SUPORTE", color = TextoFraco, fontSize = 13.sp)
             ChipCortado("FALAR COM O SUPORTE", true) {
                 try {
