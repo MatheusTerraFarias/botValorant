@@ -37,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -186,7 +187,7 @@ private fun Painel(m: Maestria, info: AgenteInfo?, uso: StatAgenteCompleto?, ite
     Surface(color = Cartao, shape = FormaCartao, modifier = Modifier.fillMaxWidth()) {
         Column {
             Box(
-                Modifier.fillMaxWidth().heightIn(min = 460.dp).background(Brush.verticalGradient(0f to viva, 0.45f to escura, 0.8f to Cartao)),
+                Modifier.fillMaxWidth().heightIn(min = 460.dp).clipToBounds().background(Brush.verticalGradient(0f to viva, 0.45f to escura, 0.8f to Cartao)),
                 contentAlignment = Alignment.BottomStart,
             ) {
                 // Maior que o painel de propósito: o recorte mostra da cintura para cima.
