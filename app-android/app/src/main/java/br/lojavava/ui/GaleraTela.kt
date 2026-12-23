@@ -20,7 +20,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.EmojiEvents
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -33,6 +38,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import br.lojavava.loja.Ato
+import br.lojavava.painel.ContaNova
 import br.lojavava.perfil.filtrarPorModo
 import br.lojavava.galera.inicioSemana
 import br.lojavava.galera.noPeriodo
@@ -80,6 +86,28 @@ import br.lojavava.perfil.Tier
 import coil.compose.AsyncImage
 import kotlinx.coroutines.CancellationException
 
+/** O ⋮ da Galera; com pedido esperando, mostra a quantidade. */
+@Composable
+private fun MenuGalera(pedidos: Int, aoAbrirSolicitacoes: () -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { menu = true }) {
+            BadgedBox(badge = { if (pedidos > 0) Badge(containerColor = AcentoVal, contentColor = Color.White) { Text("$pedidos") } }) {
+                Text("⋮", color = Texto, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = Cartao) {
+            DropdownMenuItem(
+                text = { Text(if (pedidos > 0) "Solicitações ($pedidos)" else "Solicitações", color = Texto) },
+                onClick = {
+                    menu = false
+                    aoAbrirSolicitacoes()
+                },
+            )
+        }
+    }
+}
+
 /** Nomes e imagens do catálogo usados pela Galera; cada parte que falhar fica vazia. */
 internal data class CatalogoGalera(
     val cards: Map<String, String> = emptyMap(),
@@ -117,6 +145,8 @@ fun GaleraTela(
     aoTentarDeNovo: () -> Unit,
     partidasDe: suspend (conta: String) -> List<PartidaMembro>? = { null },
     abrirPartida: suspend (id: String, rr: Int?, puuid: String) -> Partida? = { _, _, _ -> null },
+    solicitacoes: List<ContaNova>? = null, // null = não administra: sem o menu
+    aoDecidir: suspend (ContaNova, aprovar: Boolean) -> String = { _, _ -> "" },
 ) {
     val cat by produceState(CatalogoGalera()) {
         value = CatalogoGalera(
@@ -131,6 +161,7 @@ fun GaleraTela(
     var comparando by rememberSaveable { mutableStateOf(false) }
     var ordem by rememberSaveable { mutableStateOf(OrdemGalera.Elo) }
     var hallAberto by rememberSaveable { mutableStateOf(false) }
+    var solicitacoesAbertas by rememberSaveable { mutableStateOf(false) }
     // Fica aqui (sempre na composição, salvável): a rolagem volta igual do membro.
     val estadoLista = rememberLazyListState()
 
@@ -177,6 +208,10 @@ fun GaleraTela(
         value = if (id == null) false to null
         else true to partidasDe(id)?.map(::doServidor)?.sortedByDescending { it.inicio ?: 0L }
     }
+    if (solicitacoesAbertas && solicitacoes != null) {
+        Box(Modifier.fillMaxSize().entradaLateral("solicitacoes")) { SolicitacoesTela(solicitacoes, aoDecidir) { solicitacoesAbertas = false } }
+        return
+    }
     if (hallAberto && membro == null) {
         Box(Modifier.fillMaxSize().entradaLateral("hall")) { HallDaFamaTela(membros, cat, partidasDe) { hallAberto = false } }
         return
@@ -218,13 +253,16 @@ fun GaleraTela(
     }
 
     Column(Modifier.fillMaxSize().background(Fundo)) {
-        Text(
-            "Galera",
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            color = Texto,
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
-        )
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 4.dp)) {
+            Text(
+                "Galera",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = Texto,
+                modifier = Modifier.weight(1f).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
+            )
+            if (solicitacoes != null) MenuGalera(solicitacoes.size) { solicitacoesAbertas = true }
+        }
         when (estado) {
             EstadoGalera.Carregando ->
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }

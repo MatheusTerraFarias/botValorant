@@ -118,7 +118,6 @@ import br.lojavava.painel.MuitosPedidos
 import br.lojavava.painel.ContaNova
 import br.lojavava.painel.SemPermissao
 import br.lojavava.push.registrarDispositivo
-import br.lojavava.ui.AprovarConta
 import br.lojavava.ui.SecaoAvisarGrupo
 import br.lojavava.ui.SecaoEntrarNoSite
 import br.lojavava.ui.SecaoDiagnostico
@@ -300,10 +299,6 @@ class Fluxo(app: Application) : AndroidViewModel(app) {
     /** Quem pediu para entrar na Galera, para quem administra responder (vazio para os outros). */
     var esperando by mutableStateOf(emptyList<ContaNova>())
         private set
-
-    fun decidirDepois() {
-        esperando = emptyList()
-    }
 
     /** Aprova ou recusa [conta]; devolve o texto para mostrar. Se falhar, ela continua na lista. */
     suspend fun decidir(conta: ContaNova, aprovar: Boolean): String {
@@ -703,9 +698,6 @@ fun App(fluxo: Fluxo) {
                     onDispose { if (fluxo.contaAtiva && fluxo.guardado.chave != null) galera.recarregar() }
                 }
             }
-            fluxo.esperando.firstOrNull()?.let { conta ->
-                AprovarConta(conta.nome, fluxo::decidirDepois) { aprovar -> fluxo.decidir(conta, aprovar) }
-            }
             val pedirAviso = lembrarPedidoDeAviso(fluxo)
             // Os avisos (loja, mercado, login, atualização) precisam da permissão: pede uma vez ao abrir a loja.
             LaunchedEffect(Unit) { pedirAviso() }
@@ -851,6 +843,11 @@ fun App(fluxo: Fluxo) {
                                 galera::recarregar,
                                 galera::partidasDe,
                                 { id, rr, puuid -> perfil.partida(id, rr, puuid) },
+                                solicitacoes = fluxo.esperando.takeIf { fluxo.podeNotificar },
+                                aoDecidir = { conta, aprovar ->
+                                    // Quem entrou aparece no ranking na hora.
+                                    fluxo.decidir(conta, aprovar).also { if (aprovar) galera.recarregar() }
+                                },
                             )
                             if (!fluxo.contaAtiva) ForaDaGalera(fluxo.pediuGalera, fluxo::pedirGalera)
                         }

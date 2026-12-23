@@ -21,7 +21,7 @@ val NOVIDADES: List<Novidade> = listOf(
         titulo = "Pedir para entrar na Galera",
         secoes = listOf(
             "Novo" to listOf(
-                "Quem ainda não está na Galera pode tocar em Pedir para entrar. Os administradores recebem uma notificação e respondem no próprio app.",
+                "Quem ainda não está na Galera pode tocar em Pedir para entrar. Os administradores recebem uma notificação e respondem na Galera, em ⋮ > Solicitações.",
                 "Quem foi aceito vê a Galera assim que voltar ao app.",
             ),
         ),
