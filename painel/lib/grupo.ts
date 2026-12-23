@@ -51,6 +51,8 @@ export type Membro = {
   rr: number | null;
   lojaHoje: string[];
   loginExpirou: boolean;
+  /** Acabou de entrar e o bot ainda não buscou os dados. */
+  buscando: boolean;
 } & Agregados;
 
 type Elo = { conta_id: string; data: string; tier: number | null; rr: number | null; nick: string | null; card: string | null };
@@ -173,10 +175,10 @@ async function todasAsPaginas<T>(tabela: string, query: string, pagina: number, 
   }
 }
 
-/** Ranking/estatísticas de todas as contas ativas do bot. */
-export async function grupoDoBot(agora: Date = new Date(), pagina = PAGINA): Promise<Membro[]> {
+/** Ranking/estatísticas de todas as contas ativas do bot; com [so], só dessas contas (uma galera própria). */
+export async function grupoDoBot(agora: Date = new Date(), pagina = PAGINA, so?: string[]): Promise<Membro[]> {
   const contas = (await (
-    await chamar("contas", "?ativo=eq.true&select=id,nome,status,puuid")
+    await chamar("contas", `?${so ? `id=in.(${so.map(encodeURIComponent).join(",")})` : "ativo=eq.true"}&select=id,nome,status,puuid`)
   ).json()) as { id: string; nome: string; status: string; puuid: string | null }[];
   if (contas.length === 0) return [];
 
@@ -225,6 +227,7 @@ export async function grupoDoBot(agora: Date = new Date(), pagina = PAGINA): Pro
         ...agregar(partidasPorConta.get(c.id) ?? [], semana),
         lojaHoje: lojaPorConta.get(c.id) ?? [],
         loginExpirou: c.status === "expirado",
+        buscando: !elo && !partidasPorConta.has(c.id) && c.status !== "expirado",
       };
     }),
   );

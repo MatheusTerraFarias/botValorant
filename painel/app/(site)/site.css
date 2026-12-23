@@ -521,3 +521,7 @@ details[open] > .lista-skins { padding: 0.5rem 0 0.75rem; animation: subir 0.3s 
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation: none !important; transition: none !important; }
 }
+.convite { max-width: 30rem; margin: 0 auto; padding: 3rem 1rem 4rem; display: grid; gap: 1.25rem; justify-items: start; }
+.convite h1 { overflow-wrap: anywhere; }
+.convite .codigo { font-size: 1.75rem; font-weight: 700; letter-spacing: 0.08em; }
+.convite .acoes { display: flex; flex-wrap: wrap; gap: 0.75rem; }

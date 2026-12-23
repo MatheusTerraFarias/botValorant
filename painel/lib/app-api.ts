@@ -16,6 +16,7 @@ import { gerarChaveApp, hashChave } from "./chave-app";
 import { normalizarSsid } from "./ssid";
 import { historicoDaConta } from "./historico";
 import { grupoDoBot, partidasDoMembro } from "./grupo";
+import { CONVITE_INVALIDO as CONVITE_VELHO, apagarGalera, conviteDe, criarGalera, daGalera, entrarNaGalera, galerasDaConta, nomeDeGalera, removerDaGalera, sairDaGalera, trocarCodigo } from "./galeras";
 import { MUITAS, dentroDoLimite } from "./limite";
 import { aprovar } from "./sessao-site";
 import { criarPedidoPush, pedidoPushRecente, registrarDispositivo } from "./push";
@@ -135,6 +136,7 @@ export async function estado(entrada: unknown): Promise<Resposta> {
       status: 200,
       corpo: {
         nome: conta.nome, status: conta.status, ativo: conta.ativo, pediu: conta.esperando, podeNotificar: conta.pode_notificar === true,
+        galeras: await galerasDaConta(conta.id),
         ...(administra(conta) && { esperando: await contasEsperando() }),
       },
     };
@@ -194,6 +196,14 @@ export async function historico(entrada: unknown): Promise<Resposta> {
 }
 
 const INATIVA: Resposta = { status: 403, corpo: { erro: "conta inativa" } };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** `galera` do pedido: undefined = a principal; null = veio torta. */
+function lerGalera(entrada: unknown): string | undefined | null {
+  if ((entrada as Record<string, unknown>).galera === undefined) return undefined;
+  const g = campo(entrada, "galera");
+  return g !== null && UUID.test(g) ? g : null;
+}
 
 export async function grupo(entrada: unknown): Promise<Resposta> {
   const chave = lerChave(entrada);
@@ -201,9 +211,60 @@ export async function grupo(entrada: unknown): Promise<Resposta> {
   try {
     const conta = await contaPorChave(hashChave(chave));
     if (!conta) return NAO_ENCONTRADA;
-    if (!conta.ativo) return INATIVA;
-    const membros = (await grupoDoBot()).map((m) => ({ ...m, voce: m.id === conta.id }));
+    const galera = lerGalera(entrada);
+    if (galera === null) return INVALIDO;
+    const ids = galera && (await daGalera(galera, conta.id));
+    if (galera ? !ids : !conta.ativo) return INATIVA;
+    const membros = (await grupoDoBot(undefined, undefined, ids || undefined)).map((m) => ({ ...m, voce: m.id === conta.id }));
     return { status: 200, corpo: { membros } };
+  } catch (e) {
+    return falha(e);
+  }
+}
+
+const recusado = (erro: string): Resposta => ({ status: 409, corpo: { erro } });
+
+/** Tudo o que se faz com uma galera própria. Recusa de regra = 409 com o texto pronto para mostrar. */
+export async function galera(entrada: unknown): Promise<Resposta> {
+  const chave = lerChave(entrada);
+  if (!chave) return INVALIDO;
+  const acao = campo(entrada, "acao");
+  const id = lerGalera(entrada);
+  try {
+    const conta = await contaPorChave(hashChave(chave));
+    if (!conta) return NAO_ENCONTRADA;
+    if (acao === "criar") {
+      const nome = nomeDeGalera(campo(entrada, "nome"));
+      if (!nome) return recusado("O nome precisa ter de 3 a 24 letras.");
+      if (!(await dentroDoLimite(`galera-criar:${conta.id}`, 10, 86400))) return { status: 429, corpo: { erro: MUITAS } };
+      const r = await criarGalera(conta.id, nome);
+      return "recusa" in r ? recusado(r.recusa) : { status: 200, corpo: r };
+    }
+    if (acao === "ver" || acao === "entrar") {
+      const codigo = normalizarCodigo(campo(entrada, "codigo") ?? "");
+      if (!codigo) return recusado("O código tem 8 letras e números.");
+      if (!(await dentroDoLimite(`galera-codigo:${conta.id}`, 10, 600))) return { status: 429, corpo: { erro: MUITAS } };
+      if (acao === "ver") {
+        const convite = await conviteDe(codigo, conta.id);
+        return convite ? { status: 200, corpo: convite } : recusado(CONVITE_VELHO);
+      }
+      const r = await entrarNaGalera(conta.id, codigo);
+      return "recusa" in r ? recusado(r.recusa) : { status: 200, corpo: r };
+    }
+    if (!id) return INVALIDO;
+    if (acao === "sair") return (await sairDaGalera(id, conta.id)) ? { status: 200, corpo: { ok: true } } : recusado("Quem criou a galera não pode sair, só apagar.");
+    if (acao === "apagar") return (await apagarGalera(id, conta.id)) ? { status: 200, corpo: { ok: true } } : SEM_PERMISSAO;
+    if (acao === "trocar") {
+      const codigo = await trocarCodigo(id, conta.id);
+      return codigo ? { status: 200, corpo: { codigo } } : SEM_PERMISSAO;
+    }
+    if (acao === "remover") {
+      const alvo = campo(entrada, "conta");
+      if (alvo === null || !UUID.test(alvo) || alvo.toLowerCase() === conta.id) return INVALIDO;
+      const codigo = await removerDaGalera(id, conta.id, alvo);
+      return codigo ? { status: 200, corpo: { codigo } } : SEM_PERMISSAO;
+    }
+    return INVALIDO;
   } catch (e) {
     return falha(e);
   }
@@ -226,8 +287,6 @@ export async function loginSite(entrada: unknown): Promise<Resposta> {
     return falha(e);
   }
 }
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** O botão "Pedir para entrar" da Galera: avisa quem administra. Quem foi recusado pode insistir, mas pouco. */
 export async function pedirParaEntrar(entrada: unknown): Promise<Resposta> {
@@ -276,8 +335,16 @@ export async function partidasMembro(entrada: unknown): Promise<Resposta> {
   try {
     const conta = await contaPorChave(hashChave(chave));
     if (!conta) return NAO_ENCONTRADA;
-    if (!conta.ativo) return INATIVA;
-    const partidas = await partidasDoMembro(alvo, conta.id, lerDias(entrada));
+    const galera = lerGalera(entrada);
+    if (galera === null) return INVALIDO;
+    let quemPede = conta.id;
+    if (galera) {
+      const ids = await daGalera(galera, conta.id);
+      if (!ids) return INATIVA;
+      if (!ids.includes(alvo.toLowerCase())) return NAO_ENCONTRADA;
+      quemPede = alvo; // os dois estão nesta galera: vale como se a pessoa visse as próprias partidas
+    } else if (!conta.ativo && alvo !== conta.id) return INATIVA;
+    const partidas = await partidasDoMembro(alvo, quemPede, lerDias(entrada));
     return partidas === null ? NAO_ENCONTRADA : { status: 200, corpo: { partidas } };
   } catch (e) {
     return falha(e);

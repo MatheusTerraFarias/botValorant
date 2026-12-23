@@ -18,7 +18,17 @@ const m = vi.hoisted(() => ({
   contasEsperando: vi.fn(),
   decidirConta: vi.fn(),
   pedirEntrada: vi.fn(),
+  galerasDaConta: vi.fn(),
+  daGalera: vi.fn(),
+  criarGalera: vi.fn(),
+  entrarNaGalera: vi.fn(),
+  conviteDe: vi.fn(),
+  removerDaGalera: vi.fn(),
+  sairDaGalera: vi.fn(),
+  apagarGalera: vi.fn(),
+  trocarCodigo: vi.fn(),
 }));
+vi.mock("./galeras", async () => ({ ...(await vi.importActual<typeof import("./galeras")>("./galeras")), galerasDaConta: m.galerasDaConta, daGalera: m.daGalera, criarGalera: m.criarGalera, entrarNaGalera: m.entrarNaGalera, conviteDe: m.conviteDe, removerDaGalera: m.removerDaGalera, sairDaGalera: m.sairDaGalera, apagarGalera: m.apagarGalera, trocarCodigo: m.trocarCodigo }));
 vi.mock("./convites", async () => {
   const real = await vi.importActual<typeof import("./convites")>("./convites");
   return { ...real, usarConvite: m.usarConvite, ligarConviteConta: m.ligarConviteConta };
@@ -44,7 +54,7 @@ vi.mock("./limite", () => ({ MUITAS: "calma", dentroDoLimite: m.dentroDoLimite }
 vi.mock("./historico", () => ({ historicoDaConta: m.historicoDaConta }));
 vi.mock("./grupo", () => ({ grupoDoBot: m.grupoDoBot, partidasDoMembro: m.partidasDoMembro }));
 
-import { conectar, atualizar, estado, historico, grupo, partidasMembro, dispositivo, avisarAtualizacao, loginSite, decidirContaNova, pedirParaEntrar } from "./app-api";
+import { conectar, atualizar, estado, historico, grupo, partidasMembro, dispositivo, avisarAtualizacao, loginSite, decidirContaNova, pedirParaEntrar, galera } from "./app-api";
 import { hashChave } from "./chave-app";
 
 const ssid = "x".repeat(40);
@@ -124,9 +134,10 @@ describe("estado", () => {
   const chave = "k".repeat(43);
   it("repassa a conta", async () => {
     m.contaPorChave.mockResolvedValue({ id: "c1", nome: "Ana", status: "expirado", ativo: false, esperando: true, pode_notificar: false });
+    m.galerasDaConta.mockResolvedValue([]);
     expect(await estado({ chave })).toEqual({
       status: 200,
-      corpo: { nome: "Ana", status: "expirado", ativo: false, pediu: true, podeNotificar: false },
+      corpo: { nome: "Ana", status: "expirado", ativo: false, pediu: true, podeNotificar: false, galeras: [] },
     });
   });
   it("quem administra sabe que pode avisar e quem está esperando", async () => {
@@ -395,5 +406,64 @@ describe("loginSite", () => {
     m.contaPorChave.mockResolvedValue({ ...conta, ativo: false });
     expect((await loginSite({ chave, codigo: "ABCD2345" })).status).toBe(403);
     expect(m.aprovar).not.toHaveBeenCalled();
+  });
+});
+
+describe("galeras próprias", () => {
+  const chave = "k".repeat(43);
+  const g = "0b9c6f1e-3a2d-4c5b-9e8f-1a2b3c4d5e6f", alvo = "1b9c6f1e-3a2d-4c5b-9e8f-1a2b3c4d5e6f";
+  const eu = "2b9c6f1e-3a2d-4c5b-9e8f-1a2b3c4d5e6f";
+  beforeEach(() => {
+    m.contaPorChave.mockResolvedValue({ id: eu, nome: "Ana", status: "ok", ativo: false });
+    m.dentroDoLimite.mockResolvedValue(true);
+  });
+  it("quem não está na principal vê a galera dele, e só com os membros dela", async () => {
+    m.daGalera.mockResolvedValue([eu, alvo]);
+    m.grupoDoBot.mockResolvedValue([{ id: eu }, { id: alvo }]);
+    expect(await grupo({ chave, galera: g })).toEqual({ status: 200, corpo: { membros: [{ id: eu, voce: true }, { id: alvo, voce: false }] } });
+    expect(m.grupoDoBot).toHaveBeenCalledWith(undefined, undefined, [eu, alvo]);
+  });
+  it("galera alheia ou torta não mostra nada, nem para quem está na principal", async () => {
+    m.contaPorChave.mockResolvedValue({ id: eu, nome: "Ana", status: "ok", ativo: true });
+    m.daGalera.mockResolvedValue(null);
+    expect((await grupo({ chave, galera: g })).status).toBe(403);
+    expect((await partidasMembro({ chave, galera: g, conta: alvo })).status).toBe(403);
+    for (const torta of ["x", "", null, 1]) expect((await grupo({ chave, galera: torta })).status).toBe(400);
+    expect(m.grupoDoBot).not.toHaveBeenCalled();
+    expect(m.partidasDoMembro).not.toHaveBeenCalled();
+  });
+  it("partidas: só de quem está na mesma galera, e as próprias sempre", async () => {
+    m.daGalera.mockResolvedValue([eu, alvo]);
+    m.partidasDoMembro.mockResolvedValue([]);
+    expect((await partidasMembro({ chave, galera: g, conta: alvo })).status).toBe(200);
+    expect((await partidasMembro({ chave, galera: g, conta: g })).status).toBe(404);
+    expect((await partidasMembro({ chave, conta: eu })).status).toBe(200);
+    expect((await partidasMembro({ chave, conta: alvo })).status).toBe(403);
+    expect(m.partidasDoMembro).toHaveBeenCalledTimes(2);
+  });
+  it("criar confere o nome e repassa a recusa do limite", async () => {
+    expect((await galera({ chave, acao: "criar", nome: "ab" })).status).toBe(409);
+    m.criarGalera.mockResolvedValueOnce({ id: g, nome: "Turma", minha: true, codigo: "AAAA2222" }).mockResolvedValueOnce({ recusa: "chega" });
+    expect(await galera({ chave, acao: "criar", nome: " Turma " })).toEqual({ status: 200, corpo: { id: g, nome: "Turma", minha: true, codigo: "AAAA2222" } });
+    expect(await galera({ chave, acao: "criar", nome: "Turma" })).toEqual({ status: 409, corpo: { erro: "chega" } });
+  });
+  it("código: aceita com traço, limita as tentativas e avisa quando não vale", async () => {
+    m.conviteDe.mockResolvedValueOnce(null);
+    expect((await galera({ chave, acao: "ver", codigo: "aaaa-2222" })).status).toBe(409);
+    expect(m.conviteDe).toHaveBeenCalledWith("AAAA2222", eu);
+    m.dentroDoLimite.mockResolvedValue(false);
+    expect((await galera({ chave, acao: "entrar", codigo: "AAAA2222" })).status).toBe(429);
+    expect(m.entrarNaGalera).not.toHaveBeenCalled();
+  });
+  it("quem não é dono não remove, não troca o código e não apaga", async () => {
+    m.removerDaGalera.mockResolvedValue(null);
+    m.trocarCodigo.mockResolvedValue(null);
+    m.apagarGalera.mockResolvedValue(false);
+    for (const acao of ["remover", "trocar", "apagar"]) expect((await galera({ chave, acao, galera: g, conta: alvo })).status).toBe(403);
+  });
+  it("o dono não remove a si mesmo, e ação desconhecida é recusada", async () => {
+    expect((await galera({ chave, acao: "remover", galera: g, conta: eu })).status).toBe(400);
+    expect((await galera({ chave, acao: "outra", galera: g })).status).toBe(400);
+    expect(m.removerDaGalera).not.toHaveBeenCalled();
   });
 });

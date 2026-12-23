@@ -3,7 +3,7 @@ import { comparar, destaques, mesDe, mesesComPartidas, noPeriodo, nomeDoMes, nom
 import type { Membro } from "./grupo";
 import type { PartidaStat } from "./perfil/partidas";
 
-const m = (id: string, x: Partial<Membro> = {}): Membro => ({ id, nome: id, puuid: null, nick: null, card: null, tier: 10, rr: 0, lojaHoje: [], loginExpirou: false, kd: null, hs: null, vitorias: null, agenteTop: null, mapaTop: null, rrSemana: 0, partidasSemana: 0, ...x });
+const m = (id: string, x: Partial<Membro> = {}): Membro => ({ id, nome: id, puuid: null, nick: null, card: null, tier: 10, rr: 0, lojaHoje: [], loginExpirou: false, buscando: false, kd: null, hs: null, vitorias: null, agenteTop: null, mapaTop: null, rrSemana: 0, partidasSemana: 0, ...x });
 const p = (inicio: string, x: Partial<PartidaStat> = {}) => ({ id: inicio, inicio: Date.parse(inicio), fila: "competitive", mapa: null, agente: null, venceu: true, k: 10, d: 10, a: 0, tirosCabeca: 0, tirosTotal: 0, rr: null, rounds: null, dano: null, duracaoMs: null, temporada: null, score: null, armas: null, aliados: null, adversarios: null, card: null, placar: null, ...x }) as PartidaStat;
 
 test("ordena com sem dado no fim e empate na ordem do elo", () => {

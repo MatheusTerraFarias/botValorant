@@ -166,6 +166,7 @@ describe("grupoDoBot", () => {
       mapaTop: "/Game/Maps/Ascent/Ascent",
       lojaHoje: ["s1", "s2"],
       loginExpirou: false,
+      buscando: false,
     });
     expect(membros[0].loginExpirou).toBe(true);
     expect(membros[0].puuid).toBeNull();

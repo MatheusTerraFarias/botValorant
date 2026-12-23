@@ -207,3 +207,56 @@ alter table public.contas add column if not exists esperando boolean not null de
 alter table public.pedidos_push drop constraint if exists pedidos_push_tipo_check;
 alter table public.pedidos_push add constraint pedidos_push_tipo_check check (tipo in ('atualizacao','conta_nova'));
 notify pgrst, 'reload schema';
+
+-- Galeras próprias: cada pessoa cria a sua e convida por código. A principal (WhatsApp) continua sendo contas.ativo.
+create table if not exists public.galeras (
+  id uuid primary key default gen_random_uuid(),
+  nome text not null check (char_length(nome) between 3 and 24),
+  dona uuid not null references public.contas(id) on delete cascade,
+  codigo text not null unique,
+  criada_em timestamptz not null default now()
+);
+create index if not exists galeras_dona_idx on public.galeras (dona);
+alter table public.galeras enable row level security;
+grant select, insert, update, delete on public.galeras to service_role;
+create table if not exists public.galera_membros (
+  galera_id uuid not null references public.galeras(id) on delete cascade,
+  conta_id uuid not null references public.contas(id) on delete cascade,
+  entrou_em timestamptz not null default now(),
+  primary key (galera_id, conta_id)
+);
+create index if not exists galera_membros_conta_idx on public.galera_membros (conta_id);
+alter table public.galera_membros enable row level security;
+grant select, insert, update, delete on public.galera_membros to service_role;
+-- Última vez que o bot tentou buscar os dados de quem não está na principal.
+alter table public.contas add column if not exists coletada_em timestamptz;
+-- As duas funções travam a linha antes de contar: dois pedidos ao mesmo tempo não passam do limite.
+create or replace function public.criar_galera(p_conta uuid, p_nome text, p_codigo text) returns text
+language plpgsql set search_path = '' as $$
+declare g uuid;
+begin
+  perform 1 from public.contas where id = p_conta for update;
+  if (select count(*) from public.galeras where dona = p_conta) >= 2 then return 'limite_criar'; end if;
+  if (select count(*) from public.galera_membros where conta_id = p_conta) >= 5 then return 'limite_participar'; end if;
+  insert into public.galeras (nome, dona, codigo) values (p_nome, p_conta, p_codigo) returning id into g;
+  insert into public.galera_membros (galera_id, conta_id) values (g, p_conta);
+  return g::text;
+end $$;
+create or replace function public.entrar_galera(p_conta uuid, p_codigo text) returns text
+language plpgsql set search_path = '' as $$
+declare g uuid;
+begin
+  select id into g from public.galeras where codigo = p_codigo for update;
+  if g is null then return 'nao_existe'; end if;
+  if exists (select 1 from public.galera_membros where galera_id = g and conta_id = p_conta) then return g::text; end if;
+  if (select count(*) from public.galera_membros where galera_id = g) >= 10 then return 'cheia'; end if;
+  perform 1 from public.contas where id = p_conta for update;
+  if (select count(*) from public.galera_membros where conta_id = p_conta) >= 5 then return 'limite_participar'; end if;
+  insert into public.galera_membros (galera_id, conta_id) values (g, p_conta);
+  return g::text;
+end $$;
+revoke execute on function public.criar_galera(uuid, text, text) from public, anon, authenticated;
+revoke execute on function public.entrar_galera(uuid, text) from public, anon, authenticated;
+grant execute on function public.criar_galera(uuid, text, text) to service_role;
+grant execute on function public.entrar_galera(uuid, text) to service_role;
+notify pgrst, 'reload schema';
