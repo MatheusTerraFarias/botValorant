@@ -163,7 +163,7 @@ tr.voce > * { background: var(--cartao-alto); }
 .topo-nav a:focus-visible { outline-offset: -3px; }
 .topo-nav .marca-aba { top: 0; bottom: auto; height: 4px; clip-path: polygon(0 0, 100% 0, calc(100% - 4px) 100%, 4px 100%); }
 .rodape { max-width: 68rem; margin: 0 auto; padding: 1.5rem 1rem 2.5rem; border-top: 1px solid var(--borda); display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; color: var(--texto-fraco); font-size: 0.95rem; }
-.rodape a, .rodape p { padding: 0.25rem 0; }
+.rodape a { padding: 0.25rem 0; }
 
 .mini-elo { display: inline-block; width: 32px; height: 32px; object-fit: contain; vertical-align: middle; }
 th.coluna-elo, td.coluna-elo { text-align: center; }
