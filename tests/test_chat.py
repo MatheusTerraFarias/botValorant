@@ -24,14 +24,24 @@ def test_chat_fora_do_ar_nao_derruba_o_bot(caplog):
     assert "HTTPError" in caplog.text and URL not in caplog.text
 
 
-def test_fica_um_minuto_olhando_de_5_em_5_segundos(monkeypatch):
+def test_olha_de_2_em_2_segundos_sem_parar(monkeypatch):
+    """Parar e esperar o cron abrir outro deixava minutos inteiros sem ninguém olhando."""
     from types import SimpleNamespace
 
+    import pytest
+
     relogio, vezes = [0.0], []
+
+    def dormir(s):
+        relogio[0] += s
+        if relogio[0] >= 600:
+            raise KeyboardInterrupt
+
     monkeypatch.setattr(chat, "carregar", lambda: SimpleNamespace(sb_url=URL, sb_key=KEY))
     monkeypatch.setattr(chat, "criar_push", lambda *a: object())
     monkeypatch.setattr(chat, "avisar_chat", lambda *a: vezes.append(relogio[0]))
     monkeypatch.setattr(chat.time, "monotonic", lambda: relogio[0])
-    monkeypatch.setattr(chat.time, "sleep", lambda s: relogio.__setitem__(0, relogio[0] + s))
-    assert chat.main() == 0
-    assert vezes == [float(s) for s in range(0, 55, 5)]  # sai antes do minuto seguinte, quando o cron abre outro
+    monkeypatch.setattr(chat.time, "sleep", dormir)
+    with pytest.raises(KeyboardInterrupt):
+        chat.main()
+    assert vezes == [float(s) for s in range(0, 600, 2)]

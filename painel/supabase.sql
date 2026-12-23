@@ -453,8 +453,8 @@ language sql stable set search_path = '' as $$
     where n.nome is not null and resto !~ '^[[:alnum:]_]')
 $$;
 
--- O bot chama a cada 5 segundos: apaga o que passou de 30 dias e devolve as contas com mensagem nova, já marcadas (cada mensagem avisa uma vez).
--- Espera 5 s para não avisar quem está com o chat aberto e já leu. Galera silenciada só avisa quem foi marcado.
+-- O bot chama a cada 2 segundos: apaga o que passou de 30 dias e devolve as contas com mensagem nova, já marcadas (cada mensagem avisa uma vez).
+-- Quem está com a conversa aberta no app não vê o aviso (o app confere). Galera silenciada só avisa quem foi marcado.
 create or replace function public.rodar_chat() returns setof uuid
 language plpgsql set search_path = '' as $$
 begin
@@ -468,7 +468,7 @@ begin
     left join public.galera_leituras l on l.conta_id = c.conta and l.galera_id is not distinct from c.galera
     join public.galera_mensagens m on m.galera_id is not distinct from c.galera and m.id > greatest(l.ultima_lida, l.ultima_avisada, 0)
       and m.conta_id <> c.conta and m.tipo <> 'sistema' and m.apagada_em is null
-      and m.criada_em > now() - interval '1 hour' and m.criada_em < now() - interval '5 seconds'
+      and m.criada_em > now() - interval '1 hour'
     where not coalesce(l.silenciada, false) or public.cita_no_chat(m.texto, c.conta)
     group by c.conta, c.galera
   ), marcadas as (

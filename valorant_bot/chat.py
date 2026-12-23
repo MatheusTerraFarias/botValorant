@@ -1,4 +1,7 @@
-"""Notificações do chat das galeras. O cron abre um por minuto, e cada um olha o banco de 5 em 5 segundos."""
+"""Notificações do chat das galeras. Fica sempre ligado, olhando o banco de 2 em 2 segundos.
+
+O cron tenta abrir um por minuto, e a trava (flock) só deixa entrar se o anterior caiu. Ao atualizar este arquivo no
+servidor, encerre o que está rodando: o cron abre o novo."""
 import logging
 import sys
 import time
@@ -12,14 +15,13 @@ from valorant_bot.push import TIPO_CHAT, criar_push
 log = logging.getLogger(__name__)
 
 TIMEOUT = 15
-PASSO = 5
-DURACAO = 55
+PASSO = 2
 
 
-def avisar_chat(url: str, key: str, push) -> None:
+def avisar_chat(url: str, key: str, push, sessao=requests) -> None:
     """Apaga as mensagens com mais de 30 dias e avisa quem tem mensagem nova (o banco escolhe quem e já marca). Nunca levanta."""
     try:
-        r = requests.post(
+        r = sessao.post(
             url.rstrip("/") + "/rest/v1/rpc/rodar_chat",
             json={},
             headers={"apikey": key, "Authorization": f"Bearer {key}"},
@@ -40,11 +42,10 @@ def main() -> int:
     push = criar_push(Path(__file__).resolve().parent.parent, cfg.sb_url, cfg.sb_key)
     if push is None:
         return 0
-    fim = time.monotonic() + DURACAO
-    while time.monotonic() < fim:
-        avisar_chat(cfg.sb_url, cfg.sb_key, push)
+    sessao = requests.Session()  # reaproveita a conexão
+    while True:
+        avisar_chat(cfg.sb_url, cfg.sb_key, push, sessao)
         time.sleep(PASSO)
-    return 0
 
 
 if __name__ == "__main__":
