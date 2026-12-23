@@ -1148,13 +1148,14 @@ fun App(fluxo: Fluxo) {
                                 mapas = mapasPerfil,
                                 agentes = agentesPerfil,
                                 abrirPartida = perfil::partida,
-                                estatisticas = { aba, modo, aoSubtela ->
+                                estatisticas = { aba, modo, doAto, aoSubtela ->
                                     EstatisticasTela(
                                         estadoEstatisticasPerfil,
                                         partidasAppPerfil,
                                         fluxo.catalogo,
                                         aba,
                                         modo,
+                                        doAto,
                                         aoSubtela,
                                         fonteLoja = fluxo.catalogo,
                                         fonteCards = fluxo.catalogo,

@@ -1,5 +1,6 @@
 package br.lojavava.perfil
 
+import br.lojavava.loja.Ato
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
@@ -11,6 +12,13 @@ private fun stat(id: String, inicio: Long?, rr: Int? = null) =
     PartidaStat(id, inicio, "competitive", null, null, true, 1, 1, 0, 0, rr)
 
 class AtoCompletoTest {
+    @Test
+    fun atosParaEscolherSaoOsQueJaComecaramDoMaisNovoAoMaisAntigo() {
+        val atos = mapOf("a" to Ato("Ato 1", 10, 20), "c" to Ato("Ato 3", 30, 98), "futuro" to Ato("Ato 4", 99, 120), "b" to Ato("Ato 2", 20, 30), "x" to Ato("?", null, null))
+        assertEquals(listOf("c" to "Ato 3", "b" to "Ato 2", "a" to "Ato 1"), atosRecentes(atos, 50))
+        assertEquals(listOf("c" to "Ato 3"), atosRecentes(atos, 50, 1))
+    }
+
     @Test fun paginaVaziaTermina() = assertTrue(paginaTerminou(emptyList(), 100L))
 
     @Test fun paginaComPartidaAnteriorAoAtoTermina() {

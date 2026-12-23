@@ -3,6 +3,12 @@ import { type Linha, type Resumo, porAgente, porMapa, resumir } from "./agregaco
 import { type PartidaStat, pct } from "./partidas";
 
 const MINIMO = 3;
+
+/** Atos que já começaram, do mais novo ao mais antigo. */
+export const atosRecentes = (atos: Record<string, { nome: string; inicio: number | null }>, agora: number, n = 6) =>
+  Object.entries(atos).filter(([, a]) => a.inicio !== null && a.inicio <= agora).sort(([, a], [, b]) => b.inicio! - a.inicio!)
+    .slice(0, n).map(([id, a]) => ({ id, nome: a.nome }));
+
 const dia = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" });
 
 /** [ps] já vem da mais nova à mais antiga; a chave é o dia em São Paulo (AAAA-MM-DD). */

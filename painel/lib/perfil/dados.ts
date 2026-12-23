@@ -147,6 +147,22 @@ export async function planoDoAto(contaId: string, ato: string) {
   return { prontas, faltam, rr: Object.fromEntries(rrs) };
 }
 
+/** Quantas partidas do ato a página busca na Riot de cada vez (cada uma pesa, e a Riot limita rajadas). */
+const LOTE_ATO = 24;
+
+/** Partidas de um ato: as guardadas, mais [lotes] das que só a Riot tem; [faltam] = quantas ficaram de fora. */
+export async function partidasDoAto(contaId: string, ato: string, lotes: number) {
+  let plano: Awaited<ReturnType<typeof planoDoAto>> = null, novas: PartidaStat[] = [], falha: Falha | null = null;
+  try {
+    plano = await planoDoAto(contaId, ato);
+    if (plano) novas = await lerPartidas(contaId, plano.faltam.slice(0, lotes * LOTE_ATO));
+  } catch (e) {
+    falha = falhaDe(e);
+  }
+  const prontas = plano?.prontas ?? (await doServidorTudo(contaId)).filter((p) => p.temporada === ato);
+  return { partidas: juntar([...prontas, ...novas].map((p) => (plano && p.rr === null ? comRr(p, plano.rr) : p)), []), falha, faltam: (plano?.faltam.length ?? 0) - novas.length };
+}
+
 const nomes = new Map<string, string>();
 const MAX_JOGADORES = 600;
 

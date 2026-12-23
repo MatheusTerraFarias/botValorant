@@ -61,6 +61,7 @@ import br.lojavava.perfil.hsMedio
 import br.lojavava.perfil.noModo
 import br.lojavava.perfil.PartidaStat
 import br.lojavava.perfil.atividadePorDia
+import br.lojavava.perfil.atosRecentes
 import br.lojavava.perfil.filtrarPorModo
 import br.lojavava.perfil.formaRecente
 import br.lojavava.perfil.resumoDesde
@@ -108,9 +109,9 @@ fun PerfilTela(
     historico: (@Composable (aoVoltar: () -> Unit) -> Unit)? = null,
     /**
      * Conteúdo das abas de desempenho (Precisão, Agentes, Mapas, Armas, Aliados): recebe a aba, o modo
-     * do filtro e um aviso de "abri uma subtela" (o Perfil esconde o topo e as abas enquanto ela está aberta).
+     * do filtro, as partidas do ato escolhido (null = últimos 30 dias) e um aviso de "abri uma subtela" (o Perfil esconde o topo e as abas enquanto ela está aberta).
      */
-    estatisticas: (@Composable (aba: AbaPerfil, modo: String?, aoSubtela: (Boolean) -> Unit) -> Unit)? = null,
+    estatisticas: (@Composable (aba: AbaPerfil, modo: String?, doAto: List<PartidaStat>?, aoSubtela: (Boolean) -> Unit) -> Unit)? = null,
     temporada: (@Composable (aoVoltar: () -> Unit) -> Unit)? = null,
     maestria: (@Composable (aoVoltar: () -> Unit) -> Unit)? = null,
     /** "≈ 23.450 VP · ≈ R$ 876,10 (estimativa)"; null (coleção não carregou) esconde o cartão. */
@@ -119,7 +120,7 @@ fun PerfilTela(
     partidasStat: List<PartidaStat> = emptyList(),
     /** Chamado quando um modo (fila da Riot) é escolhido no filtro: busca as últimas partidas dele. */
     aoEscolherModo: (String) -> Unit = {},
-    /** Todas as partidas de um ato (aba Partidas): estado da leitura, o pedido ([carregarAto]) e os nomes. */
+    /** Todas as partidas de um ato: estado da leitura, o pedido ([carregarAto]) e os nomes. */
     ato: EstadoAto = EstadoAto(),
     carregarAto: (uuid: String?, conhecidos: Set<String>) -> Unit = { _, _ -> },
     atos: Map<String, Ato> = emptyMap(),
@@ -175,6 +176,13 @@ fun PerfilTela(
     }
     // Tudo o que se sabe (servidor + app + o que o ato baixou da Riot), no modo do filtro.
     val filtradas = remember(partidasStat, ato.partidas, modo) { filtrarPorModo(mesclarPartidas(partidasStat, ato.partidas), modo) }
+    // Período das abas (menos o Resumo, que tem o dele): null = recentes; um uuid = o ato inteiro, baixado da Riot.
+    var atoEscolhido by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(atoEscolhido, partidasStat.size) { atoEscolhido?.let { carregarAto(it, partidasStat.map { p -> p.id }.toSet()) } }
+    val doAto = remember(filtradas, atoEscolhido) { atoEscolhido?.let { a -> filtradas.filter { it.temporada == a } } }
+    val opcoesAto = remember(atos, partidasStat) {
+        atosRecentes(atos, System.currentTimeMillis()).ifEmpty { porAto(partidasStat).map { it.temporada to nomeAto(it.temporada, atos) } }
+    }
     val agoraMs = System.currentTimeMillis()
     val atoAtual = remember(atos) { atos.entries.firstOrNull { (_, a) -> a.inicio != null && a.fim != null && agoraMs >= a.inicio && agoraMs < a.fim }?.toPair() }
     Column(Modifier.fillMaxSize().background(Fundo)) {
@@ -185,7 +193,14 @@ fun PerfilTela(
                 }
             }
             BarraAbasPerfil(aba) { abaIdx = it.ordinal }
-            Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { ChipsLinha(MODOS_FILTRO, modo) { modo = it } }
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (aba != AbaPerfil.Resumo && opcoesAto.isNotEmpty()) {
+                    val recentes = if (aba == AbaPerfil.Partidas) "Recentes" else "30 dias"
+                    ChipsLinha(listOf<Pair<String?, String>>(null to recentes) + opcoesAto, atoEscolhido) { atoEscolhido = it }
+                }
+                ChipsLinha(MODOS_FILTRO, modo) { modo = it }
+                if (aba != AbaPerfil.Resumo && atoEscolhido != null) ProgressoAto(ato)
+            }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             // Troca de aba: a nova entra deslizando de lado (para a direita se for mais adiante) e a antiga some.
@@ -212,9 +227,9 @@ fun PerfilTela(
                 )
                 aba == AbaPerfil.Partidas -> PartidasPerfil(
                     estado, aoReconectar, modo, listaPartidas, { partidaAberta = it },
-                    partidasStat, ato, carregarAto, atos, mapas, agentes, { partidaStatAberta = it },
+                    atoEscolhido != null, doAto ?: filtradas, ato.carregando, mapas, agentes, { partidaStatAberta = it },
                 )
-                estatisticas != null -> estatisticas(aba, modo) { subtela = it }
+                estatisticas != null -> estatisticas(aba, modo, doAto) { subtela = it }
                 else -> Aviso("Indisponível agora")
             }
             }
@@ -272,13 +287,7 @@ private fun ResumoPerfil(
             item(key = "periodo") { ChipsLinha(listOf(false to "Esta semana", true to atoAtual.second.nome), doAto) { doAto = it } }
         }
         if (doAto && atoAtual != null && (ato.carregando || ato.aviso != null)) {
-            item(key = "progresso-ato") {
-                Text(
-                    ato.aviso ?: if (ato.total > 0) "Carregando partidas do ato… ${ato.feito}/${ato.total}" else "Carregando partidas do ato…",
-                    color = TextoFraco,
-                    fontSize = 12.sp,
-                )
-            }
+            item(key = "progresso-ato") { ProgressoAto(ato) }
         }
         item(key = "semana") { if (doAto) CartaoPeriodo(periodo) else CartaoSemana(periodo.base) }
         if (forma.isNotEmpty()) {
@@ -309,6 +318,17 @@ private fun ResumoPerfil(
     }
 }
 
+/** O que falta baixar do ato, ou o aviso de que não deu; nada quando está completo. */
+@Composable
+private fun ProgressoAto(ato: EstadoAto) {
+    if (!ato.carregando && ato.aviso == null) return
+    Text(
+        ato.aviso ?: if (ato.total > 0) "Carregando partidas do ato… ${ato.feito}/${ato.total}" else "Carregando partidas do ato…",
+        color = TextoFraco,
+        fontSize = 12.sp,
+    )
+}
+
 @Composable
 private fun PartidasPerfil(
     estado: EstadoPerfil,
@@ -316,31 +336,19 @@ private fun PartidasPerfil(
     modo: String?,
     lista: androidx.compose.foundation.lazy.LazyListState,
     aoAbrir: (String) -> Unit,
-    partidasStat: List<PartidaStat>,
-    ato: EstadoAto,
-    carregarAto: (String?, Set<String>) -> Unit,
-    atos: Map<String, Ato>,
+    /** true = [filtradas] são as do ato escolhido; false = "Recentes" (as últimas 10, ou todas do modo). */
+    noAto: Boolean,
+    /** Já no modo do filtro (e no ato, se houver um). */
+    filtradas: List<PartidaStat>,
+    carregandoAto: Boolean,
     mapas: Map<String, MapaInfo>,
     agentes: Map<String, AgenteInfo>,
     aoAbrirStat: (String) -> Unit,
 ) {
-    // null = "Recentes" (as últimas 10 + o modo); um uuid = todas as partidas daquele ato, baixadas da Riot.
-    var escolhido by rememberSaveable { mutableStateOf<String?>(null) }
-    val todas = remember(partidasStat, ato.partidas) { mesclarPartidas(partidasStat, ato.partidas) }
-    val atosComPartidas = remember(todas) { porAto(todas) }
-    LaunchedEffect(escolhido, partidasStat.size) {
-        escolhido?.let { carregarAto(it, partidasStat.map { p -> p.id }.toSet()) }
-    }
-    val opcoes = remember(atosComPartidas, atos) {
-        listOf<Pair<String?, String>>(null to "Recentes") + atosComPartidas.map { it.temporada to nomeAto(it.temporada, atos) }
-    }
     // Ato ou modo escolhido: lista todo o histórico (servidor + o que o app já leu), sem esperar a Riot;
     // a Riot só acrescenta o que ainda não estava guardado.
-    if (escolhido != null || modo != null) {
-        val doAto = remember(todas, escolhido, modo) {
-            filtrarPorModo(todas.filter { escolhido == null || it.temporada == escolhido }, modo)
-                .sortedByDescending { it.inicio ?: 0L }
-        }
+    if (noAto || modo != null) {
+        val doAto = remember(filtradas) { filtradas.sortedByDescending { it.inicio ?: 0L } }
         val faltaDaRiot = (estado.partidas as? EstadoPartidas.Prontas)?.let { p ->
             val ids = modo?.let { p.idsPorModo[it] }
             if (modo != null && modo != MODO_OUTROS && ids == null) 1 else ids?.count { it !in p.detalhes } ?: 0
@@ -351,27 +359,17 @@ private fun PartidasPerfil(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            item(key = "atos") { ChipsLinha(opcoes, escolhido) { escolhido = it } }
             item(key = "titulo-ato") {
                 Text(
-                    "${partidasTexto(doAto.size)}" + (if (escolhido != null) " neste ato" else "") + (if (modo != null) " neste modo" else ""),
+                    "${partidasTexto(doAto.size)}" + (if (noAto) " neste ato" else "") + (if (modo != null) " neste modo" else ""),
                     color = TextoFraco,
                     fontSize = 13.sp,
                 )
             }
-            if (faltaDaRiot > 0 && escolhido == null) {
+            if (faltaDaRiot > 0 && !noAto) {
                 item(key = "atualizando") { Text("Atualizando com a Riot…", color = TextoFraco, fontSize = 12.sp) }
             }
-            if (escolhido != null && (ato.carregando || ato.aviso != null)) {
-                item(key = "progresso") {
-                    Text(
-                        ato.aviso ?: if (ato.total > 0) "Carregando partidas do ato… ${ato.feito}/${ato.total}" else "Carregando partidas do ato…",
-                        color = TextoFraco,
-                        fontSize = 12.sp,
-                    )
-                }
-            }
-            if (doAto.isEmpty() && !ato.carregando && faltaDaRiot == 0) {
+            if (doAto.isEmpty() && !carregandoAto && faltaDaRiot == 0) {
                 item(key = "ato-vazio") { Aviso("Nenhuma partida aqui") }
             }
             items(doAto, key = { "ato-${it.id}" }) { p ->
@@ -389,7 +387,6 @@ private fun PartidasPerfil(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (opcoes.size > 1) item(key = "atos") { ChipsLinha(opcoes, escolhido) { escolhido = it } }
         item(key = "titulo-partidas") {
             val hs = (estado.partidas as? EstadoPartidas.Prontas)?.let { hsMedio(it.detalhes.values.toList()) }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { comparados, destaquesPeriodo, itensDesempenho, ordenarItens, porDia, semEssas } from "./desempenho";
+import { atosRecentes, comparados, destaquesPeriodo, itensDesempenho, ordenarItens, porDia, semEssas } from "./desempenho";
 import type { PartidaStat } from "./partidas";
 
 const stat = (x: Partial<PartidaStat> = {}): PartidaStat => ({
@@ -24,6 +24,15 @@ describe("partidas por dia", () => {
       ["2026-12-23", ["a"], 1, 0, 20],
       ["2026-12-22", ["b", "c"], 0, 1, -15],
     ]);
+  });
+});
+
+describe("atos para escolher", () => {
+  it("os que já começaram, do mais novo ao mais antigo", () => {
+    const ato = (nome: string, inicio: number | null) => ({ nome, inicio, fim: null });
+    const todos = { a: ato("Ato 1", 10), c: ato("Ato 3", 30), futuro: ato("Ato 4", 99), b: ato("Ato 2", 20), semData: ato("?", null) };
+    expect(atosRecentes(todos, 50)).toEqual([{ id: "c", nome: "Ato 3" }, { id: "b", nome: "Ato 2" }, { id: "a", nome: "Ato 1" }]);
+    expect(atosRecentes(todos, 50, 1)).toHaveLength(1);
   });
 });
 

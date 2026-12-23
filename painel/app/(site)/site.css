@@ -419,6 +419,9 @@ th.coluna-elo, td.coluna-elo { text-align: center; }
 .marca-aba { position: absolute; left: 0; bottom: 0; width: 100px; height: 3px; background: var(--selecao); transform-origin: 0 50%; transform: translateX(var(--x, 0)) scaleX(var(--w, 0)); }
 [data-pronto] > .marca-aba { transition: transform 0.28s var(--suave); }
 .modos .marca-aba { display: none; }
+.modos.periodo { margin-bottom: 0; }
+.modos.periodo + .modos { margin-top: 0.5rem; }
+.falta-ato { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin: 0.75rem 0; }
 
 .item { --raridade: var(--borda); display: block; height: 100%; padding: 2px; background: var(--raridade); clip-path: var(--corte); text-decoration: none; }
 .item-dentro { position: relative; display: flex; flex-direction: column; gap: 0.15rem; height: 100%; padding: 0.9rem 1rem 1rem; background: var(--cartao); clip-path: var(--corte); overflow: hidden; }

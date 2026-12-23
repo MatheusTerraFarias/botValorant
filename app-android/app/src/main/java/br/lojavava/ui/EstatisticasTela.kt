@@ -69,6 +69,7 @@ import br.lojavava.perfil.DIAS_ESTATISTICAS
 import br.lojavava.perfil.EstadoEstatisticas
 import br.lojavava.perfil.MapaInfo
 import br.lojavava.perfil.Partida
+import br.lojavava.perfil.PartidaStat
 import br.lojavava.perfil.StatAgenteCompleto
 import br.lojavava.perfil.StatArma
 import br.lojavava.perfil.StatClasse
@@ -106,8 +107,8 @@ private suspend fun <T> catalogoOuVazio(vazio: T, bloco: suspend () -> T): T = t
 }
 
 /**
- * Conteúdo das abas de desempenho do Perfil (Precisão, Agentes, Mapas, Armas e Aliados), dos últimos
- * 30 dias e do [modo] do filtro, juntando [partidasApp] (as que o Perfil já carregou) com as que o bot
+ * Conteúdo das abas de desempenho do Perfil (Precisão, Agentes, Mapas, Armas e Aliados), das partidas
+ * [doAto] escolhido ou, sem um (null), dos últimos 30 dias no [modo] do filtro, juntando [partidasApp] (as que o Perfil já carregou) com as que o bot
  * guardou no servidor ([estado]). Enquanto o servidor responde, mostra só as do app.
  * Tocar num agente abre [AgenteTela]; num mapa, [MapaPartidasTela]; numa partida, o placar
  * ([abrirPartida] busca o detalhe). Enquanto uma dessas subtelas está aberta, [aoSubtela] recebe true
@@ -120,6 +121,7 @@ fun EstatisticasTela(
     fontePerfil: FonteCatalogoPerfil,
     aba: AbaPerfil,
     modo: String?,
+    doAto: List<PartidaStat>?,
     aoSubtela: (Boolean) -> Unit,
     /** Armas (nomes/ícones) e cards da galera; null → sem eles. */
     fonteLoja: FonteCatalogo? = null,
@@ -141,7 +143,7 @@ fun EstatisticasTela(
     val servidor = pronto?.servidor.orEmpty()
     val membros = pronto?.membros.orEmpty()
     val todas = remember(servidor, partidasApp) { juntarPartidas(servidor, partidasApp, System.currentTimeMillis()) }
-    val partidas = remember(todas, modo) { filtrarPorModo(todas, modo) }
+    val partidas = remember(todas, modo, doAto) { doAto ?: filtrarPorModo(todas, modo) }
     val agentes = remember(partidas) { porAgenteCompleto(partidas) }
     val mapas = remember(partidas) { porMapa(partidas) }
     val armas = remember(partidas) { porArma(partidas) }
@@ -227,7 +229,7 @@ private fun Carregandinho(carregando: Boolean) {
 }
 
 @Composable
-private fun AbaPrecisao(partidas: List<br.lojavava.perfil.PartidaStat>, carregando: Boolean) {
+private fun AbaPrecisao(partidas: List<PartidaStat>, carregando: Boolean) {
     val p = remember(partidas) { precisao(partidas) }
     val hs = remember(partidas) { hsPorPartida(partidas) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = RECUO_LISTA, verticalArrangement = ESPACO_LISTA) {

@@ -1,5 +1,6 @@
 package br.lojavava.perfil
 
+import br.lojavava.loja.Ato
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -10,6 +11,11 @@ const val PAGINA_RIOT = 20
 
 /** Teto de partidas olhadas por ato (evita varrer o histórico inteiro). */
 const val LIMITE_PARTIDAS_ATO = 300
+
+/** Atos que já começaram (uuid e nome), do mais novo ao mais antigo. */
+fun atosRecentes(atos: Map<String, Ato>, agora: Long, n: Int = 6): List<Pair<String, String>> =
+    atos.entries.filter { it.value.inicio != null && it.value.inicio!! <= agora }
+        .sortedByDescending { it.value.inicio }.take(n).map { it.key to it.value.nome }
 
 /** Uma linha do histórico: id e início em ms (null = sem horário). */
 data class EntradaHistorico(val id: String, val inicio: Long?)

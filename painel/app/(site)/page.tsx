@@ -9,8 +9,8 @@ import type { ContaSite } from "@/lib/sessao-site";
 import { exigirConta } from "@/lib/exigir-conta";
 import { ultimoElo } from "@/lib/grupo";
 import { FILTROS, desdeDias, noModo, porAgente, porAliado, porArma, porClasse, resumir, serieRr } from "@/lib/perfil/agregacoes";
-import { DIAS_SERVIDOR, cardDe, conhecidos, eloDe, partidasDe } from "@/lib/perfil/dados";
-import { comparados, destaquesPeriodo, itensDesempenho, porDia, semEssas } from "@/lib/perfil/desempenho";
+import { DIAS_SERVIDOR, cardDe, conhecidos, eloDe, partidasDe, partidasDoAto } from "@/lib/perfil/dados";
+import { atosRecentes, comparados, destaquesPeriodo, itensDesempenho, porDia, semEssas } from "@/lib/perfil/desempenho";
 import { type Premio, montarMaestria } from "@/lib/perfil/maestria";
 import type { PartidaStat } from "@/lib/perfil/partidas";
 import { LoginExpirado, comSessao, ehVisita, riotGet } from "@/lib/riot-cliente";
@@ -37,12 +37,17 @@ const POR_PAGINA = 40;
 /** Do Imortal em diante o RR não zera a cada 100. */
 const IMORTAL = 24;
 
-type Busca = { aba?: string | string[]; modo?: string | string[]; todas?: string | string[] };
+type Busca = { [k in "aba" | "modo" | "ato" | "todas" | "lotes"]?: string | string[] };
 
-function endereco(aba: Aba, modo: string | null, todas = false) {
+/** Mais que isso, a página passaria do tempo que o servidor dá. */
+const MAX_LOTES = 5;
+
+function endereco(aba: Aba, modo: string | null, ato: string | null, todas = false, lotes = 1) {
   const q = new URLSearchParams();
   if (aba !== "partidas") q.set("aba", aba);
   if (modo) q.set("modo", modo);
+  if (ato) q.set("ato", ato);
+  if (lotes > 1) q.set("lotes", String(lotes));
   if (todas) q.set("todas", "1");
   const s = q.toString();
   return s ? `/?${s}` : "/";
@@ -55,6 +60,9 @@ export default async function Perfil({ searchParams }: { searchParams: Promise<B
   const abas = ABAS.filter(([id]) => id !== "aliados" || !visita); // o grupo é só de quem tem conta
   const aba: Aba = abas.find(([id]) => id === busca.aba)?.[0] ?? "partidas";
   const modo = FILTROS.find((f) => f.modo === busca.modo)?.modo ?? null;
+  const opcoesAto = atosRecentes(await atos(), Date.now());
+  const ato = opcoesAto.find((a) => a.id === busca.ato) ?? null;
+  const lotes = Math.min(Math.max(Math.floor(Number(busca.lotes)) || 1, 1), MAX_LOTES);
   const usaModo = aba !== "temporada" && aba !== "maestria";
   return (
     <>
@@ -63,14 +71,17 @@ export default async function Perfil({ searchParams }: { searchParams: Promise<B
         <Suspense fallback={<div className="faixa esqueleto" aria-label="Carregando seu elo" />}>
           <Cabecalho conta={conta} />
         </Suspense>
-        <Abas rotulo="Partes do perfil" atual={aba} itens={abas.map(([id, nome]) => ({ id, nome, href: endereco(id, modo) }))} />
+        <Abas rotulo="Partes do perfil" atual={aba} itens={abas.map(([id, nome]) => ({ id, nome, href: endereco(id, modo, ato?.id ?? null) }))} />
+        {usaModo && opcoesAto.length > 0 && (
+          <Abas rotulo="Período" classe="modos periodo" atual={ato?.id ?? "dias"} itens={[{ id: "", nome: `${DIAS} dias` }, ...opcoesAto].map((a) => ({ id: a.id || "dias", nome: a.nome, href: endereco(aba, modo, a.id || null) }))} />
+        )}
         {usaModo && (
-          <Abas rotulo="Modo de jogo" classe="modos" atual={modo ?? "todos"} itens={[{ modo: null, rotulo: "Todos" }, ...FILTROS].map((f) => ({ id: f.modo ?? "todos", nome: f.rotulo, href: endereco(aba, f.modo) }))} />
+          <Abas rotulo="Modo de jogo" classe="modos" atual={modo ?? "todos"} itens={[{ modo: null, rotulo: "Todos" }, ...FILTROS].map((f) => ({ id: f.modo ?? "todos", nome: f.rotulo, href: endereco(aba, f.modo, ato?.id ?? null) }))} />
         )}
         <div className="troca">
-        <Suspense key={`${aba}:${modo}`} fallback={<Carregando />}>
+        <Suspense key={`${aba}:${modo}:${ato?.id}:${lotes}`} fallback={<Carregando />}>
           {aba === "temporada" ? <AbaTemporada conta={conta} /> : aba === "maestria" ? <AbaMaestria conta={conta} /> : (
-            <AbaPartidas conta={conta} aba={aba} modo={modo} todas={busca.todas === "1"} />
+            <AbaPartidas conta={conta} aba={aba} modo={modo} ato={ato} lotes={lotes} todas={busca.todas === "1"} />
           )}
         </Suspense>
         </div>
@@ -117,20 +128,32 @@ async function Cabecalho({ conta }: { conta: ContaSite }) {
   );
 }
 
-async function AbaPartidas({ conta, aba, modo, todas }: { conta: ContaSite; aba: Aba; modo: string | null; todas: boolean }) {
-  const [{ partidas, falha }, as, ms] = await Promise.all([partidasDe(conta.id, modo), agentes(), mapas()]);
+type Ato = { id: string; nome: string };
+
+async function AbaPartidas({ conta, aba, modo, ato, lotes, todas }: { conta: ContaSite; aba: Aba; modo: string | null; ato: Ato | null; lotes: number; todas: boolean }) {
+  const [{ partidas, falha, faltam }, as, ms] = await Promise.all([
+    ato ? partidasDoAto(conta.id, ato.id, lotes) : partidasDe(conta.id, modo).then((r) => ({ ...r, faltam: 0 })), agentes(), mapas(),
+  ]);
+  const periodo = ato ? `no ${ato.nome}` : `nos últimos ${DIAS} dias`;
+  const falta = faltam > 0 && (
+    <div className="falta-ato">
+      <p className="fraco">{faltam === 1 ? "Falta 1 partida deste ato" : `Faltam ${faltam} partidas deste ato`}: o HavenHub ainda não tinha guardado, e só a Riot tem.</p>
+      {lotes < MAX_LOTES && <Link className="botao-quieto" href={endereco(aba, modo, ato!.id, todas, lotes + 1)} scroll={false}>Buscar mais na Riot</Link>}
+    </div>
+  );
   const desde = desdeDias(DIAS);
   const doModo = partidas.filter((p) => noModo(p.fila, modo));
-  const ps = doModo.filter((p) => p.inicio! >= desde);
+  const ps = ato ? doModo : doModo.filter((p) => p.inicio! >= desde);
   if (!ps.length) {
-    return <div className="surge"><AvisoFalha falha={falha} /><Aviso><p>Nenhuma partida {modo ? "desse modo " : ""}nos últimos {DIAS} dias.</p></Aviso></div>;
+    return <div className="surge"><AvisoFalha falha={falha} />{falta}<Aviso><p>Nenhuma partida {modo ? "desse modo " : ""}{periodo}.</p></Aviso></div>;
   }
   const r = resumir(ps);
   if (aba !== "partidas") {
     return (
       <div className="surge">
         <AvisoFalha falha={falha} />
-        <p className="fraco">{partidasTexto(ps.length)} nos últimos {DIAS} dias</p>
+        <p className="fraco">{partidasTexto(ps.length)} {periodo}</p>
+        {falta}
         {aba === "agentes" || aba === "mapas" ? <Desempenho tipo={aba} itens={itensDesempenho(aba, ps, as, ms)} media={r} />
           : aba === "funcoes" ? <Funcoes ps={ps} as={as} />
           : aba === "armas" ? <Armas ps={ps} contaId={conta.id} />
@@ -138,7 +161,7 @@ async function AbaPartidas({ conta, aba, modo, todas }: { conta: ContaSite; aba:
       </div>
     );
   }
-  const antes = comparados(ps, doModo.filter((p) => p.inicio! < desde && p.inicio! >= desdeDias(2 * DIAS)));
+  const antes = ato ? null : comparados(ps, doModo.filter((p) => p.inicio! < desde && p.inicio! >= desdeDias(2 * DIAS)));
   const d = destaquesPeriodo(ps);
   const destaques: [string, string, React.ReactNode][] = [];
   if (d.agente) destaques.push(["Melhor agente", as[d.agente.chave]?.nome ?? "Agente", `${porcento(d.agente.vitoriasPct)} de vitórias`]);
@@ -148,7 +171,8 @@ async function AbaPartidas({ conta, aba, modo, todas }: { conta: ContaSite; aba:
   return (
     <div className="surge">
       <AvisoFalha falha={falha} />
-      <h2>Últimos {DIAS} dias</h2>
+      <h2>{ato?.nome ?? `Últimos ${DIAS} dias`}</h2>
+      {falta}
       <Numeros r={r} antes={antes} />
       {antes && <p className="fraco nota">Ao lado de cada número, quanto mudou em relação aos {DIAS} dias anteriores.</p>}
       <dl className="destaques">
@@ -169,7 +193,7 @@ async function AbaPartidas({ conta, aba, modo, todas }: { conta: ContaSite; aba:
         </section>
       ))}
       {!todas && ps.length > POR_PAGINA && (
-        <Link className="botao-quieto" href={endereco(aba, modo, true)} scroll={false}>Ver todas as {ps.length} partidas</Link>
+        <Link className="botao-quieto" href={endereco(aba, modo, ato?.id ?? null, true, lotes)} scroll={false}>Ver todas as {ps.length} partidas</Link>
       )}
     </div>
   );
@@ -287,11 +311,7 @@ async function Aliados({ ps, conta }: { ps: PartidaStat[]; conta: ContaSite }) {
 
 async function AbaTemporada({ conta }: { conta: ContaSite }) {
   const [todos, atual, as, ms] = await Promise.all([atos(), atoAtual(), agentes(), mapas()]);
-  const opcoes = Object.entries(todos)
-    .filter(([, a]) => a.inicio !== null && a.inicio <= Date.now())
-    .sort(([, a], [, b]) => b.inicio! - a.inicio!)
-    .slice(0, 6)
-    .map(([id, a]) => ({ id, nome: a.nome }));
+  const opcoes = atosRecentes(todos, Date.now());
   if (!opcoes.length) return <Aviso><p>Não deu para carregar a lista de atos agora.</p></Aviso>;
   return <Temporada contaId={conta.id} atos={opcoes} inicial={atual ?? opcoes[0].id} agentes={as} mapas={ms} />;
 }
