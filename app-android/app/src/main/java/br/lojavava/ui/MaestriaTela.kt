@@ -164,8 +164,8 @@ private fun coresDe(info: AgenteInfo?): Pair<Color, Color> {
 }
 
 @Composable
-private fun BarraPremios(m: Maestria, modifier: Modifier = Modifier) =
-    BarraInclinada(m.liberados.size.toFloat() / m.total.coerceAtLeast(1), if (m.faltando.isEmpty()) Destaque else AcentoVal, modifier)
+private fun BarraPremios(m: Maestria, modifier: Modifier = Modifier, trilho: Color = CartaoAlto) =
+    BarraInclinada(m.liberados.size.toFloat() / m.total.coerceAtLeast(1), if (m.faltando.isEmpty()) Destaque else AcentoVal, modifier, trilho = trilho)
 
 @Composable
 private fun Resumo(lista: List<Maestria>, temNivel: Boolean) {
@@ -287,7 +287,7 @@ private fun CartaoAgente(m: Maestria, info: AgenteInfo?, uso: StatAgenteCompleto
             Text(nomeAgente(info), color = PaletaEscura.texto, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(uso?.let { "${partidasTexto(it.partidas)}, K/D ${textoKd(it.kd)}" } ?: "Sem partidas no mês", color = PaletaEscura.texto, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text("${m.liberados.size} de ${m.total} prêmios", color = PaletaEscura.texto, fontSize = 12.sp)
-            BarraPremios(m, Modifier.padding(top = 6.dp))
+            BarraPremios(m, Modifier.padding(top = 6.dp), trilho = PaletaEscura.texto.copy(alpha = 0.25f))
         }
     }
 }

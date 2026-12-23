@@ -178,9 +178,9 @@ fun CartaoDesempenho(
 
 /** Barra de progresso de ponta inclinada que enche de 0 até [fracao] ao aparecer. */
 @Composable
-fun BarraInclinada(fracao: Float, cor: Color, modifier: Modifier = Modifier, altura: androidx.compose.ui.unit.Dp = 5.dp) {
+fun BarraInclinada(fracao: Float, cor: Color, modifier: Modifier = Modifier, altura: androidx.compose.ui.unit.Dp = 5.dp, trilho: Color = CartaoAlto) {
     val f = animarFracao(fracao.coerceIn(0f, 1f))
-    Box(modifier.fillMaxWidth().height(altura).clip(FormaParalelogramo(altura)).background(CartaoAlto)) {
+    Box(modifier.fillMaxWidth().height(altura).clip(FormaParalelogramo(altura)).background(trilho)) {
         Box(Modifier.fillMaxWidth(f).height(altura).clip(FormaParalelogramo(altura)).background(cor))
     }
 }
