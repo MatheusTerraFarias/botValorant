@@ -203,15 +203,16 @@ fun EstatisticasTela(
     }
 
     val carregando = estado is EstadoEstatisticas.Carregando
+    val periodo = if (doAto != null) "neste ato" else "nos últimos $DIAS_ESTATISTICAS dias"
     when (aba) {
         AbaPerfil.Precisao -> AbaPrecisao(partidas, carregando)
-        AbaPerfil.Agentes -> AbaAgentes(agentes, classes, cat.agentes, carregando) { agenteAberto = it }
-        AbaPerfil.Mapas -> AbaMapas(mapas, cat.mapas, carregando) {
+        AbaPerfil.Agentes -> AbaAgentes(agentes, classes, cat.agentes, carregando, periodo) { agenteAberto = it }
+        AbaPerfil.Mapas -> AbaMapas(mapas, cat.mapas, carregando, periodo) {
             agenteAberto = null
             mapaAberto = it
         }
-        AbaPerfil.Armas -> AbaArmas(armas, cat.armas, carregando)
-        AbaPerfil.Aliados -> AbaAliados(galera, cat.cards, carregando)
+        AbaPerfil.Armas -> AbaArmas(armas, cat.armas, carregando, periodo)
+        AbaPerfil.Aliados -> AbaAliados(galera, cat.cards, carregando, periodo)
         else -> Unit
     }
 }
@@ -337,6 +338,7 @@ private fun AbaAgentes(
     classes: List<StatClasse>,
     catalogo: Map<String, AgenteInfo>,
     carregando: Boolean,
+    periodo: String,
     aoAbrirAgente: (String) -> Unit,
 ) {
     var verClasses by rememberSaveable { mutableStateOf(false) }
@@ -357,7 +359,7 @@ private fun AbaAgentes(
         }
         if (verClasses) {
             if (classes.isEmpty()) {
-                item(key = "classes-vazio") { VazioEstat() }
+                item(key = "classes-vazio") { VazioEstat("Nenhuma partida $periodo") }
             } else {
                 items(classes, key = { "classe-${it.classe}" }) { c ->
                     CartaoDesempenho(
@@ -377,7 +379,7 @@ private fun AbaAgentes(
         } else {
             item(key = "ordem") { ChipsLinha(ORDENS_AGENTE, ordem) { ordem = it } }
             if (ordenados.isEmpty()) {
-                item(key = "agentes-vazio") { VazioEstat() }
+                item(key = "agentes-vazio") { VazioEstat("Nenhuma partida $periodo") }
             } else {
                 items(ordenados, key = { "agente-${it.agente}" }) { s ->
                     val info = catalogo[s.agente]
@@ -413,11 +415,11 @@ private fun AbaAgentes(
 }
 
 @Composable
-private fun AbaMapas(mapas: List<StatMapa>, catalogo: Map<String, MapaInfo>, carregando: Boolean, aoAbrir: (String) -> Unit) {
+private fun AbaMapas(mapas: List<StatMapa>, catalogo: Map<String, MapaInfo>, carregando: Boolean, periodo: String, aoAbrir: (String) -> Unit) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = RECUO_LISTA, verticalArrangement = ESPACO_LISTA) {
         item(key = "carregando") { Carregandinho(carregando) }
         if (mapas.isEmpty()) {
-            item(key = "mapas-vazio") { VazioEstat() }
+            item(key = "mapas-vazio") { VazioEstat("Nenhuma partida $periodo") }
         } else {
             items(mapas, key = { "mapa-${it.mapa}" }) { m -> LinhaMapa(m, catalogo[m.mapa]) { aoAbrir(m.mapa) } }
         }
@@ -425,7 +427,7 @@ private fun AbaMapas(mapas: List<StatMapa>, catalogo: Map<String, MapaInfo>, car
 }
 
 @Composable
-private fun AbaArmas(armas: List<StatArma>, catalogo: Map<String, ArmaCatalogo>, carregando: Boolean) {
+private fun AbaArmas(armas: List<StatArma>, catalogo: Map<String, ArmaCatalogo>, carregando: Boolean, periodo: String) {
     var categoria by rememberSaveable { mutableStateOf<String?>(null) }
     val categorias = remember(armas, catalogo) {
         val presentes = armas.mapNotNull { catalogo[it.arma]?.categoria }.toSet()
@@ -437,7 +439,7 @@ private fun AbaArmas(armas: List<StatArma>, catalogo: Map<String, ArmaCatalogo>,
     LazyColumn(Modifier.fillMaxSize(), contentPadding = RECUO_LISTA, verticalArrangement = ESPACO_LISTA) {
         item(key = "carregando") { Carregandinho(carregando) }
         if (armas.isEmpty()) {
-            item(key = "armas-vazio") { VazioEstat("Sem dados de armas nos últimos $DIAS_ESTATISTICAS dias") }
+            item(key = "armas-vazio") { VazioEstat("Sem dados de armas $periodo") }
         } else {
             item(key = "podio") {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -519,12 +521,12 @@ private fun PodioArma(posicao: Int, a: StatArma, info: ArmaCatalogo?, modifier: 
 }
 
 @Composable
-private fun AbaAliados(galera: List<StatCompanheiro>, cards: Map<String, String>, carregando: Boolean) {
+private fun AbaAliados(galera: List<StatCompanheiro>, cards: Map<String, String>, carregando: Boolean, periodo: String) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = RECUO_LISTA, verticalArrangement = ESPACO_LISTA) {
         item(key = "carregando") { Carregandinho(carregando) }
         item(key = "titulo-aliados") { TituloEstat("Com quem você joga na Galera") }
         if (galera.isEmpty()) {
-            item(key = "aliados-vazio") { VazioEstat("Nenhuma partida com a galera nos últimos $DIAS_ESTATISTICAS dias") }
+            item(key = "aliados-vazio") { VazioEstat("Nenhuma partida com a galera $periodo") }
         } else {
             items(galera, key = { "galera-${it.membro.id}" }) { s ->
                 CartaoDesempenho(

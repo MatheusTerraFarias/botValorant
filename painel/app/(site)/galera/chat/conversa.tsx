@@ -238,7 +238,7 @@ function Escrever({ nomes, aoEnviar, pedir }: { nomes: string[]; aoEnviar: (camp
       </button>
       <label>
         <span className="so-leitor">Mensagem</span>
-        <textarea ref={campo} onSelect={(e) => setCursor(e.currentTarget.selectionEnd)} value={texto} rows={1} placeholder="Mensagem" onChange={(e) => setTexto(letras(e.target.value).slice(0, MAXIMO).join(""))}
+        <textarea ref={campo} onSelect={(e) => setCursor(e.currentTarget.selectionEnd)} value={texto} rows={1} placeholder="Mensagem" onChange={(e) => { setTexto(letras(e.target.value).slice(0, MAXIMO).join("")); setCursor(e.target.selectionEnd); }}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); mandar(); } }} />
         {n > MAXIMO - 50 && <span className="fraco">{n}/{MAXIMO}</span>}
       </label>

@@ -370,7 +370,7 @@ private fun PartidasPerfil(
                 item(key = "atualizando") { Text("Atualizando com a Riot…", color = TextoFraco, fontSize = 12.sp) }
             }
             if (doAto.isEmpty() && !carregandoAto && faltaDaRiot == 0) {
-                item(key = "ato-vazio") { Aviso("Nenhuma partida aqui") }
+                item(key = "ato-vazio") { Aviso(if (noAto) "Nenhuma partida deste ato por aqui. A Riot só entrega as mais recentes." else "Nenhuma partida aqui") }
             }
             items(doAto, key = { "ato-${it.id}" }) { p ->
                 val m = p.mapa?.let { mapas[it] }

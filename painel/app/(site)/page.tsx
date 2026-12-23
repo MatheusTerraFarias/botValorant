@@ -145,7 +145,7 @@ async function AbaPartidas({ conta, aba, modo, ato, lotes, todas }: { conta: Con
   const doModo = partidas.filter((p) => noModo(p.fila, modo));
   const ps = ato ? doModo : doModo.filter((p) => p.inicio! >= desde);
   if (!ps.length) {
-    return <div className="surge"><AvisoFalha falha={falha} />{falta}<Aviso><p>Nenhuma partida {modo ? "desse modo " : ""}{periodo}.</p></Aviso></div>;
+    return <div className="surge"><AvisoFalha falha={falha} />{falta}<Aviso><p>Nenhuma partida {modo ? "desse modo " : ""}{periodo}.{ato && !faltam && " A Riot só entrega as mais recentes."}</p></Aviso></div>;
   }
   const r = resumir(ps);
   if (aba !== "partidas") {
