@@ -164,7 +164,7 @@ internal fun ChatTela(
         novaPrimeiro.indexOfFirst { it.id == r.id }.takeIf { it >= 0 }?.let { i ->
             {
                 escopo.launch {
-                    lista.animateScrollToItem(lido.envios.size + i)
+                    lista.animateScrollToItem(lido.envios.size + i, -lista.layoutInfo.viewportSize.height / 3) // no meio, fora de baixo do botão
                     acesa = r.id
                     delay(1_200)
                     acesa = null
