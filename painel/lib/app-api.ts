@@ -18,6 +18,7 @@ import { historicoDaConta } from "./historico";
 import { grupoDoBot, partidasDoMembro } from "./grupo";
 import { CONVITE_INVALIDO as CONVITE_VELHO, apagarGalera, conviteDe, criarGalera, daGalera, entrarNaGalera, galerasDaConta, nomeDeGalera, passarGalera, removerDaGalera, sairDaGalera, trocarCodigo } from "./galeras";
 import { MUITAS, dentroDoLimite } from "./limite";
+import { chat as acaoDoChat, resumoDosChats } from "./chat";
 import { aprovar } from "./sessao-site";
 import { criarPedidoPush, pedidoPushRecente, registrarDispositivo } from "./push";
 
@@ -132,11 +133,12 @@ export async function estado(entrada: unknown): Promise<Resposta> {
   try {
     const conta = await contaPorChave(hashChave(chave));
     if (!conta) return NAO_ENCONTRADA;
+    const [galeras, chats] = await Promise.all([galerasDaConta(conta.id), resumoDosChats(conta.id)]);
     return {
       status: 200,
       corpo: {
         nome: conta.nome, status: conta.status, ativo: conta.ativo, pediu: conta.esperando, podeNotificar: conta.pode_notificar === true,
-        galeras: await galerasDaConta(conta.id),
+        galeras, chats,
         ...(administra(conta) && { esperando: await contasEsperando() }),
       },
     };
@@ -269,6 +271,18 @@ export async function galera(entrada: unknown): Promise<Resposta> {
       return codigo ? { status: 200, corpo: { codigo } } : SEM_PERMISSAO;
     }
     return INVALIDO;
+  } catch (e) {
+    return falha(e);
+  }
+}
+
+/** Ler, enviar, apagar e silenciar no chat das galeras. */
+export async function chat(entrada: unknown): Promise<Resposta> {
+  const chave = lerChave(entrada);
+  if (!chave) return INVALIDO;
+  try {
+    const conta = await contaPorChave(hashChave(chave));
+    return conta ? await acaoDoChat(conta.id, entrada) : NAO_ENCONTRADA;
   } catch (e) {
     return falha(e);
   }

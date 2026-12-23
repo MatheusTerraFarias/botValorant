@@ -28,8 +28,11 @@ const m = vi.hoisted(() => ({
   apagarGalera: vi.fn(),
   trocarCodigo: vi.fn(),
   passarGalera: vi.fn(),
+  chat: vi.fn(),
+  resumoDosChats: vi.fn(),
 }));
 vi.mock("./galeras", async () => ({ ...(await vi.importActual<typeof import("./galeras")>("./galeras")), galerasDaConta: m.galerasDaConta, daGalera: m.daGalera, criarGalera: m.criarGalera, entrarNaGalera: m.entrarNaGalera, conviteDe: m.conviteDe, removerDaGalera: m.removerDaGalera, sairDaGalera: m.sairDaGalera, apagarGalera: m.apagarGalera, trocarCodigo: m.trocarCodigo, passarGalera: m.passarGalera }));
+vi.mock("./chat", () => ({ chat: m.chat, resumoDosChats: m.resumoDosChats }));
 vi.mock("./convites", async () => {
   const real = await vi.importActual<typeof import("./convites")>("./convites");
   return { ...real, usarConvite: m.usarConvite, ligarConviteConta: m.ligarConviteConta };
@@ -55,7 +58,7 @@ vi.mock("./limite", () => ({ MUITAS: "calma", dentroDoLimite: m.dentroDoLimite }
 vi.mock("./historico", () => ({ historicoDaConta: m.historicoDaConta }));
 vi.mock("./grupo", () => ({ grupoDoBot: m.grupoDoBot, partidasDoMembro: m.partidasDoMembro }));
 
-import { conectar, atualizar, estado, historico, grupo, partidasMembro, dispositivo, avisarAtualizacao, loginSite, decidirContaNova, pedirParaEntrar, galera } from "./app-api";
+import { chat, conectar, atualizar, estado, historico, grupo, partidasMembro, dispositivo, avisarAtualizacao, loginSite, decidirContaNova, pedirParaEntrar, galera } from "./app-api";
 import { hashChave } from "./chave-app";
 
 const ssid = "x".repeat(40);
@@ -136,9 +139,10 @@ describe("estado", () => {
   it("repassa a conta", async () => {
     m.contaPorChave.mockResolvedValue({ id: "c1", nome: "Ana", status: "expirado", ativo: false, esperando: true, pode_notificar: false });
     m.galerasDaConta.mockResolvedValue([]);
+    m.resumoDosChats.mockResolvedValue([{ galera: "g", naoLidas: 2, silenciada: false }]);
     expect(await estado({ chave })).toEqual({
       status: 200,
-      corpo: { nome: "Ana", status: "expirado", ativo: false, pediu: true, podeNotificar: false, galeras: [] },
+      corpo: { nome: "Ana", status: "expirado", ativo: false, pediu: true, podeNotificar: false, galeras: [], chats: [{ galera: "g", naoLidas: 2, silenciada: false }] },
     });
   });
   it("quem administra sabe que pode avisar e quem está esperando", async () => {
@@ -155,6 +159,28 @@ describe("estado", () => {
   it("desconhecida dá 404", async () => {
     m.contaPorChave.mockResolvedValue(null);
     expect((await estado({ chave })).status).toBe(404);
+  });
+});
+
+describe("chat", () => {
+  const chave = "k".repeat(43);
+  it("a conta é a da chave, nunca a que vem no pedido", async () => {
+    m.contaPorChave.mockResolvedValue({ id: "c1", nome: "Ana", status: "ok", ativo: true });
+    m.chat.mockResolvedValue({ status: 200, corpo: { id: 1 } });
+    const pedido = { chave, acao: "ler", conta: "c2" };
+    expect(await chat(pedido)).toEqual({ status: 200, corpo: { id: 1 } });
+    expect(m.chat).toHaveBeenCalledWith("c1", pedido);
+  });
+  it("chave ruim ou desconhecida não chega ao chat; o erro não leva o texto para o registro", async () => {
+    expect((await chat({ chave: "curta", acao: "ler" })).status).toBe(400);
+    m.contaPorChave.mockResolvedValueOnce(null);
+    expect((await chat({ chave, acao: "ler" })).status).toBe(404);
+    expect(m.chat).not.toHaveBeenCalled();
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    m.contaPorChave.mockResolvedValue({ id: "c1" });
+    m.chat.mockRejectedValue(new Error("segredo"));
+    expect((await chat({ chave, acao: "enviar", texto: "segredo" })).status).toBe(500);
+    expect(JSON.stringify(spy.mock.calls)).not.toContain("segredo");
   });
 });
 

@@ -294,3 +294,203 @@ revoke execute on function public.passar_galera(uuid, uuid, uuid) from public, a
 grant execute on function public.entrar_galera(uuid, text) to service_role;
 grant execute on function public.passar_galera(uuid, uuid, uuid) to service_role;
 notify pgrst, 'reload schema';
+
+-- Chat da galera: cada galera tem o seu; galera_id nulo = a principal. Só estas funções leem e escrevem, e todas conferem quem está nela.
+create table if not exists public.galera_mensagens (
+  id bigint generated always as identity primary key,
+  galera_id uuid references public.galeras(id) on delete cascade,
+  conta_id uuid not null references public.contas(id) on delete cascade,
+  tipo text not null check (tipo in ('texto','partida','numeros','maestria','loja','sistema')),
+  texto text check (char_length(texto) <= 300),
+  cartao jsonb,
+  -- Sorteada pelo aparelho: reenviar depois de uma queda da internet não repete a mensagem.
+  chave uuid not null default gen_random_uuid(),
+  criada_em timestamptz not null default now(),
+  apagada_em timestamptz,
+  unique (conta_id, chave)
+);
+create index if not exists galera_mensagens_galera_idx on public.galera_mensagens (galera_id, id);
+create index if not exists galera_mensagens_criada_idx on public.galera_mensagens (criada_em);
+alter table public.galera_mensagens enable row level security;
+grant select, insert, update, delete on public.galera_mensagens to service_role;
+create table if not exists public.galera_leituras (
+  conta_id uuid not null references public.contas(id) on delete cascade,
+  galera_id uuid references public.galeras(id) on delete cascade,
+  ultima_lida bigint not null default 0,
+  silenciada boolean not null default false,
+  -- Já avisada e ainda não abriu o chat: não avisa de novo.
+  avisada boolean not null default false,
+  avisada_em timestamptz,
+  unique nulls not distinct (conta_id, galera_id)
+);
+create index if not exists galera_leituras_galera_idx on public.galera_leituras (galera_id);
+alter table public.galera_leituras enable row level security;
+grant select, insert, update, delete on public.galera_leituras to service_role;
+
+-- As galeras em que a conta está agora (nulo = a principal).
+create or replace function public.chats_da_conta(p_conta uuid) returns table (galera uuid)
+language sql stable set search_path = '' as $$
+  select null::uuid from public.contas where id = p_conta and ativo
+  union all select galera_id from public.galera_membros where conta_id = p_conta
+$$;
+create or replace function public.no_chat(p_conta uuid, p_galera uuid) returns boolean
+language sql stable set search_path = '' as $$
+  select exists (select 1 from public.chats_da_conta(p_conta) c where c.galera is not distinct from p_galera)
+$$;
+-- Quem apaga a mensagem dos outros: quem criou a galera ou, na principal, quem administra.
+create or replace function public.modera_chat(p_conta uuid, p_galera uuid) returns boolean
+language sql stable set search_path = '' as $$
+  select case when p_galera is null then exists (select 1 from public.contas where id = p_conta and ativo and pode_notificar)
+    else exists (select 1 from public.galeras where id = p_galera and dona = p_conta) end
+$$;
+-- Uma mensagem por vez em cada galera: sem isto, um número menor poderia aparecer depois de um maior já lido, e a mensagem se perderia.
+-- As linhas da galera e da conta são travadas antes, sempre nesta ordem, para dois pedidos não ficarem um esperando o outro.
+create or replace function public.travar_chat(p_conta uuid, p_galera uuid) returns boolean
+language plpgsql set search_path = '' as $$
+begin
+  if p_galera is not null then
+    perform 1 from public.galeras where id = p_galera for key share;
+    if not found then return false; end if;
+  end if;
+  perform 1 from public.contas where id = p_conta for key share;
+  if not found then return false; end if;
+  perform pg_advisory_xact_lock(hashtextextended('chat:' || coalesce(p_galera::text, ''), 0));
+  return true;
+end $$;
+
+-- Nulo = a conta não está na galera. Senão, o id da mensagem.
+create or replace function public.enviar_mensagem(p_conta uuid, p_galera uuid, p_chave uuid, p_tipo text, p_texto text, p_cartao jsonb) returns bigint
+language plpgsql set search_path = '' as $$
+declare n bigint;
+begin
+  if p_tipo = 'sistema' or not public.travar_chat(p_conta, p_galera) or not public.no_chat(p_conta, p_galera) then return null; end if;
+  insert into public.galera_mensagens (galera_id, conta_id, chave, tipo, texto, cartao)
+  values (p_galera, p_conta, p_chave, p_tipo, p_texto, p_cartao)
+  on conflict (conta_id, chave) do nothing returning id into n;
+  if n is null then select id into n from public.galera_mensagens where conta_id = p_conta and chave = p_chave; end if;
+  return n;
+end $$;
+
+-- Até 50 mensagens: as mais novas, as depois de p_depois ou as antes de p_antes. Nulo = não está na galera.
+-- Ler as novas marca como lidas; rolar para trás, não. "apagadas" serve a quem já estava com o chat aberto.
+create or replace function public.ler_chat(p_conta uuid, p_galera uuid, p_depois bigint, p_antes bigint) returns jsonb
+language plpgsql set search_path = '' as $$
+declare v_msgs jsonb; v_ultima bigint; v_sil boolean;
+begin
+  if not public.no_chat(p_conta, p_galera) then return null; end if;
+  select jsonb_agg(jsonb_build_object('id', m.id, 'conta', m.conta_id, 'voce', m.conta_id = p_conta, 'tipo', m.tipo,
+      'texto', m.texto, 'cartao', m.cartao, 'em', m.criada_em, 'nome', coalesce(e.nick, c.nome)) order by m.id), max(m.id)
+    into v_msgs, v_ultima
+  from (
+    select * from public.galera_mensagens
+    where galera_id is not distinct from p_galera and apagada_em is null and id > coalesce(p_depois, 0) and (p_antes is null or id < p_antes)
+    order by case when p_depois is null then -id else id end limit 50
+  ) m
+  join public.contas c on c.id = m.conta_id
+  left join lateral (select nick from public.elo_conta where conta_id = m.conta_id and nick is not null order by data desc limit 1) e on true;
+  if p_antes is null then
+    insert into public.galera_leituras as l (conta_id, galera_id, ultima_lida) values (p_conta, p_galera, coalesce(v_ultima, 0))
+    on conflict (conta_id, galera_id) do update set ultima_lida = greatest(l.ultima_lida, excluded.ultima_lida), avisada = false
+    where l.avisada or l.ultima_lida < excluded.ultima_lida;
+  end if;
+  select silenciada into v_sil from public.galera_leituras where conta_id = p_conta and galera_id is not distinct from p_galera;
+  return jsonb_build_object('mensagens', coalesce(v_msgs, '[]'), 'modera', public.modera_chat(p_conta, p_galera), 'silenciada', coalesce(v_sil, false),
+    'apagadas', coalesce((select jsonb_agg(id) from public.galera_mensagens
+      where galera_id is not distinct from p_galera and apagada_em > now() - interval '10 minutes'), '[]'));
+end $$;
+
+create or replace function public.apagar_mensagem(p_conta uuid, p_galera uuid, p_id bigint) returns boolean
+language plpgsql set search_path = '' as $$
+begin
+  if not public.no_chat(p_conta, p_galera) then return false; end if;
+  update public.galera_mensagens set texto = null, cartao = null, apagada_em = now()
+  where id = p_id and galera_id is not distinct from p_galera and tipo <> 'sistema' and apagada_em is null
+    and (conta_id = p_conta or public.modera_chat(p_conta, p_galera));
+  return found;
+end $$;
+
+create or replace function public.silenciar_chat(p_conta uuid, p_galera uuid, p_sim boolean) returns boolean
+language plpgsql set search_path = '' as $$
+begin
+  if not public.no_chat(p_conta, p_galera) then return false; end if;
+  insert into public.galera_leituras (conta_id, galera_id, silenciada) values (p_conta, p_galera, p_sim)
+  on conflict (conta_id, galera_id) do update set silenciada = excluded.silenciada;
+  return true;
+end $$;
+
+-- Quantas não lidas em cada galera da conta (até 100: o app mostra "99+").
+create or replace function public.resumo_chats(p_conta uuid) returns jsonb
+language sql stable set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_build_object('galera', c.galera, 'silenciada', coalesce(l.silenciada, false), 'naoLidas', (
+    select count(*) from (select 1 from public.galera_mensagens m
+      where m.galera_id is not distinct from c.galera and m.id > coalesce(l.ultima_lida, 0)
+        and m.conta_id <> p_conta and m.tipo <> 'sistema' and m.apagada_em is null limit 100) x))), '[]')
+  from public.chats_da_conta(p_conta) c
+  left join public.galera_leituras l on l.conta_id = p_conta and l.galera_id is not distinct from c.galera
+$$;
+
+-- O bot chama a cada minuto: apaga o que passou de 30 dias e devolve as contas para avisar, já marcadas.
+-- Espera 20 s para não avisar quem está com o chat aberto e vai ler na próxima busca.
+create or replace function public.rodar_chat() returns setof uuid
+language plpgsql set search_path = '' as $$
+begin
+  delete from public.galera_mensagens where criada_em < now() - interval '30 days';
+  return query
+  with alvo as (
+    select distinct c.conta, c.galera from (
+      select id as conta, null::uuid as galera from public.contas where ativo
+      union all select conta_id, galera_id from public.galera_membros
+    ) c
+    left join public.galera_leituras l on l.conta_id = c.conta and l.galera_id is not distinct from c.galera
+    where not coalesce(l.silenciada, false) and not coalesce(l.avisada, false)
+      and coalesce(l.avisada_em, '-infinity') < now() - interval '15 minutes'
+      and exists (select 1 from public.galera_mensagens m
+        where m.galera_id is not distinct from c.galera and m.id > coalesce(l.ultima_lida, 0) and m.conta_id <> c.conta
+          and m.tipo <> 'sistema' and m.apagada_em is null and m.criada_em < now() - interval '20 seconds')
+  ), marcadas as (
+    insert into public.galera_leituras (conta_id, galera_id, avisada, avisada_em) select conta, galera, true, now() from alvo
+    on conflict (conta_id, galera_id) do update set avisada = true, avisada_em = now()
+    returning conta_id
+  )
+  select distinct conta_id from marcadas;
+end $$;
+
+-- "Fulano entrou" e "Fulano saiu". Quem entra começa com tudo lido, para não ser avisado de conversa antiga.
+create or replace function public.anotar_no_chat(p_conta uuid, p_galera uuid, p_entrou boolean) returns void
+language plpgsql set search_path = '' as $$
+declare n bigint;
+begin
+  -- Galera ou conta sendo apagada: não há onde escrever.
+  if not public.travar_chat(p_conta, p_galera) then return; end if;
+  insert into public.galera_mensagens (galera_id, conta_id, tipo, texto)
+  values (p_galera, p_conta, 'sistema', case when p_entrou then 'entrou' else 'saiu' end) returning id into n;
+  delete from public.galera_leituras where conta_id = p_conta and galera_id is not distinct from p_galera;
+  if p_entrou then insert into public.galera_leituras (conta_id, galera_id, ultima_lida) values (p_conta, p_galera, n); end if;
+end $$;
+create or replace function public.chat_membros() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  if tg_op = 'INSERT' then perform public.anotar_no_chat(new.conta_id, new.galera_id, true);
+  else perform public.anotar_no_chat(old.conta_id, old.galera_id, false); end if;
+  return null;
+end $$;
+drop trigger if exists galera_membros_chat on public.galera_membros;
+create trigger galera_membros_chat after insert or delete on public.galera_membros for each row execute function public.chat_membros();
+create or replace function public.chat_principal() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  perform public.anotar_no_chat(new.id, null, new.ativo);
+  return null;
+end $$;
+drop trigger if exists contas_chat on public.contas;
+create trigger contas_chat after update of ativo on public.contas for each row when (old.ativo is distinct from new.ativo) execute function public.chat_principal();
+
+revoke execute on function public.chats_da_conta(uuid), public.no_chat(uuid, uuid), public.modera_chat(uuid, uuid), public.travar_chat(uuid, uuid),
+  public.enviar_mensagem(uuid, uuid, uuid, text, text, jsonb), public.ler_chat(uuid, uuid, bigint, bigint), public.apagar_mensagem(uuid, uuid, bigint),
+  public.silenciar_chat(uuid, uuid, boolean), public.resumo_chats(uuid), public.rodar_chat(), public.anotar_no_chat(uuid, uuid, boolean),
+  public.chat_membros(), public.chat_principal() from public, anon, authenticated;
+grant execute on function public.chats_da_conta(uuid), public.no_chat(uuid, uuid), public.modera_chat(uuid, uuid), public.travar_chat(uuid, uuid),
+  public.enviar_mensagem(uuid, uuid, uuid, text, text, jsonb), public.ler_chat(uuid, uuid, bigint, bigint), public.apagar_mensagem(uuid, uuid, bigint),
+  public.silenciar_chat(uuid, uuid, boolean), public.resumo_chats(uuid), public.rodar_chat(), public.anotar_no_chat(uuid, uuid, boolean),
+  public.chat_membros(), public.chat_principal() to service_role;
+notify pgrst, 'reload schema';
