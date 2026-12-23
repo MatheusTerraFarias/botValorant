@@ -38,8 +38,8 @@ android {
         applicationId = "br.lojavava"
         minSdk = 26
         targetSdk = 36
-        versionCode = 39
-        versionName = "1.19.0"
+        versionCode = 40
+        versionName = "1.19.1"
         buildConfigField("String", "PAINEL_URL", "\"https://havenhubb.vercel.app\"")
         buildConfigField("String", "ATUALIZACAO_URL", "\"$atualizacaoUrl\"")
     }
