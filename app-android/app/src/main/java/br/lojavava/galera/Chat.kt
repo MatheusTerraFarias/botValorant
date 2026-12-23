@@ -52,7 +52,25 @@ data class Mensagem(
     val em: Long,
     /** Marca você com "@"; só vem preenchido nos avisos. */
     val cita: Boolean = false,
-)
+    /** A mensagem que esta responde. */
+    val resposta: Resposta? = null,
+) {
+    fun comoResposta() = Resposta(id, nome, voce, tipo, texto)
+}
+
+/** A mensagem respondida; [tipo] null = apagada. */
+data class Resposta(val id: Long, val nome: String?, val voce: Boolean, val tipo: String?, val texto: String?)
+
+/** O que aparece da mensagem respondida. */
+fun trecho(r: Resposta): String = when (r.tipo) {
+    null -> "Mensagem apagada"
+    "texto" -> r.texto.orEmpty()
+    "partida" -> "Partida"
+    "numeros" -> "Números da semana"
+    "maestria" -> "Maestria"
+    "loja" -> "Skin da loja"
+    else -> "Mensagem"
+}
 
 /** As não lidas de uma galera ([galera] null = a principal, sem [nome]), para a notificação. */
 data class AvisoChat(val galera: String?, val nome: String?, val mensagens: List<Mensagem>)
@@ -107,6 +125,9 @@ private fun JsonObject.mensagem() = Mensagem(
     cartao = this["cartao"] as? JsonObject,
     em = OffsetDateTime.parse(getValue("em").jsonPrimitive.content).toInstant().toEpochMilli(),
     cita = simDe("cita") == true,
+    resposta = (this["resposta"] as? JsonObject)?.let { r ->
+        r.primitivo("id")?.longOrNull?.let { Resposta(it, r.textoDe("nome"), r.simDe("voce") == true, r.textoDe("tipo"), r.textoDe("texto")) }
+    },
 )
 
 /** Corta no limite do servidor, que conta letras (um emoji é uma), sem partir um emoji ao meio. */
@@ -114,7 +135,7 @@ fun limitarMensagem(t: String): String =
     if (t.codePointCount(0, t.length) <= MAX_MENSAGEM) t else t.substring(0, t.offsetByCodePoints(0, MAX_MENSAGEM))
 
 /** O que a pessoa mandou e ainda não voltou do servidor. [erro] null = a caminho. */
-data class Envio(val chave: String, val galera: String?, val campos: Map<String, Any>, val erro: String? = null, val id: Long? = null) {
+data class Envio(val chave: String, val galera: String?, val campos: Map<String, Any>, val erro: String? = null, val id: Long? = null, val resposta: Resposta? = null) {
     val texto: String? get() = campos["texto"] as? String
 }
 
@@ -150,6 +171,9 @@ class ChatViewModel(
     /** O que está escrito e ainda não foi enviado; sobrevive a abrir o perfil de alguém. */
     var rascunho by mutableStateOf("")
 
+    /** A próxima mensagem responde esta. */
+    var respondendo by mutableStateOf<Mensagem?>(null)
+
     private var guardados = emptyList<Envio>() // os envios das outras galeras
     private val leitura = Mutex()
     private val envio = Mutex() // um de cada vez, para saírem na ordem em que foram escritos
@@ -158,6 +182,7 @@ class ChatViewModel(
     fun parar() {
         guardados = emptyList()
         rascunho = ""
+        respondendo = null
         _estado.value = EstadoChat()
     }
 
@@ -180,6 +205,7 @@ class ChatViewModel(
         }
         guardados = guardados + e.envios
         rascunho = ""
+        respondendo = null
         _estado.value = EstadoChat(galera, envios = guardados.filter { it.galera == galera })
         guardados = guardados.filter { it.galera != galera }
     }
@@ -195,6 +221,7 @@ class ChatViewModel(
             mudar(e.galera) { atual ->
                 val base = if (tudo) emptyList() else atual.mensagens
                 val lista = (base + p.mensagens).distinctBy { it.id }.filter { it.id !in p.apagadas }.sortedBy { it.id }
+                    .map { m -> if (m.resposta != null && m.resposta.id in p.apagadas) m.copy(resposta = Resposta(m.resposta.id, null, false, null, null)) else m }
                 atual.copy(
                     carregado = true,
                     mensagens = lista,
@@ -236,7 +263,9 @@ class ChatViewModel(
     fun enviar(texto: String) = enviar(mapOf("texto" to texto.trim()))
 
     fun enviar(campos: Map<String, Any>) {
-        val novo = Envio(UUID.randomUUID().toString(), _estado.value.galera, campos)
+        val resposta = respondendo?.comoResposta()
+        respondendo = null
+        val novo = Envio(UUID.randomUUID().toString(), _estado.value.galera, if (resposta == null) campos else campos + ("responde" to resposta.id), resposta = resposta)
         _estado.update { it.copy(envios = it.envios + novo) }
         mandar(novo)
     }

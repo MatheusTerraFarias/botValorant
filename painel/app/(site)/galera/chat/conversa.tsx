@@ -3,14 +3,14 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { type CartaoPronto, type Mensagem, type Opcao, type Pagina, abreBloco, horaDe, juntar, outroDia, rotuloDoDia } from "@/lib/chat-lista";
+import { type CartaoPronto, type Mensagem, type Opcao, type Pagina, type Resposta, abreBloco, horaDe, juntar, outroDia, rotuloDoDia, trecho } from "@/lib/chat-lista";
 import { marcar, pedacos, sugestoes } from "@/lib/mencao";
 import { useGuardado } from "../../guardado";
 
 export type Pessoa = { nome: string; voce: boolean; card: string | null; puuid: string | null; href: string };
 type Campos = Record<string, string | number>;
 /** O que foi mandado e ainda não voltou do servidor. `entregue`: ele já aceitou. */
-type Envio = { chave: string; campos: Campos; erro?: string; entregue?: boolean };
+type Envio = { chave: string; campos: Campos; resposta: Resposta | null; erro?: string; entregue?: boolean };
 
 const MAXIMO = 300, PAGINA = 50; // PAGINA é a do ler_chat, no banco
 const letras = (t: string) => [...t];
@@ -24,6 +24,7 @@ export function Conversa({ galera, pessoas }: { galera: string | null; pessoas: 
   const [modera, setModera] = useState(false);
   const [temMais, setTemMais] = useState(false);
   const [aviso, setAviso] = useState("");
+  const [respondendo, setRespondendo] = useState<Resposta | null>(null);
   const [semConexao, setSemConexao] = useState(false);
   const [aceito, setAceito] = useGuardado("havenhub:chat-aviso", avisoLido);
   const atual = useRef<{ ultima?: number; entregues: Set<string>; movimento: number }>({ entregues: new Set(), movimento: 0 });
@@ -93,13 +94,14 @@ export function Conversa({ galera, pessoas }: { galera: string | null; pessoas: 
     });
   };
   const enviar = (campos: Campos) => {
-    const e = { chave: crypto.randomUUID(), campos };
+    const e = { chave: crypto.randomUUID(), campos: respondendo ? { ...campos, responde: respondendo.id } : campos, resposta: respondendo };
+    setRespondendo(null);
     setEnvios((es) => [...es, e]);
     mandar(e);
     requestAnimationFrame(() => { if (fim.current) fim.current.scrollTop = 0; });
   };
   const tentar = (e: Envio) => {
-    const nova = { chave: e.chave, campos: e.campos };
+    const nova = { chave: e.chave, campos: e.campos, resposta: e.resposta };
     setEnvios((es) => es.map((x) => (x.chave === e.chave ? nova : x)));
     mandar(nova);
   };
@@ -119,6 +121,14 @@ export function Conversa({ galera, pessoas }: { galera: string | null; pessoas: 
     } catch (e) { setAviso(e instanceof Recusa ? e.message : "Sem conexão. A mensagem não foi apagada."); }
   };
 
+  /** Rola até a mensagem respondida e a acende por um instante. */
+  const irAte = (id: number) => {
+    const fala = document.getElementById(`fala-${id}`);
+    fala?.scrollIntoView({ block: "center" });
+    fala?.querySelector(".fala-corpo")?.animate([{ filter: "brightness(1.7)" }, { filter: "none" }], 1200);
+  };
+  const citada = (r?: Resposta | null) => r && <Citada r={r} aoIr={mensagens?.some((x) => x.id === r.id) ? () => irAte(r.id) : undefined} />;
+
   return (
     <section className="conversa" aria-label="Conversa da galera">
       {/* A rolagem de baixo para cima mantém o fim à vista quando chega mensagem, e o lugar de quem está lendo as antigas. */}
@@ -134,13 +144,14 @@ export function Conversa({ galera, pessoas }: { galera: string | null; pessoas: 
                 <Fragment key={m.id}>
                   {outroDia(antes, m) && <li className="fraco conversa-meio">{rotuloDoDia(m.em)}</li>}
                   {m.tipo === "sistema" ? <li className="fraco conversa-meio">{m.nome} {m.texto} às {horaDe(m.em)}</li>
-                    : <Fala m={m} nomes={nomes} abre={abreBloco(antes, m)} de={pessoas[m.conta]} aoApagar={m.voce || modera ? () => apagar(m) : undefined} />}
+                    : <Fala m={m} nomes={nomes} abre={abreBloco(antes, m)} de={pessoas[m.conta]} citada={citada(m.resposta)} aoResponder={() => setRespondendo({ id: m.id, nome: m.nome, voce: m.voce, tipo: m.tipo, texto: m.texto })} aoApagar={m.voce || modera ? () => apagar(m) : undefined} />}
                 </Fragment>
               );
             })}
             {envios.map((e) => (
               <li key={e.chave} className="fala minha indo">
                 <div className="fala-corpo">
+                  {citada(e.resposta)}
                   <p>{e.campos.texto ?? "Cartão"}</p>
                   <span className="fala-hora">{e.erro ? "Não enviada" : "Enviando…"}</span>
                 </div>
@@ -158,7 +169,7 @@ export function Conversa({ galera, pessoas }: { galera: string | null; pessoas: 
       </div>
       <p className="so-leitor" role="status">{aviso}</p>
       {semConexao && mensagens && <p className="ruim conversa-queda" role="status">Sem conexão. Tentando de novo…</p>}
-      {aceito && (aceito.length ? <Escrever nomes={outros} aoEnviar={enviar} pedir={pedir} /> : (
+      {aceito && (aceito.length ? <Escrever nomes={outros} aoEnviar={enviar} pedir={pedir} respondendo={respondendo} aoDesistir={() => setRespondendo(null)} /> : (
         <div className="conversa-aviso">
           <strong>Antes de escrever</strong>
           <p>Todos da galera leem o que você mandar, e quem entrar depois também. As mensagens ficam 30 dias no servidor do HavenHub e não são cifradas de ponta a ponta: quem cuida do HavenHub consegue ler. Não mande senhas.</p>
@@ -169,17 +180,29 @@ export function Conversa({ galera, pessoas }: { galera: string | null; pessoas: 
   );
 }
 
-function Fala({ m, nomes, abre, de, aoApagar }: { m: Mensagem; nomes: string[]; abre: boolean; de?: Pessoa; aoApagar?: () => void }) {
+/** A mensagem respondida, dentro da resposta. Clicar leva até ela, se estiver na tela. */
+function Citada({ r, aoIr }: { r: Resposta; aoIr?: () => void }) {
+  const dentro = <>{r.tipo && <strong>{r.voce ? "Você" : r.nome}</strong>}<span>{trecho(r)}</span></>;
+  return aoIr ? <button type="button" className="citada" onClick={aoIr}>{dentro}</button> : <div className="citada">{dentro}</div>;
+}
+
+function Fala({ m, nomes, abre, de, citada, aoResponder, aoApagar }: { m: Mensagem; nomes: string[]; abre: boolean; de?: Pessoa; citada: React.ReactNode; aoResponder: () => void; aoApagar?: () => void }) {
   const foto = de?.card ? <img src={de.card} alt="" className="card-membro" /> : <span className="card-membro" />;
   return (
-    <li className={`fala${m.voce ? " minha" : ""}${abre ? " abre" : ""}`}>
+    <li id={`fala-${m.id}`} className={`fala${m.voce ? " minha" : ""}${abre ? " abre" : ""}`}
+      onMouseDown={(e) => { if (e.detail > 1) e.preventDefault(); /* o segundo clique não seleciona a palavra */ }}
+      onDoubleClick={(e) => { if (!(e.target as Element).closest("a, button")) aoResponder(); }}>
       {!m.voce && abre && foto}
       {abre && (m.voce ? <span className="so-leitor">Você:</span> : de ? <Link href={de.href} className="fala-nome">{m.nome}</Link> : <span className="fala-nome">{m.nome}</span>)}
       <div className="fala-corpo">
+        {citada}
         {m.tipo === "texto" ? <p>{pedacos(m.texto ?? "", nomes).map((t, i) => (i % 2 ? <strong key={i} className="marcado">{t}</strong> : t))}</p> : m.cartao ? <Cartao c={m.cartao} de={m.voce ? null : de?.puuid} /> : <p className="fraco">Atualize a página para ver esta mensagem.</p>}
         <span className="fala-hora">{horaDe(m.em)}</span>
       </div>
-      {aoApagar && <button type="button" className="fala-apagar" onClick={aoApagar}>Apagar</button>}
+      <div className="fala-acoes">
+        <button type="button" onClick={aoResponder}>Responder</button>
+        {aoApagar && <button type="button" className="apaga" onClick={aoApagar}>Apagar</button>}
+      </div>
     </li>
   );
 }
@@ -203,7 +226,7 @@ function Cartao({ c, de }: { c: CartaoPronto; de?: string | null }) {
 const TIPOS = [["partida", "Partida", "Uma das suas últimas"], ["numeros", "Meus números", "K/D, HS, vitórias e elo da semana"], ["maestria", "Maestria", "O nível de um agente"], ["loja", "Loja", "Uma skin da sua loja de hoje"]] as const;
 const VAZIO: Record<string, string> = { partida: "Nenhuma partida sua chegou ao HavenHub ainda.", maestria: "A Riot não mostrou a sua maestria agora.", loja: "A sua loja de hoje ainda não chegou ao HavenHub." };
 
-function Escrever({ nomes, aoEnviar, pedir }: { nomes: string[]; aoEnviar: (campos: Campos) => void; pedir: <T>(campos: object) => Promise<T> }) {
+function Escrever({ nomes, aoEnviar, pedir, respondendo, aoDesistir }: { nomes: string[]; respondendo: Resposta | null; aoDesistir: () => void; aoEnviar: (campos: Campos) => void; pedir: <T>(campos: object) => Promise<T> }) {
   const [texto, setTexto] = useState("");
   const [cursor, setCursor] = useState(0);
   const campo = useRef<HTMLTextAreaElement>(null);
@@ -211,6 +234,7 @@ function Escrever({ nomes, aoEnviar, pedir }: { nomes: string[]; aoEnviar: (camp
   const [opcoes, setOpcoes] = useState<Opcao[] | string | null>(null);
   const janela = useRef<HTMLDialogElement>(null), pedido = useRef("");
   const n = letras(texto).length;
+  useEffect(() => { if (respondendo) campo.current?.focus(); }, [respondendo]);
   const sugeridos = sugestoes(texto, cursor, nomes);
   const marcarPessoa = (nome: string) => {
     const [novo, onde] = marcar(texto, cursor, nome);
@@ -232,6 +256,14 @@ function Escrever({ nomes, aoEnviar, pedir }: { nomes: string[]; aoEnviar: (camp
   };
   return (
     <form className="escrever" onSubmit={(e) => { e.preventDefault(); mandar(); }}>
+      {respondendo && (
+        <div className="respondendo">
+          <Citada r={respondendo} />
+          <button type="button" className="botao-quieto" aria-label="Não responder mais" onClick={() => { aoDesistir(); campo.current?.focus(); }}>
+            <svg className="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </div>
+      )}
       {sugeridos.length > 0 && <div className="marcar" role="group" aria-label="Marcar alguém">{sugeridos.map((nome) => <button key={nome} type="button" className="botao-quieto" onClick={() => marcarPessoa(nome)}>@{nome}</button>)}</div>}
       <button type="button" className="botao-quieto escrever-mais" aria-label="Mandar partida, números, maestria ou loja" onClick={() => { setTipo(null); janela.current?.showModal(); }}>
         <svg className="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
@@ -239,7 +271,7 @@ function Escrever({ nomes, aoEnviar, pedir }: { nomes: string[]; aoEnviar: (camp
       <label>
         <span className="so-leitor">Mensagem</span>
         <textarea ref={campo} onSelect={(e) => setCursor(e.currentTarget.selectionEnd)} value={texto} rows={1} placeholder="Mensagem" onChange={(e) => { setTexto(letras(e.target.value).slice(0, MAXIMO).join("")); setCursor(e.target.selectionEnd); }}
-          onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); mandar(); } }} />
+          onKeyDown={(e) => { if (e.key === "Escape") aoDesistir(); if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); mandar(); } }} />
         {n > MAXIMO - 50 && <span className="fraco">{n}/{MAXIMO}</span>}
       </label>
       <button className="botao" aria-disabled={!texto.trim()}>Enviar</button>

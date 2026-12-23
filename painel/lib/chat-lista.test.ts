@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Mensagem, abreBloco, horaDe, juntar, rotuloDoDia } from "./chat-lista";
+import { type Mensagem, abreBloco, horaDe, juntar, rotuloDoDia, trecho } from "./chat-lista";
 
 const m = (id: number, extra: Partial<Mensagem> = {}): Mensagem => ({ id, conta: "a", nome: "Ana", voce: false, tipo: "texto", texto: "oi", cartao: null, em: "2026-12-23T13:00:00Z", ...extra });
 const pagina = (mensagens: Mensagem[], apagadas: number[] = []) => ({ mensagens, apagadas, modera: false, silenciada: false });
@@ -7,6 +7,17 @@ const pagina = (mensagens: Mensagem[], apagadas: number[] = []) => ({ mensagens,
 describe("juntar", () => {
   it("põe em ordem, sem repetir, e tira as apagadas", () => {
     expect(juntar([m(2), m(3)], pagina([m(3), m(1), m(4)], [2])).map((x) => x.id)).toEqual([1, 3, 4]);
+  });
+  it("a resposta a uma apagada deixa de mostrar o texto", () => {
+    const resposta = { id: 2, nome: "Bia", voce: false, tipo: "texto", texto: "segredo" };
+    const [r] = juntar([m(3, { resposta })], pagina([], [2]));
+    expect(r.resposta).toEqual({ id: 2, nome: null, voce: false, tipo: null, texto: null });
+    expect(trecho(r.resposta!)).toBe("Mensagem apagada");
+  });
+  it("o trecho de um cartão diz o que ele é", () => {
+    expect(trecho({ tipo: "texto", texto: "oi" })).toBe("oi");
+    expect(trecho({ tipo: "partida", texto: null })).toBe("Partida");
+    expect(trecho({ tipo: "novo", texto: null })).toBe("Mensagem");
   });
 });
 

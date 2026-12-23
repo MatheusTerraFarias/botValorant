@@ -85,6 +85,47 @@ class ChatTest {
     }
 
     @Test
+    fun respondeUmaMensagemUmaVezSo() = runTest(despachante) {
+        val s = Servidor().apply { chega(null, "quem joga?") }
+        val vm = novo(s)
+        val aberto = launch { vm.acompanhar(null) }
+        runCurrent()
+        vm.respondendo = vm.estado.value.mensagens.single()
+        vm.enviar("eu")
+        vm.enviar("bora")
+        assertEquals(listOf<Any?>(1L, null), vm.estado.value.envios.map { it.campos["responde"] })
+        assertEquals("quem joga?", vm.estado.value.envios.first().resposta?.let(::trecho))
+        assertNull(vm.respondendo)
+        vm.respondendo = vm.estado.value.mensagens.single()
+        aberto.cancel()
+        launch { vm.acompanhar("outra") }.also { runCurrent() }.cancel()
+        assertNull(vm.respondendo)
+    }
+
+    @Test
+    fun respostaAUmaApagadaDeixaDeMostrarOTexto() = runTest(despachante) {
+        val s = Servidor().apply { chega(null, "segredo") }
+        s.conversas[null]!!.add(Mensagem(9, "eu", "Eu", true, "texto", "vi", null, 0, resposta = Resposta(1, "Ana", false, "texto", "segredo")))
+        val vm = novo(s)
+        val aberto = launch { vm.acompanhar(null) }
+        runCurrent()
+        s.apagadas = setOf(1)
+        advanceTimeBy(4_001)
+        assertEquals("Mensagem apagada", trecho(vm.estado.value.mensagens.single().resposta!!))
+        aberto.cancel()
+    }
+
+    @Test
+    fun leARespostaQueVemDoServidor() {
+        fun ler(resposta: String) = parsePaginaChat(Json.parseToJsonElement("""{"mensagens":[{"id":2,"conta":"a","voce":false,"tipo":"texto","texto":"oi","em":"2026-12-23T12:00:00+00:00","nome":"Ana","resposta":$resposta}]}""").jsonObject).mensagens.single().resposta
+        assertEquals(Resposta(1, "Bia", true, "partida", null), ler("""{"id":1,"nome":"Bia","voce":true,"tipo":"partida","texto":null}"""))
+        assertEquals("Partida", trecho(Resposta(1, "Bia", true, "partida", null)))
+        assertEquals("Mensagem apagada", trecho(ler("""{"id":1,"nome":null,"voce":false,"tipo":null,"texto":null}""")!!))
+        assertNull(ler("null"))
+        assertNull(ler("""{"id":"torta"}"""))
+    }
+
+    @Test
     fun paradoPorDoisMinutosBuscaMenosEForaDaTelaNaoBusca() = runTest(despachante) {
         val s = Servidor()
         val vm = novo(s)

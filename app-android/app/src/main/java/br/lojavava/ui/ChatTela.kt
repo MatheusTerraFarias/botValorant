@@ -83,7 +83,13 @@ import br.lojavava.galera.abreBloco
 import br.lojavava.galera.horaDaMensagem
 import br.lojavava.galera.limitarMensagem
 import br.lojavava.galera.mesmoDia
+import br.lojavava.galera.Resposta
 import br.lojavava.galera.rotuloDoDia
+import br.lojavava.galera.trecho
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** O que fazer ao tocar numa parte da conversa. */
@@ -148,6 +154,21 @@ internal fun ChatTela(
     val escopo = rememberCoroutineScope()
     val cards = remember(membros) { membros.associateBy { it.id } }
     val nomes = remember(membros) { membros.map(::nomeParaMarcar) }
+    var acesa by remember { mutableStateOf<Long?>(null) }
+    // Leva até a mensagem respondida e a acende por um instante; null = ela não está carregada.
+    val irAte = { r: Resposta ->
+        novaPrimeiro.indexOfFirst { it.id == r.id }.takeIf { it >= 0 }?.let { i ->
+            {
+                escopo.launch {
+                    lista.animateScrollToItem(lido.envios.size + i)
+                    acesa = r.id
+                    delay(1_200)
+                    acesa = null
+                }
+                Unit
+            }
+        }
+    }
     val outros = remember(membros) { membros.filter { !it.voce }.map(::nomeParaMarcar) }
 
     Column(Modifier.fillMaxSize()) {
@@ -164,7 +185,7 @@ internal fun ChatTela(
                         if (m.tipo == "sistema") {
                             LinhaDoMeio("${m.nome} ${m.texto} · ${horaDaMensagem(m.em)}")
                         } else {
-                            LinhaMensagem(m, abreBloco(anterior, m), cards[m.conta]?.let { cat.card(it) }, nomes, cat, toques, podeApagar = m.voce || lido.modera) {
+                            LinhaMensagem(m, abreBloco(anterior, m), cards[m.conta]?.let { cat.card(it) }, nomes, cat, toques, m.id == acesa, m.resposta?.let(irAte), aoResponder = { vm.respondendo = m }, podeApagar = m.voce || lido.modera) {
                                 escopo.launch { vm.apagar(m.id)?.let { Toast.makeText(ctx, it, Toast.LENGTH_LONG).show() } }
                             }
                         }
@@ -185,7 +206,8 @@ internal fun ChatTela(
         val prefs = remember { ctx.getSharedPreferences("chat", Context.MODE_PRIVATE) }
         var avisoVisto by remember { mutableStateOf(prefs.getBoolean("aviso_visto", false)) }
         if (avisoVisto) {
-            CampoMensagem(vm.rascunho, outros, { vm.rascunho = limitarMensagem(it) }, aoAnexar) {
+            vm.respondendo?.let { BarraResposta(it.comoResposta()) { vm.respondendo = null } }
+            CampoMensagem(vm.rascunho, vm.respondendo?.id, outros, { vm.rascunho = limitarMensagem(it) }, aoAnexar) {
                 vm.enviar(vm.rascunho)
                 vm.rascunho = ""
             }
@@ -213,7 +235,7 @@ private fun AvisoDePrivacidade(aoAceitar: () -> Unit) {
 }
 
 @Composable
-private fun CampoMensagem(texto: String, nomes: List<String>, aoMudar: (String) -> Unit, aoAnexar: () -> Unit, aoEnviar: () -> Unit) {
+private fun CampoMensagem(texto: String, respondendo: Long?, nomes: List<String>, aoMudar: (String) -> Unit, aoAnexar: () -> Unit, aoEnviar: () -> Unit) {
     var campo by remember { mutableStateOf(TextFieldValue(texto, TextRange(texto.length))) }
     // Enviou, trocou de galera ou passou do limite: quem manda é o rascunho.
     if (campo.text != texto) campo = TextFieldValue(texto, TextRange(minOf(campo.selection.end, texto.length)))
@@ -229,6 +251,8 @@ private fun CampoMensagem(texto: String, nomes: List<String>, aoMudar: (String) 
             }
         }
     }
+    val foco = remember { FocusRequester() }
+    LaunchedEffect(respondendo) { if (respondendo != null) foco.requestFocus() }
     val pode = texto.isNotBlank()
     val letras = texto.codePointCount(0, texto.length)
     Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.Bottom) {
@@ -243,7 +267,7 @@ private fun CampoMensagem(texto: String, nomes: List<String>, aoMudar: (String) 
             textStyle = TextStyle(color = Texto, fontSize = 15.sp),
             cursorBrush = SolidColor(AcentoVal),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-            modifier = Modifier.weight(1f).semantics { contentDescription = "Mensagem" },
+            modifier = Modifier.weight(1f).focusRequester(foco).semantics { contentDescription = "Mensagem" },
         ) { campo ->
             Column(
                 Modifier.heightIn(min = 48.dp).clip(FormaCartaoPequeno).background(CartaoAlto).border(1.dp, Borda, FormaCartaoPequeno).padding(horizontal = 12.dp, vertical = 13.dp),
@@ -270,7 +294,10 @@ private val LarguraFala = 280.dp
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun LinhaMensagem(m: Mensagem, abre: Boolean, card: String?, nomes: List<String>, cat: CatalogoGalera, toques: ToquesDoChat, podeApagar: Boolean, aoApagar: () -> Unit) {
+private fun LinhaMensagem(
+    m: Mensagem, abre: Boolean, card: String?, nomes: List<String>, cat: CatalogoGalera, toques: ToquesDoChat,
+    acesa: Boolean, aoIr: (() -> Unit)?, aoResponder: () -> Unit, podeApagar: Boolean, aoApagar: () -> Unit,
+) {
     var menu by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().padding(top = if (abre) 10.dp else 3.dp),
@@ -289,20 +316,46 @@ private fun LinhaMensagem(m: Mensagem, abre: Boolean, card: String?, nomes: List
             Box {
                 val tocar = toqueDoCartao(m, toques)
                 Box(
-                    Modifier.widthIn(max = LarguraFala).clip(FormaCartaoPequeno).background(if (m.voce) Destaque.copy(alpha = 0.16f) else Cartao).combinedClickable(
-                        enabled = podeApagar || tocar != null,
-                        onLongClickLabel = if (podeApagar) "Apagar" else null,
-                        onLongClick = if (podeApagar) ({ menu = true }) else null,
+                    Modifier.widthIn(max = LarguraFala).clip(FormaCartaoPequeno).background(if (m.voce) Destaque.copy(alpha = if (acesa) 0.4f else 0.16f) else if (acesa) CartaoAlto else Cartao).combinedClickable(
+                        onLongClickLabel = "Responder ou apagar",
+                        onLongClick = { menu = true },
+                        onDoubleClick = aoResponder,
                         onClick = tocar ?: {},
                     ),
                 ) {
-                    if (m.tipo == "texto") Fala(m.texto.orEmpty(), horaDaMensagem(m.em), nomes) else CartaoDoChat(m, cat)
+                    Column {
+                        m.resposta?.let { Citada(it, Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp), aoIr) }
+                        if (m.tipo == "texto") Fala(m.texto.orEmpty(), horaDaMensagem(m.em), nomes) else CartaoDoChat(m, cat)
+                    }
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = CartaoAlto) {
-                    DropdownMenuItem(text = { Text("Apagar para todos", color = Perigo) }, onClick = { menu = false; aoApagar() })
+                    DropdownMenuItem(text = { Text("Responder", color = Texto) }, onClick = { menu = false; aoResponder() })
+                    if (podeApagar) DropdownMenuItem(text = { Text("Apagar para todos", color = Perigo) }, onClick = { menu = false; aoApagar() })
                 }
             }
         }
+    }
+}
+
+/** A mensagem respondida, dentro da resposta; tocar leva até ela. */
+@Composable
+private fun Citada(r: Resposta, modifier: Modifier = Modifier, aoIr: (() -> Unit)? = null) {
+    Column(
+        modifier.clip(FormaCartaoPequeno).background(Fundo.copy(alpha = 0.5f))
+            .then(if (aoIr != null) Modifier.clickable(onClickLabel = "Ir até a mensagem", onClick = aoIr) else Modifier)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+    ) {
+        if (r.tipo != null) Text(if (r.voce) "Você" else r.nome.orEmpty(), color = Destaque, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(trecho(r), color = TextoFraco, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** Em cima do campo: o que está sendo respondido, e o "x" para desistir. */
+@Composable
+private fun BarraResposta(r: Resposta, aoDesistir: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Citada(r, Modifier.weight(1f))
+        IconButton(onClick = aoDesistir) { Icon(Icons.Outlined.Close, contentDescription = "Não responder mais", tint = TextoFraco) }
     }
 }
 
@@ -326,7 +379,10 @@ private fun Fala(texto: String, rodape: String, nomes: List<String> = emptyList(
 private fun LinhaEnvio(e: Envio, aoTentar: () -> Unit, aoDescartar: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalAlignment = Alignment.End) {
         Box(Modifier.alpha(0.6f).widthIn(max = LarguraFala).clip(FormaCartaoPequeno).background(Destaque.copy(alpha = 0.16f))) {
-            Fala(e.texto ?: "Cartão", if (e.erro == null) "Enviando…" else "Não enviada")
+            Column {
+                e.resposta?.let { Citada(it, Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp)) }
+                Fala(e.texto ?: "Cartão", if (e.erro == null) "Enviando…" else "Não enviada")
+            }
         }
         if (e.erro != null) {
             Text(e.erro, color = Perigo, fontSize = 12.sp, textAlign = TextAlign.End, modifier = Modifier.widthIn(max = LarguraFala).padding(top = 4.dp))

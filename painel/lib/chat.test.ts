@@ -55,7 +55,15 @@ describe("enviar texto", () => {
   it("manda com a chave do aparelho e devolve o id", async () => {
     banco["rpc/enviar_mensagem"] = 12;
     expect(await chat(EU, { ...texto, galera: G })).toEqual({ status: 200, corpo: { id: 12 } });
-    expect(enviado()).toEqual({ p_conta: EU, p_galera: G, p_chave: ENVIO, p_tipo: "texto", p_texto: "oi", p_cartao: null });
+    expect(enviado()).toEqual({ p_conta: EU, p_galera: G, p_chave: ENVIO, p_tipo: "texto", p_texto: "oi", p_cartao: null, p_responde: null });
+  });
+  it("diz qual mensagem está respondendo; número torto dá 400", async () => {
+    banco["rpc/enviar_mensagem"] = 12;
+    await chat(EU, { ...texto, responde: 7 });
+    expect(enviado().p_responde).toBe(7);
+    chamar.mockClear();
+    for (const responde of ["7", -1, 1.5, null]) expect((await chat(EU, { ...texto, responde })).status).toBe(400);
+    expect(chamar).not.toHaveBeenCalled();
   });
   it("fora da galera dá 403", async () => expect((await chat(EU, texto)).status).toBe(403));
   it("passou de 10 em 30 segundos: 429 e nada é gravado", async () => {

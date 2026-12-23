@@ -693,14 +693,23 @@ a.fala-nome:hover { text-decoration: underline; }
 .fala-hora { display: block; text-align: right; font-size: 0.8rem; color: var(--texto-fraco); font-variant-numeric: tabular-nums; }
 .fala.minha { grid-template-columns: auto minmax(0, max-content); justify-content: end; }
 .minha .fala-corpo { background: color-mix(in srgb, var(--destaque) 18%, var(--cartao)); }
-.minha .fala-apagar { grid-column: 1; grid-row: 1; }
+.minha .fala-acoes { grid-column: 1; grid-row: 1; }
+.citada { display: block; width: 100%; margin: 0.1rem 0 0.4rem; padding: 0.4rem 0.7rem; border: 0; font: inherit; font-size: 0.9rem; text-align: left; color: var(--texto-fraco); background: color-mix(in srgb, var(--fundo) 45%, transparent); }
+button.citada { cursor: pointer; }
+button.citada:hover { background: color-mix(in srgb, var(--fundo) 70%, transparent); }
+.citada strong { display: block; color: var(--destaque); font-weight: 600; }
+.citada span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.respondendo { flex: 0 0 100%; min-width: 0; display: flex; align-items: center; gap: 0.5rem; }
+.respondendo .citada { flex: 1; min-width: 0; width: auto; margin: 0; }
 .indo .fala-corpo { opacity: 0.65; }
 .fala-erro { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; font-size: 0.9rem; }
-.fala-apagar { min-height: 36px; padding: 0 0.6rem; border: 0; background: transparent; color: var(--texto-fraco); font: inherit; font-size: 0.85rem; cursor: pointer; }
-.fala-apagar:hover { color: var(--perigo); }
+.fala-acoes { display: flex; flex-direction: column; }
+.fala-acoes button { min-height: 36px; padding: 0 0.6rem; border: 0; background: transparent; color: var(--texto-fraco); font: inherit; font-size: 0.85rem; cursor: pointer; }
+.fala-acoes button:hover { color: var(--texto); }
+.fala-acoes .apaga:hover { color: var(--perigo); }
 @media (hover: hover) {
-  .fala-apagar { opacity: 0; }
-  .fala:hover .fala-apagar, .fala-apagar:focus-visible { opacity: 1; }
+  .fala-acoes { flex-direction: row; opacity: 0; }
+  .fala:hover .fala-acoes, .fala-acoes:focus-within { opacity: 1; }
 }
 .cartao-chat { display: block; width: 17rem; max-width: 100%; margin: 0.1rem 0 0.25rem; text-decoration: none; font-variant-numeric: tabular-nums; }
 .cartao-chat span > span { display: block; }

@@ -82,14 +82,14 @@ export async function chat(conta: string, entrada: unknown): Promise<Resposta> {
   }
   if (p.acao === "enviar") {
     const chave = uuid(p.envio);
-    if (!chave) return INVALIDO;
+    if (!chave || (p.responde !== undefined && !inteiro(p.responde))) return INVALIDO;
     if (!(await dentroDoLimite(`chat:${conta}`, 10, 30))) return { status: 429, corpo: { erro: MUITAS } };
     const tipo = p.tipo ?? "texto";
     const texto = tipo === "texto" ? textoDaMensagem(p.texto) : null;
     if (tipo === "texto" && !texto) return recusa("A mensagem precisa ter de 1 a 300 letras, sem caracteres invisíveis.");
     const cartao = tipo === "texto" ? null : await montarCartao(conta, tipo, p);
     if (cartao && "status" in cartao) return cartao as Resposta;
-    const id = await funcao("enviar_mensagem", { ...quem, p_chave: chave, p_tipo: tipo, p_texto: texto, p_cartao: cartao });
+    const id = await funcao("enviar_mensagem", { ...quem, p_chave: chave, p_tipo: tipo, p_texto: texto, p_cartao: cartao, p_responde: p.responde ?? null });
     return id ? { status: 200, corpo: { id } } : FORA;
   }
   if (p.acao === "apagar") {

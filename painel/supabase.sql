@@ -311,6 +311,8 @@ create table if not exists public.galera_mensagens (
 );
 create index if not exists galera_mensagens_galera_idx on public.galera_mensagens (galera_id, id);
 create index if not exists galera_mensagens_criada_idx on public.galera_mensagens (criada_em);
+-- A mensagem que esta responde. Sem chave estrangeira: a original some aos 30 dias, e a resposta fica.
+alter table public.galera_mensagens add column if not exists responde bigint;
 alter table public.galera_mensagens enable row level security;
 grant select, insert, update, delete on public.galera_mensagens to service_role;
 create table if not exists public.galera_leituras (
@@ -360,14 +362,16 @@ begin
   return true;
 end $$;
 
--- Nulo = a conta não está na galera. Senão, o id da mensagem.
-create or replace function public.enviar_mensagem(p_conta uuid, p_galera uuid, p_chave uuid, p_tipo text, p_texto text, p_cartao jsonb) returns bigint
+-- Nulo = a conta não está na galera. Senão, o id da mensagem. Só responde mensagem da mesma galera.
+drop function if exists public.enviar_mensagem(uuid, uuid, uuid, text, text, jsonb);
+create or replace function public.enviar_mensagem(p_conta uuid, p_galera uuid, p_chave uuid, p_tipo text, p_texto text, p_cartao jsonb, p_responde bigint default null) returns bigint
 language plpgsql set search_path = '' as $$
 declare n bigint;
 begin
   if p_tipo = 'sistema' or not public.travar_chat(p_conta, p_galera) or not public.no_chat(p_conta, p_galera) then return null; end if;
-  insert into public.galera_mensagens (galera_id, conta_id, chave, tipo, texto, cartao)
-  values (p_galera, p_conta, p_chave, p_tipo, p_texto, p_cartao)
+  insert into public.galera_mensagens (galera_id, conta_id, chave, tipo, texto, cartao, responde)
+  values (p_galera, p_conta, p_chave, p_tipo, p_texto, p_cartao,
+    (select id from public.galera_mensagens where id = p_responde and galera_id is not distinct from p_galera and tipo <> 'sistema'))
   on conflict (conta_id, chave) do nothing returning id into n;
   if n is null then select id into n from public.galera_mensagens where conta_id = p_conta and chave = p_chave; end if;
   return n;
@@ -381,7 +385,10 @@ declare v_msgs jsonb; v_ultima bigint; v_sil boolean;
 begin
   if not public.no_chat(p_conta, p_galera) then return null; end if;
   select jsonb_agg(jsonb_build_object('id', m.id, 'conta', m.conta_id, 'voce', m.conta_id = p_conta, 'tipo', m.tipo,
-      'texto', m.texto, 'cartao', m.cartao, 'em', m.criada_em, 'nome', coalesce(e.nick, c.nome)) order by m.id), max(m.id)
+      'texto', m.texto, 'cartao', m.cartao, 'em', m.criada_em, 'nome', coalesce(e.nick, c.nome),
+      -- Original apagada: tipo nulo.
+      'resposta', case when m.responde is not null then jsonb_build_object('id', m.responde, 'nome', public.nome_no_chat(r.conta_id),
+        'voce', coalesce(r.conta_id = p_conta, false), 'tipo', r.tipo, 'texto', r.texto) end) order by m.id), max(m.id)
     into v_msgs, v_ultima
   from (
     select * from public.galera_mensagens
@@ -389,6 +396,7 @@ begin
     order by case when p_depois is null then -id else id end limit 50
   ) m
   join public.contas c on c.id = m.conta_id
+  left join public.galera_mensagens r on r.id = m.responde and r.galera_id is not distinct from p_galera and r.apagada_em is null
   left join lateral (select nick from public.elo_conta where conta_id = m.conta_id and nick is not null order by data desc limit 1) e on true;
   if p_antes is null then
     insert into public.galera_leituras as l (conta_id, galera_id, ultima_lida) values (p_conta, p_galera, coalesce(v_ultima, 0))
@@ -522,11 +530,11 @@ drop trigger if exists contas_chat on public.contas;
 create trigger contas_chat after update of ativo on public.contas for each row when (old.ativo is distinct from new.ativo) execute function public.chat_principal();
 
 revoke execute on function public.chats_da_conta(uuid), public.no_chat(uuid, uuid), public.modera_chat(uuid, uuid), public.travar_chat(uuid, uuid),
-  public.enviar_mensagem(uuid, uuid, uuid, text, text, jsonb), public.ler_chat(uuid, uuid, bigint, bigint), public.apagar_mensagem(uuid, uuid, bigint),
+  public.enviar_mensagem(uuid, uuid, uuid, text, text, jsonb, bigint), public.ler_chat(uuid, uuid, bigint, bigint), public.apagar_mensagem(uuid, uuid, bigint),
   public.silenciar_chat(uuid, uuid, boolean), public.resumo_chats(uuid), public.rodar_chat(), public.nome_no_chat(uuid), public.cita_no_chat(text, uuid), public.avisos_chat(uuid), public.anotar_no_chat(uuid, uuid, boolean),
   public.chat_membros(), public.chat_principal() from public, anon, authenticated;
 grant execute on function public.chats_da_conta(uuid), public.no_chat(uuid, uuid), public.modera_chat(uuid, uuid), public.travar_chat(uuid, uuid),
-  public.enviar_mensagem(uuid, uuid, uuid, text, text, jsonb), public.ler_chat(uuid, uuid, bigint, bigint), public.apagar_mensagem(uuid, uuid, bigint),
+  public.enviar_mensagem(uuid, uuid, uuid, text, text, jsonb, bigint), public.ler_chat(uuid, uuid, bigint, bigint), public.apagar_mensagem(uuid, uuid, bigint),
   public.silenciar_chat(uuid, uuid, boolean), public.resumo_chats(uuid), public.rodar_chat(), public.nome_no_chat(uuid), public.cita_no_chat(text, uuid), public.avisos_chat(uuid), public.anotar_no_chat(uuid, uuid, boolean),
   public.chat_membros(), public.chat_principal() to service_role;
 notify pgrst, 'reload schema';
