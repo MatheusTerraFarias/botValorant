@@ -141,5 +141,22 @@ describe("apagar e silenciar", () => {
     expect(pedido("rpc/avisos_chat")![2].body).toEqual({ p_conta: EU });
     expect(pedido("rpc/ler_chat")).toBeUndefined();
   });
+  it("avisos: cada mensagem leva o agente que a pessoa mais joga no último ato dela", async () => {
+    banco["rpc/avisos_chat"] = [{ galera: null, nome: null, mensagens: [{ id: 1, conta: X }, { id: 2, conta: X }] }];
+    banco.partida_conta = [["sova", "t2"], ["jett", "t2"], ["jett", "t2"], ["sova", "t1"], ["sova", "t1"]].map(([agente, temporada]) => ({ agente, temporada }));
+    const { corpo } = await chat(EU, { acao: "avisos" }) as { corpo: { galeras: { mensagens: unknown[] }[] } };
+    expect(corpo.galeras[0].mensagens).toEqual([{ id: 1, conta: X, agente: "jett" }, { id: 2, conta: X, agente: "jett" }]);
+    expect(chamar.mock.calls.filter((c) => c[0] === "partida_conta")).toHaveLength(1);
+    expect(pedido("partida_conta")![1]).toContain(`conta_id=eq.${X}&`);
+  });
+  it("avisos: sem partidas, ou com a consulta falhando, a mensagem chega sem agente", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const galeras = [{ galera: null, nome: null, mensagens: [{ id: 1, conta: X }] }];
+    banco["rpc/avisos_chat"] = galeras;
+    banco.partida_conta = [];
+    expect((await chat(EU, { acao: "avisos" })).corpo).toEqual({ galeras: [{ ...galeras[0], mensagens: [{ id: 1, conta: X, agente: null }] }] });
+    chamar.mockImplementation(async (t: string) => { if (t === "partida_conta") throw new Error("fora"); return new Response(JSON.stringify(banco[t])); });
+    expect((await chat(EU, { acao: "avisos" })).corpo).toEqual({ galeras: [{ ...galeras[0], mensagens: [{ id: 1, conta: X, agente: null }] }] });
+  });
   it("ação desconhecida dá 400", async () => expect((await chat(EU, { acao: "x" })).status).toBe(400));
 });

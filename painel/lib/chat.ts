@@ -1,6 +1,6 @@
 import "server-only";
 import { agentes } from "./catalogo";
-import { type Partida, agregar, datasDaLoja, inicioSemana, ultimoElo } from "./grupo";
+import { type Partida, agregar, datasDaLoja, inicioSemana, maisFrequente, ultimoElo } from "./grupo";
 import { MUITAS, dentroDoLimite } from "./limite";
 import { chamar } from "./supabase";
 
@@ -67,10 +67,29 @@ async function montarCartao(conta: string, tipo: unknown, p: Record<string, unkn
   return INVALIDO;
 }
 
+/** O agente que a [conta] mais joga no último ato em que jogou. É só a foto do aviso: na falha, nenhum. */
+async function agenteDoAto(conta: string): Promise<string | null> {
+  try {
+    const ps = await linhas<{ agente: string; temporada: string }>("partida_conta", `?conta_id=eq.${encodeURIComponent(conta)}&agente=not.is.null&temporada=not.is.null&select=agente,temporada&order=inicio.desc.nullslast&limit=1000`);
+    return maisFrequente(ps.filter((p) => p.temporada === ps[0].temporada).map((p) => p.agente));
+  } catch (e) {
+    console.error("chat: não deu para ver o agente do aviso", e instanceof Error ? e.name : typeof e);
+    return null;
+  }
+}
+
+/** As não lidas de cada galera, com o agente de quem falou. */
+async function avisos(conta: string): Promise<object[]> {
+  const galeras: { mensagens: { conta: string }[] }[] = (await funcao("avisos_chat", { p_conta: conta })) ?? [];
+  const contas = [...new Set(galeras.flatMap((g) => g.mensagens.map((m) => m.conta)))];
+  const agente = new Map(await Promise.all(contas.map(async (c) => [c, await agenteDoAto(c)] as const)));
+  return galeras.map((g) => ({ ...g, mensagens: g.mensagens.map((m) => ({ ...m, agente: agente.get(m.conta) ?? null })) }));
+}
+
 /** Tudo o que se faz no chat de uma galera. Quem está nela é conferido no banco, dentro da mesma operação. */
 export async function chat(conta: string, entrada: unknown): Promise<Resposta> {
   const p = (entrada ?? {}) as Record<string, unknown>;
-  if (p.acao === "avisos") return { status: 200, corpo: { galeras: (await funcao("avisos_chat", { p_conta: conta })) ?? [] } };
+  if (p.acao === "avisos") return { status: 200, corpo: { galeras: await avisos(conta) } };
   const galera = p.galera === undefined ? null : uuid(p.galera);
   if (p.galera !== undefined && !galera) return INVALIDO;
   const quem = { p_conta: conta, p_galera: galera };

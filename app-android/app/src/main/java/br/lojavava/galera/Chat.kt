@@ -52,6 +52,8 @@ data class Mensagem(
     val em: Long,
     /** Marca você com "@"; só vem preenchido nos avisos. */
     val cita: Boolean = false,
+    /** O agente que a pessoa mais joga no ato, para a foto; só vem nos avisos. */
+    val agente: String? = null,
     /** A mensagem que esta responde. */
     val resposta: Resposta? = null,
 ) {
@@ -125,6 +127,7 @@ private fun JsonObject.mensagem() = Mensagem(
     cartao = this["cartao"] as? JsonObject,
     em = OffsetDateTime.parse(getValue("em").jsonPrimitive.content).toInstant().toEpochMilli(),
     cita = simDe("cita") == true,
+    agente = textoDe("agente"),
     resposta = (this["resposta"] as? JsonObject)?.let { r ->
         r.primitivo("id")?.longOrNull?.let { Resposta(it, r.textoDe("nome"), r.simDe("voce") == true, r.textoDe("tipo"), r.textoDe("texto")) }
     },

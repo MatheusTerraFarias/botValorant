@@ -88,7 +88,7 @@ export function inicioSemana(agora: Date = new Date()): Date {
   return new Date(meiaNoite.getTime() - voltar * 86_400_000);
 }
 
-function maisFrequente(valores: (string | null)[]): string | null {
+export function maisFrequente(valores: (string | null)[]): string | null {
   const contagem = new Map<string, number>();
   let top: string | null = null;
   let topN = 0;

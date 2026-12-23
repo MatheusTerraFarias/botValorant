@@ -72,6 +72,16 @@ class ChatTest {
     private fun ChatViewModel.textos() = estado.value.mensagens.map { it.texto }
 
     @Test
+    fun oAvisoTrazOAgenteDeQuemFalou() {
+        fun agente(campo: String) = parseAvisosChat(
+            Json.parseToJsonElement("""{"galeras":[{"galera":null,"mensagens":[{"id":2,"conta":"a","voce":false,"tipo":"texto","texto":"oi","em":"2026-12-23T12:00:00+00:00","nome":"Ana"$campo}]}]}""").jsonObject,
+        ).single().mensagens.single().agente
+        assertEquals("jett", agente(""","agente":"jett""""))
+        assertNull(agente(""","agente":null"""))
+        assertNull(agente("")) // servidor antigo
+    }
+
+    @Test
     fun abreComAsUltimasEBuscaDe4Em4Segundos() = runTest(despachante) {
         val s = Servidor().apply { chega(null, "oi") }
         val vm = novo(s)

@@ -8,12 +8,18 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Path
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.Person
 import androidx.core.app.RemoteInput
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.drawable.IconCompat
+import androidx.core.graphics.drawable.toBitmap
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -27,12 +33,19 @@ import br.lojavava.MainActivity
 import br.lojavava.R
 import br.lojavava.dados.Guardado
 import br.lojavava.galera.AvisoChat
+import br.lojavava.galera.Mensagem
 import br.lojavava.galera.limitarMensagem
 import br.lojavava.galera.motivoDaFalha
 import br.lojavava.galera.textoDoAviso
 import br.lojavava.painel.ContaNaoEncontrada
 import br.lojavava.painel.PainelCliente
+import coil.imageLoader
+import coil.request.ImageRequest
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import java.io.IOException
 import java.util.UUID
@@ -47,6 +60,7 @@ private const val DESDE = "desde"
 private const val ENVIO = "envio"
 private const val TRABALHO = "resposta-chat"
 private const val NO_AVISO = 8
+private const val LADO_FOTO = 192
 
 /** A notificação abre direto a conversa desta galera ("" = a principal). */
 const val EXTRA_CONVERSA = "abrir_conversa"
@@ -86,17 +100,41 @@ suspend fun avisarConversas(ctx: Context, painel: PainelCliente) {
         val marca = "avisada:" + a.galera.orEmpty()
         // A mesma de antes (o aviso novo é de outra galera): não toca de novo.
         if (a.galera.orEmpty() == conversaNaTela || ultima <= vistas.getLong(marca, 0)) continue
+        // Fica guardado para a foto continuar lá quando a pessoa responde pela notificação.
+        vistas.edit().apply { a.mensagens.forEach { m -> m.agente?.let { putString("agente:${m.conta}", it) } } }.apply()
         mostrar(ctx, a, tocar = true)
         vistas.edit().putLong(marca, ultima).apply()
     }
 }
 
-private fun mostrar(ctx: Context, a: AvisoChat, tocar: Boolean) {
+/** Conta → foto redonda do agente que ela mais joga no ato. Sem internet ou demorando, fica a letra do nome. */
+private suspend fun fotos(ctx: Context, mensagens: List<Mensagem>): Map<String, IconCompat> = coroutineScope {
+    val vistas = ctx.getSharedPreferences("chat", Context.MODE_PRIVATE)
+    mensagens.filter { !it.voce }.map { it.conta }.distinct().map { conta ->
+        async {
+            val agente = vistas.getString("agente:$conta", null) ?: return@async null
+            val pedido = ImageRequest.Builder(ctx).data("https://media.valorant-api.com/agents/$agente/displayicon.png").size(LADO_FOTO).allowHardware(false).build()
+            withTimeoutOrNull(4_000) { ctx.imageLoader.execute(pedido).drawable }?.let { conta to IconCompat.createWithBitmap(redonda(it.toBitmap(LADO_FOTO, LADO_FOTO))) }
+        }
+    }.awaitAll().filterNotNull().toMap()
+}
+
+/** O desenho do agente tem fundo transparente: vai num círculo escuro. */
+private fun redonda(agente: Bitmap): Bitmap = createBitmap(LADO_FOTO, LADO_FOTO).also {
+    Canvas(it).run {
+        clipPath(Path().apply { addCircle(LADO_FOTO / 2f, LADO_FOTO / 2f, LADO_FOTO / 2f, Path.Direction.CW) })
+        drawColor(0xFF1F2B37.toInt())
+        drawBitmap(agente, 0f, 0f, null)
+    }
+}
+
+private suspend fun mostrar(ctx: Context, a: AvisoChat, tocar: Boolean) {
+    val fotos = fotos(ctx, a.mensagens)
     val estilo = NotificationCompat.MessagingStyle(Person.Builder().setName("Você").setKey("voce").build())
         .setConversationTitle((a.nome ?: "Chat da galera") + if (a.mensagens.any { it.cita }) ": marcaram você" else "")
         .setGroupConversation(true)
     a.mensagens.forEach { m ->
-        estilo.addMessage(textoDoAviso(m), m.em, if (m.voce) null else Person.Builder().setName(m.nome).setKey(m.conta).build())
+        estilo.addMessage(textoDoAviso(m), m.em, if (m.voce) null else Person.Builder().setName(m.nome).setKey(m.conta).setIcon(fotos[m.conta]).build())
     }
     val aviso = base(ctx, a.galera).setStyle(estilo).setSilent(!tocar).setNumber(a.mensagens.count { !it.voce })
     // Antes da primeira mensagem a pessoa lê, no app, quem consegue ver a conversa; até lá, responder só por ele.
