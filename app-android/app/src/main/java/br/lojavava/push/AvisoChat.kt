@@ -93,13 +93,12 @@ suspend fun avisarConversas(ctx: Context, painel: PainelCliente) {
 
 private fun mostrar(ctx: Context, a: AvisoChat, tocar: Boolean) {
     val estilo = NotificationCompat.MessagingStyle(Person.Builder().setName("Você").setKey("voce").build())
-        .setConversationTitle(a.nome ?: "HavenHub")
+        .setConversationTitle((a.nome ?: "Chat da galera") + if (a.mensagens.any { it.cita }) ": marcaram você" else "")
         .setGroupConversation(true)
     a.mensagens.forEach { m ->
         estilo.addMessage(textoDoAviso(m), m.em, if (m.voce) null else Person.Builder().setName(m.nome).setKey(m.conta).build())
     }
     val aviso = base(ctx, a.galera).setStyle(estilo).setSilent(!tocar).setNumber(a.mensagens.count { !it.voce })
-    if (a.mensagens.any { it.cita }) aviso.setSubText("Marcaram você")
     // Antes da primeira mensagem a pessoa lê, no app, quem consegue ver a conversa; até lá, responder só por ele.
     if (ctx.getSharedPreferences("chat", Context.MODE_PRIVATE).getBoolean("aviso_visto", false)) {
         val responder = PendingIntent.getBroadcast(
